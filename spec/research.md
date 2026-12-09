@@ -35,3 +35,23 @@ Findings:
 | webview pattern | Tinymist (`retainContextWhenHidden`, localhost WebSocket, `extension.web.ts`) | v0.15.14 | learn from |
 | extension tests | `@vscode/test-electron` 2.5.2, `@vscode/test-web` 0.0.81, code-server 4.149.1 as server-side host | active | use; Remote SSH itself not documented, needs one smoke run |
 | `vscode.lm` | must run from a user action, Copilot shows a consent dialog, docs advise against it in integration tests | | test through a mock source |
+
+## Code-rendered music videos ("I'm Upping My P(doom)")
+
+Read 2026-12-09: mexicat/pdoom-video and aedm/pdoom-video (MIT, three.js, 17 plates), JohnHeibel/PDoomVideo (no
+license file: ideas only, p5.js with p5.brush, 9 chapters). Ideas taken, no code.
+
+- Every frame is a pure function of song time plus seeded hashes (no `Math.random`, no `Date`). The browser preview
+  and the offline export call the same `render(t)`, which gives identical preview and export, exact stills at any time
+  and motion-blurred video export.
+- Word sync from forced alignment (per-word start and end times); helpers such as `wordProgress(word, t)` drive
+  karaoke wipes, and the highlight never runs ahead of the voice.
+- Scene windows are placed by lyric text, cuts snap to the beat; a scene may take over its own transition from the
+  previous scene's last frame and a 0 to 1 progress; shared hand-off geometry lets one scene end where the next starts.
+- Text drawn as geometry: per-glyph layout, text as points, outlines, single-stroke pen fonts.
+- Generation: one agent per scene against a fixed engine API document, a style bible with an anti-slop list, the
+  user's feedback rounds written into it as lasting rules, verification by contact sheets (first and last frame of
+  each shot, dense frames around hits, transitions), a per-frame cost budget, and a small helper library (eases,
+  keyframes, pulse, hash, camera).
+
+What powerprompt's syntax cannot express yet: see P10 to P13 in requirements.md.
