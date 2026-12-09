@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 export const root = dirname(fileURLToPath(import.meta.url));
 export const DATA = process.env.PP_DATA || 'source';
-export const src = JSON.parse(readFileSync(join(root, 'data', `${DATA}.json`), 'utf8'));
+// PP_DATA_FILE reads the set from another file (the versions of a talk under edit).
+export const src = JSON.parse(readFileSync(process.env.PP_DATA_FILE || join(root, 'data', `${DATA}.json`), 'utf8'));
 
 // The text-edit check needs the same structure with other words: the set's own edited
 // source where one exists, else every element's last line with one word added.
@@ -15,7 +16,8 @@ function edit(words) {
   const out = {};
   for (const [sid, els] of Object.entries(words)) {
     out[sid] = {};
-    for (const [id, lines] of Object.entries(els)) out[sid][id] = lines.map((l, i) => (i === lines.length - 1 ? l + ' edit' : l));
+    const ed = (lines) => lines.map((l, i) => (i === lines.length - 1 ? l + ' edit' : l));
+    for (const [id, w] of Object.entries(els)) out[sid][id] = Array.isArray(w) ? ed(w) : { byState: Object.fromEntries(Object.entries(w.byState).map(([k, l]) => [k, ed(l)])) };
   }
   return { ...src, words: out };
 }

@@ -141,12 +141,16 @@ export function checks(sceneId, steps, shots) {
   return out;
 }
 
+// Text that is only a number (digits, separators, a sign, a short unit) is a value the
+// render draws (a live counter, axis ticks, a countdown), not the author's words.
+export const isDrawnNumber = (t) => /^[+\-−–]?[\d\s.,:·']+\s?[a-zµ%]{0,3}$/i.test(String(t).trim());
+
 // Contract checks every render must pass whatever its looks.
 export function contract(res, scene) {
   const minSteps = Math.max(1, scene.states.length, /on click/.test([scene.look, ...scene.elements.map((e) => e.look)].join(' ')) ? 2 : 1);
   const clipped = res.steps.reduce((a, s) => a + s.snap.clipped.length, 0);
   const mism = new Set(res.steps.flatMap((s) => s.snap.wordsMismatch));
-  const foreign = [...new Set(res.steps.flatMap((s) => s.snap.foreignText))];
+  const foreign = [...new Set(res.steps.flatMap((s) => s.snap.foreignText))].filter((t) => !isDrawnNumber(t));
   const overlaps = res.steps.reduce((a, s) => a + s.snap.overlaps.length, 0);
   const lat = res.latency.filter((x) => x != null);
   return {

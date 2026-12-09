@@ -1,0 +1,946 @@
+{
+  "notes": {
+    "clocks-cesium": [
+      "Die SI-Sekunde wurde 1967 von der 13. CGPM als 9.192.631.770 Perioden der Strahlung des Hyperfeinstrukturübergangs von Caesium-133 definiert."
+    ],
+    "clocks-cloudflare": [
+      "Cloudflares Nachbetrachtung „How and why the leap second affected Cloudflare DNS“ (Januar 2017): Eine aus der Wanduhrzeit berechnete Dauer wurde während der Schaltsekunde negativ, und die Übergabe an rand.Int63n führte zu einer Panic."
+    ],
+    "clocks-end": [
+      "Zeitpunkte in UTC speichern, an den Rändern mit der tz-Datenbank umrechnen."
+    ],
+    "clocks-falsehoods": [
+      "Nach Noah Sussman, Falsehoods programmers believe about time (2012), gekürzt. Die letzte Zeile ist die Lehre aus der Cloudflare-Szene."
+    ],
+    "clocks-gps": [
+      "Relativistische Korrekturen der GPS-Satellitenuhren: etwa +45 µs/Tag durch die Allgemeine Relativitätstheorie, etwa −7 µs/Tag durch die Spezielle Relativitätstheorie, netto etwa +38 µs/Tag; ohne Korrektur würden die Entfernungsfehler um rund 10 km pro Tag wachsen (Ashby, Living Reviews in Relativity, 2003)."
+    ],
+    "clocks-leap": [
+      "Zwischen 1972 und dem 31. Dezember 2016 wurden 27 positive Schaltsekunden eingefügt (IERS Bulletin C)."
+    ],
+    "clocks-leap-end": [
+      "Resolution 4 der 27. CGPM, November 2022: Die Toleranz zwischen UT1 und UTC soll bis spätestens 2035 vergrößert werden, womit Schaltsekunden in der heutigen Form enden."
+    ],
+    "clocks-ntp": [
+      "NTP stammt von David L. Mills und wurde erstmals in RFC 958 (1985) spezifiziert; die aktuelle Version ist RFC 5905 (2010)."
+    ],
+    "clocks-smear": [
+      "Google Public NTP verteilt eine Schaltsekunde linear über 24 Stunden, von Mittag bis Mittag UTC (Dokumentation von Google Public NTP)."
+    ],
+    "clocks-title": [
+      "Eröffnung. Ein Vortrag darüber, wie Computer die Zeit messen und wo dabei etwas schiefgeht."
+    ],
+    "clocks-truetime": [
+      "TrueTime in Spanner (Corbett et al., OSDI 2012) liefert ein Intervall; die Unsicherheit Epsilon lag typischerweise bei 1 bis 7 ms, und Commits warten, bis sie verstrichen ist."
+    ],
+    "clocks-unix": [
+      "POSIX-Zeit zählt die Sekunden seit der Epoche 1970-01-01T00:00:00Z und ignoriert Schaltsekunden."
+    ],
+    "clocks-y2038": [
+      "Ein vorzeichenbehaftetes 32-Bit-time_t läuft nach 2.147.483.647 Sekunden über, am 2038-01-19T03:14:07Z, und springt auf 1901-12-13T20:45:52Z."
+    ]
+  },
+  "structure": {
+    "scenes": [
+      {
+        "context": {
+          "chapterLook": "the four scenes of this chapter are one continuous horizontal canvas: a ruler of time from 10⁻¹⁰ s at the left to 10⁹ s at the right, logarithmic; the camera slides along the ruler between scenes and never cuts",
+          "lang": "en",
+          "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"
+        },
+        "elements": [
+          {
+            "carried": true,
+            "id": "ruler",
+            "kind": "text",
+            "letters": [
+              5
+            ],
+            "lines": 1,
+            "look": "the ruler, carried through the chapter",
+            "state": null
+          },
+          {
+            "id": "clocks-title-e2",
+            "kind": "text",
+            "letters": [
+              14
+            ],
+            "lines": 1,
+            "look": null,
+            "state": null
+          }
+        ],
+        "file": "../data/clocks/v13/clocks.typ",
+        "id": "clocks-title",
+        "look": "almost nothing on screen; the ruler is a single hairline at 70 % height",
+        "states": [],
+        "tier": "complex"
+      },
+      {
+        "context": {
+          "chapterLook": "the four scenes of this chapter are one continuous horizontal canvas: a ruler of time from 10⁻¹⁰ s at the left to 10⁹ s at the right, logarithmic; the camera slides along the ruler between scenes and never cuts",
+          "lang": "en",
+          "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"
+        },
+        "elements": [
+          {
+            "id": "clocks-cesium-e1",
+            "kind": "heading",
+            "letters": [
+              21
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "clocks-cesium-e2",
+            "kind": "text",
+            "letters": [
+              22
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "carried": true,
+            "id": "cesium-count",
+            "kind": "text",
+            "letters": [
+              13
+            ],
+            "lines": 1,
+            "look": "huge number",
+            "state": 1
+          },
+          {
+            "id": "clocks-cesium-e4",
+            "kind": "text",
+            "letters": [
+              46
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 1
+          }
+        ],
+        "file": "../data/clocks/v13/clocks.typ",
+        "id": "clocks-cesium",
+        "look": "camera at 10⁻¹⁰ s on the ruler",
+        "states": [
+          {
+            "index": 0,
+            "look": null
+          },
+          {
+            "index": 1,
+            "look": "the number counts up from 0 in 2 s, digits in groups of three"
+          }
+        ],
+        "tier": "complex"
+      },
+      {
+        "context": {
+          "chapterLook": "the four scenes of this chapter are one continuous horizontal canvas: a ruler of time from 10⁻¹⁰ s at the left to 10⁹ s at the right, logarithmic; the camera slides along the ruler between scenes and never cuts",
+          "lang": "en",
+          "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"
+        },
+        "elements": [
+          {
+            "id": "clocks-gps-e1",
+            "kind": "text",
+            "letters": [
+              38
+            ],
+            "lines": 1,
+            "look": "arrow up",
+            "state": 0
+          },
+          {
+            "id": "clocks-gps-e2",
+            "kind": "text",
+            "letters": [
+              34
+            ],
+            "lines": 1,
+            "look": "arrow down",
+            "state": 0
+          },
+          {
+            "id": "clocks-gps-e3",
+            "kind": "text",
+            "letters": [
+              14
+            ],
+            "lines": 1,
+            "look": "net arrow, twice as thick, accent colour, pulses once when it lands",
+            "state": 1
+          },
+          {
+            "id": "clocks-gps-e4",
+            "kind": "text",
+            "letters": [
+              57
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 1
+          }
+        ],
+        "file": "../data/clocks/v13/clocks.typ",
+        "id": "clocks-gps",
+        "look": "camera slides to 10⁻⁵ s on the ruler; a GPS satellite drawn as a line icon in orbit above a circle for Earth",
+        "states": [
+          {
+            "index": 0,
+            "look": "two arrows build at the satellite clock: one up labelled gravity, one down labelled speed"
+          },
+          {
+            "index": 1,
+            "look": "the arrows morph into one net arrow"
+          }
+        ],
+        "tier": "complex"
+      },
+      {
+        "context": {
+          "chapterLook": "a warm gradient sky behind everything, sunrise orange to violet; a counter of Unix time sits top right in every scene of this chapter and ticks every second",
+          "lang": "en",
+          "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"
+        },
+        "elements": [
+          {
+            "id": "clocks-unix-e1",
+            "kind": "heading",
+            "letters": [
+              9
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "clocks-unix-e2",
+            "kind": "text",
+            "letters": [
+              46
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "carried": true,
+            "id": "counter",
+            "kind": "text",
+            "letters": [
+              1
+            ],
+            "lines": 1,
+            "look": "the Unix counter",
+            "state": 1
+          },
+          {
+            "id": "clocks-unix-e4",
+            "kind": "code",
+            "lang": "c",
+            "letters": [
+              24
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 2
+          }
+        ],
+        "file": "../data/clocks/v13/clocks.typ",
+        "id": "clocks-unix",
+        "look": null,
+        "states": [
+          {
+            "index": 0,
+            "look": null
+          },
+          {
+            "index": 1,
+            "look": "the counter starts at 0 and runs fast forward to today"
+          },
+          {
+            "index": 2,
+            "look": "code panel left"
+          }
+        ],
+        "tier": "complex"
+      },
+      {
+        "context": {
+          "chapterLook": "a warm gradient sky behind everything, sunrise orange to violet; a counter of Unix time sits top right in every scene of this chapter and ticks every second",
+          "lang": "en",
+          "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"
+        },
+        "elements": [
+          {
+            "carried": true,
+            "id": "counter",
+            "kind": "text",
+            "letters": {
+              "0": [
+                13
+              ],
+              "1": [
+                14
+              ]
+            },
+            "lines": 1,
+            "look": "the Unix counter",
+            "state": 0,
+            "states": [
+              0,
+              1
+            ]
+          },
+          {
+            "id": "clocks-y2038-e2",
+            "kind": "text",
+            "letters": [
+              29
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "clocks-y2038-e3",
+            "kind": "text",
+            "letters": [
+              31
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 1
+          }
+        ],
+        "file": "../data/clocks/v13/clocks.typ",
+        "id": "clocks-y2038",
+        "look": "everything still except the Unix counter, which ticks every second",
+        "states": [
+          {
+            "index": 0,
+            "look": null
+          },
+          {
+            "index": 1,
+            "look": "the counter wraps: every digit flips at once to the negative number, the screen tears horizontally for 200 ms"
+          }
+        ],
+        "tier": "complex"
+      },
+      {
+        "context": {
+          "chapterLook": "a warm gradient sky behind everything, sunrise orange to violet; a counter of Unix time sits top right in every scene of this chapter and ticks every second",
+          "lang": "en",
+          "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"
+        },
+        "elements": [
+          {
+            "carried": true,
+            "id": "leap-clock",
+            "kind": "text",
+            "letters": [
+              8
+            ],
+            "lines": 1,
+            "look": "clock",
+            "state": 0
+          },
+          {
+            "carried": true,
+            "id": "counter",
+            "kind": "text",
+            "letters": [
+              17
+            ],
+            "lines": 1,
+            "look": "the Unix counter",
+            "state": 1
+          },
+          {
+            "id": "clocks-leap-e3",
+            "kind": "text",
+            "letters": [
+              13
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 1
+          }
+        ],
+        "file": "../data/clocks/v13/clocks.typ",
+        "id": "clocks-leap",
+        "look": null,
+        "states": [
+          {
+            "index": 0,
+            "look": "a digital clock face, the seconds go 58, 59, then 60, and the 60 wobbles as if it should not exist"
+          },
+          {
+            "index": 1,
+            "look": "a timeline from 1972 to 2016 builds, one tick per leap second"
+          }
+        ],
+        "tier": "complex"
+      },
+      {
+        "context": {
+          "chapterLook": "a warm gradient sky behind everything, sunrise orange to violet; a counter of Unix time sits top right in every scene of this chapter and ticks every second",
+          "lang": "en",
+          "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"
+        },
+        "elements": [
+          {
+            "id": "clocks-smear-e1",
+            "kind": "heading",
+            "letters": [
+              10
+            ],
+            "lines": 1,
+            "look": null,
+            "state": null
+          },
+          {
+            "id": "clocks-smear-e2",
+            "kind": "text",
+            "letters": [
+              72
+            ],
+            "lines": 1,
+            "look": null,
+            "state": null
+          }
+        ],
+        "file": "../data/clocks/v13/clocks.typ",
+        "id": "clocks-smear",
+        "look": "the 23:59:60 clock face stretches into a 24 hour band",
+        "states": [],
+        "tier": "complex"
+      },
+      {
+        "context": {
+          "chapterLook": "a warm gradient sky behind everything, sunrise orange to violet; a counter of Unix time sits top right in every scene of this chapter and ticks every second",
+          "lang": "en",
+          "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"
+        },
+        "elements": [
+          {
+            "id": "clocks-cloudflare-e1",
+            "kind": "heading",
+            "letters": [
+              28
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "clocks-cloudflare-e2",
+            "kind": "text",
+            "letters": [
+              41
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "clocks-cloudflare-e3",
+            "kind": "code",
+            "lang": "go",
+            "letters": [
+              28,
+              46
+            ],
+            "lines": 2,
+            "look": null,
+            "state": 1
+          },
+          {
+            "carried": true,
+            "id": "counter",
+            "kind": "text",
+            "letters": [
+              22
+            ],
+            "lines": 1,
+            "look": "the Unix counter",
+            "state": 2
+          }
+        ],
+        "file": "../data/clocks/v13/clocks.typ",
+        "id": "clocks-cloudflare",
+        "look": null,
+        "states": [
+          {
+            "index": 0,
+            "look": null
+          },
+          {
+            "index": 1,
+            "look": "code panel; the subtraction line is highlighted in the accent colour"
+          },
+          {
+            "index": 2,
+            "look": "the counter from the chapter runs backwards one second"
+          }
+        ],
+        "tier": "complex"
+      },
+      {
+        "context": {
+          "chapterLook": "a warm gradient sky behind everything, sunrise orange to violet; a counter of Unix time sits top right in every scene of this chapter and ticks every second",
+          "lang": "en",
+          "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"
+        },
+        "elements": [
+          {
+            "id": "clocks-falsehoods-e1",
+            "kind": "list",
+            "letters": [
+              29,
+              38,
+              21,
+              30,
+              58,
+              51,
+              62,
+              88,
+              41,
+              89,
+              52,
+              53,
+              95,
+              42,
+              28
+            ],
+            "lines": 15,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "clocks-falsehoods-e2",
+            "kind": "text",
+            "letters": [
+              13
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 1
+          }
+        ],
+        "file": "../data/clocks/v13/clocks.typ",
+        "id": "clocks-falsehoods",
+        "look": "a wall of text that fills the entire frame edge to edge, 15 lines, still readable at the back of the room; on each click one line is struck through in the accent colour",
+        "states": [
+          {
+            "index": 0,
+            "look": null
+          },
+          {
+            "index": 1,
+            "look": null
+          }
+        ],
+        "tier": "complex"
+      },
+      {
+        "context": {
+          "chapterLook": "diagrams only, ink lines on paper like the rest of the talk",
+          "lang": "en",
+          "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"
+        },
+        "elements": [
+          {
+            "carried": true,
+            "id": "interval",
+            "kind": "text",
+            "letters": {
+              "0": [
+                23
+              ],
+              "1": [
+                10
+              ]
+            },
+            "lines": 1,
+            "look": "interval bar",
+            "state": 0,
+            "states": [
+              0,
+              1
+            ]
+          },
+          {
+            "id": "clocks-truetime-e2",
+            "kind": "text",
+            "letters": [
+              87
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "clocks-truetime-e3",
+            "kind": "text",
+            "letters": [
+              42
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 1
+          },
+          {
+            "id": "clocks-truetime-e4",
+            "kind": "text",
+            "letters": [
+              53
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 2
+          }
+        ],
+        "file": "../data/clocks/v13/clocks.typ",
+        "id": "clocks-truetime",
+        "look": "a single horizontal interval bar that widens and narrows; words inside it",
+        "states": [
+          {
+            "index": 0,
+            "look": null
+          },
+          {
+            "index": 1,
+            "look": "the bar shrinks to its typical width, a number counts down from 7 to 1"
+          },
+          {
+            "index": 2,
+            "look": "a commit marker waits at the right edge of the interval bar until the bar has passed it"
+          }
+        ],
+        "tier": "complex"
+      },
+      {
+        "context": {
+          "chapterLook": "diagrams only, ink lines on paper like the rest of the talk",
+          "lang": "en",
+          "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"
+        },
+        "elements": [
+          {
+            "id": "clocks-ntp-e1",
+            "kind": "heading",
+            "letters": [
+              23
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "clocks-ntp-e2",
+            "kind": "text",
+            "letters": [
+              41
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "clocks-ntp-e3",
+            "kind": "list",
+            "letters": [
+              35,
+              54,
+              39,
+              22
+            ],
+            "lines": 4,
+            "look": null,
+            "state": 1
+          }
+        ],
+        "file": "../data/clocks/v13/clocks.typ",
+        "id": "clocks-ntp",
+        "look": null,
+        "states": [
+          {
+            "index": 0,
+            "look": null
+          },
+          {
+            "index": 1,
+            "look": "a hierarchy builds top down, one stratum per beat"
+          }
+        ],
+        "tier": "complex"
+      },
+      {
+        "context": {
+          "chapterLook": "diagrams only, ink lines on paper like the rest of the talk",
+          "lang": "en",
+          "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"
+        },
+        "elements": [
+          {
+            "id": "clocks-leap-end-e1",
+            "kind": "heading",
+            "letters": [
+              4
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "clocks-leap-end-e2",
+            "kind": "text",
+            "letters": [
+              36
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "carried": true,
+            "id": "leap-clock",
+            "kind": "text",
+            "letters": [
+              8
+            ],
+            "lines": 1,
+            "look": "clock",
+            "state": 1
+          }
+        ],
+        "file": "../data/clocks/v13/clocks.typ",
+        "id": "clocks-leap-end",
+        "look": null,
+        "states": [
+          {
+            "index": 0,
+            "look": null
+          },
+          {
+            "index": 1,
+            "look": "the 23:59:60 clock from the leap scene returns and its 60 dissolves"
+          }
+        ],
+        "tier": "complex"
+      },
+      {
+        "context": {
+          "chapterLook": null,
+          "lang": "en",
+          "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"
+        },
+        "elements": [
+          {
+            "carried": true,
+            "id": "last-word",
+            "kind": "text",
+            "letters": [
+              4
+            ],
+            "lines": 1,
+            "look": "gold foil, embossed, a shimmering metallic gradient, the only gradient in the whole talk",
+            "state": null
+          }
+        ],
+        "file": "../data/clocks/v13/clocks.typ",
+        "id": "clocks-end",
+        "look": "almost empty; one word in the middle",
+        "states": [],
+        "tier": "complex"
+      }
+    ]
+  },
+  "words": {
+    "clocks-cesium": {
+      "cesium-count": [
+        "9.192.631.770"
+      ],
+      "clocks-cesium-e1": [
+        "Was ist eine Sekunde?"
+      ],
+      "clocks-cesium-e2": [
+        "Seit 1967 eine Zählung"
+      ],
+      "clocks-cesium-e4": [
+        "Perioden der Strahlung eines Caesium-133-Atoms"
+      ]
+    },
+    "clocks-cloudflare": {
+      "clocks-cloudflare-e1": [
+        "1. Januar 2017, 00:00:00 UTC"
+      ],
+      "clocks-cloudflare-e2": [
+        "Cloudflare DNS, eine Schaltsekunde später"
+      ],
+      "clocks-cloudflare-e3": [
+        "rtt := time.Now().Sub(start)",
+        "rand.Int63n(int64(rtt)) // panics when rtt < 0"
+      ],
+      "counter": [
+        "die Uhr ging rückwärts"
+      ]
+    },
+    "clocks-end": {
+      "last-word": [
+        "UTC."
+      ]
+    },
+    "clocks-falsehoods": {
+      "clocks-falsehoods-e1": [
+        "Ein Tag hat immer 24 Stunden.",
+        "Monate haben entweder 30 oder 31 Tage.",
+        "Jahre haben 365 Tage.",
+        "Der Februar hat immer 28 Tage.",
+        "Jeder 24-Stunden-Zeitraum beginnt und endet am selben Tag.",
+        "Eine Woche beginnt und endet immer im selben Monat.",
+        "Die Systemuhr ist immer auf die richtige Ortszeit eingestellt.",
+        "Die Systemuhr ist nie auf einen Zeitpunkt in ferner Vergangenheit oder Zukunft gestellt.",
+        "Die Zeit hat keinen Anfang und kein Ende.",
+        "Eine Minute auf der Systemuhr dauert genauso lange wie eine Minute auf jeder anderen Uhr.",
+        "Zeitzonen unterscheiden sich immer um ganze Stunden.",
+        "Die Abstände zwischen zwei Zeitzonen ändern sich nie.",
+        "Es ist einfach, die Dauer von x Stunden und Minuten ab einem bestimmten Zeitpunkt zu berechnen.",
+        "Die kleinste Zeiteinheit ist eine Sekunde.",
+        "Die Zeit läuft nur vorwärts."
+      ],
+      "clocks-falsehoods-e2": [
+        "Alles falsch."
+      ]
+    },
+    "clocks-gps": {
+      "clocks-gps-e1": [
+        "+45 µs pro Tag, schwächere Gravitation"
+      ],
+      "clocks-gps-e2": [
+        "−7 µs pro Tag, Bahngeschwindigkeit"
+      ],
+      "clocks-gps-e3": [
+        "+38 µs pro Tag"
+      ],
+      "clocks-gps-e4": [
+        "Ohne Korrektur würde GPS täglich um etwa 10 km abdriften."
+      ]
+    },
+    "clocks-leap": {
+      "clocks-leap-e3": [
+        "1972 bis 2016"
+      ],
+      "counter": [
+        "27 Schaltsekunden"
+      ],
+      "leap-clock": [
+        "23:59:60"
+      ]
+    },
+    "clocks-leap-end": {
+      "clocks-leap-end-e1": [
+        "2035"
+      ],
+      "clocks-leap-end-e2": [
+        "Die letzte Schaltsekunde, spätestens"
+      ],
+      "leap-clock": [
+        "23:59:60"
+      ]
+    },
+    "clocks-ntp": {
+      "clocks-ntp-e1": [
+        "Einigkeit über die Zeit"
+      ],
+      "clocks-ntp-e2": [
+        "NTP, das Network Time Protocol, seit 1985"
+      ],
+      "clocks-ntp-e3": [
+        "Stratum 0: Atomuhren, GPS-Empfänger",
+        "Stratum 1: Server, die direkt daran angeschlossen sind",
+        "Stratum 2: Server, die Stratum 1 fragen",
+        "Stratum 3: dein Laptop"
+      ]
+    },
+    "clocks-smear": {
+      "clocks-smear-e1": [
+        "Leap Smear"
+      ],
+      "clocks-smear-e2": [
+        "Google verteilt die Schaltsekunde über 24 Stunden, von Mittag bis Mittag"
+      ]
+    },
+    "clocks-title": {
+      "clocks-title-e2": [
+        "Jede Uhr lügt."
+      ],
+      "ruler": [
+        "jetzt"
+      ]
+    },
+    "clocks-truetime": {
+      "clocks-truetime-e2": [
+        "Google Spanner fragt nicht, wie spät es ist. Es fragt, wie falsch die Zeit sein könnte."
+      ],
+      "clocks-truetime-e3": [
+        "Die Unsicherheit abwarten, dann committen."
+      ],
+      "clocks-truetime-e4": [
+        "Commit-Wartezeit: etwa das Doppelte der Unsicherheit."
+      ],
+      "interval": {
+        "byState": {
+          "0": [
+            "frühestens · spätestens"
+          ],
+          "1": [
+            "1 bis 7 ms"
+          ]
+        }
+      }
+    },
+    "clocks-unix": {
+      "clocks-unix-e1": [
+        "Unix-Zeit"
+      ],
+      "clocks-unix-e2": [
+        "Sekunden seit dem 1. Januar 1970, 00:00:00 UTC"
+      ],
+      "clocks-unix-e4": [
+        "time_t now = time(NULL);"
+      ],
+      "counter": [
+        "0"
+      ]
+    },
+    "clocks-y2038": {
+      "clocks-y2038-e2": [
+        "19. Januar 2038, 03:14:07 UTC"
+      ],
+      "clocks-y2038-e3": [
+        "13. Dezember 1901, 20:45:52 UTC"
+      ],
+      "counter": {
+        "byState": {
+          "0": [
+            "2.147.483.647"
+          ],
+          "1": [
+            "−2.147.483.648"
+          ]
+        }
+      }
+    }
+  }
+}

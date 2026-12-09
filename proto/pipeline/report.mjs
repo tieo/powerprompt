@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 const root = dirname(fileURLToPath(import.meta.url));
 const J = (p) => JSON.parse(readFileSync(p, 'utf8'));
 const ls = (p) => (existsSync(p) ? readdirSync(p) : []);
+import { isDrawnNumber } from './measure/checks.mjs';
 import { src, resultsDir, subjectsDir, deriveDir, looksOf, DATA } from './data.mjs';
 
 const R = [];
@@ -234,6 +235,55 @@ function captures() {
   return `<section><h2>In-page capture <small>modern-screenshot vs headless${ok.length ? `, ${ok.length} states, median ${med.toFixed(0)} ms` : ''}</small></h2>${worst ? `<h3>Worst 3 states of the runs</h3><div class="grid">${worst}</div>` : ''}${hard ? `<h3>Hard cases</h3><div class="grid">${hard}</div>` : ''}</section>`;
 }
 
+// Edit replays of a talk (talk/replay.mjs): per edit, each arm's beauty before and
+// after on the scenes it touched, its checks, whether the untouched scenes stayed
+// byte-identical, and its cost. The winner passes every check and keeps the scenes it
+// must not touch; among those the higher beauty wins, and within half a point the
+// cheaper one.
+function replays() {
+  const wd = join(root, 'work');
+  const talks = ls(wd).filter((t) => existsSync(join(wd, t, 'replay.json')));
+  if (!talks.length) return '';
+  const ARMN = { patch: 'patch', redesign: 'redesign', escalate: 'patch, escalate on failure' };
+  return talks
+    .map((t) => {
+      const R = J(join(wd, t, 'replay.json'));
+      const rows = R.steps.map((st) => {
+        const summary = Object.fromEntries(
+          Object.entries(st.arms).map(([a, r]) => {
+            const sc = Object.values(r.scenes);
+            const model = sc.filter((x) => x.beautyAfter != null);
+            const after = mean(model.map((x) => x.beautyAfter));
+            const beforeB = mean(model.filter((x) => x.beautyBefore != null).map((x) => x.beautyBefore));
+            const fails = sc.filter((x) => (x.cutAfter ?? x.cut ?? 0) > 0 || (x.missing || []).length || (x.foreign || []).filter((t) => !isDrawnNumber(t)).length || x.errors).length;
+            const ok = fails === 0 && r.identical && r.idsKept;
+            return [a, { after, before: beforeB, fails, ok, cost: r.cost, r, paths: sc.map((x) => x.path) }];
+          }),
+        );
+        // Edits no arm needed a model for take the same path everywhere: one card, no winner.
+        const same = Object.values(summary).every((x) => x.after == null) && new Set(Object.values(summary).map((x) => JSON.stringify(x.paths))).size === 1;
+        if (same) {
+          const x = Object.values(summary)[0];
+          const label = [...new Set(x.paths)].join(', ') || 'nothing to regenerate';
+          return `<div class="srow"><h4>${st.n}. ${esc(st.kind)}${st.level ? ' · ' + esc(st.level) : ''} <small>same in every arm, no model</small></h4><div class="arm"><div class="none">${esc(label)}</div>${rbar('cost', [x.cost], 1.5, (v) => '$' + v.toFixed(2))}<div class="chips">${badge(x.fails === 0, x.fails ? `${x.fails} scenes fail checks` : 'checks pass')}${badge(x.r.identical, x.r.identical ? 'others untouched' : 'a scene was regenerated for cut-off text')}${badge(x.r.idsKept, 'ids kept')}</div></div></div>`;
+        }
+        const cands = Object.entries(summary).filter(([, x]) => x.ok);
+        let win = null;
+        if (cands.length) {
+          const best = Math.max(...cands.map(([, x]) => x.after ?? -1));
+          const near = cands.filter(([, x]) => (x.after ?? -1) >= best - 0.5).sort((a, b) => a[1].cost - b[1].cost);
+          win = near[0][0];
+        }
+        const cells = Object.entries(summary)
+          .map(([a, x]) => `<div class="arm${a === win ? ' win' : ''}"><h4>${esc(ARMN[a] || a)} ${a === win ? badge(true, 'wins') : ''}</h4>${x.after != null ? rbar('beauty after', [x.after], 10, (v) => v.toFixed(1), 'beauty') + rbar('beauty before', [x.before ?? 0], 10, (v) => v.toFixed(1)) : `<div class="none">${esc([...new Set(x.paths)].join(', ') || 'nothing to do')}</div>`}${rbar('cost', [x.cost], 1.5, (v) => '$' + v.toFixed(2))}<div class="chips">${badge(x.fails === 0, x.fails ? `${x.fails} scenes fail checks` : 'checks pass')}${badge(x.r.identical, x.r.identical ? 'others untouched' : 'touched others')}${badge(x.r.idsKept, 'ids kept')}${x.r.refused ? badge(false, `${x.r.refused} patches refused`) : ''}${x.r.touchesWords ? badge(false, `${x.r.touchesWords} touched words`) : ''}${x.r.escalated ? badge(null, `${x.r.escalated} escalated`) : ''}${x.r.cutRedesigns ? badge(null, `${x.r.cutRedesigns} redesigned for cut-off text`) : ''}</div></div>`)
+          .join('');
+        return `<div class="srow"><h4>${st.n}. ${esc(st.kind)}${st.level ? ' · ' + esc(st.level) : ''} <small>${Object.keys(Object.values(st.arms)[0].scenes).length} scene(s) touched</small></h4><div class="arms">${cells}</div></div>`;
+      });
+      return `<section><h2>Edit replay: ${esc(t)} <small>${R.steps.length} edits, three arms from one start, spend $${R.spend.toFixed(2)}</small></h2><div class="rep">${rows.join('')}</div></section>`;
+    })
+    .join('');
+}
+
 const scenes = src.structure.scenes
   .map((sc) => {
     const looks = looksOf(sc);
@@ -274,11 +324,13 @@ ${[0, 1, 2, 3, 4].map((i) => `.tabs input:nth-of-type(${i + 1}):checked~.strips>
 .looks{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.looks span{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:12px}
 .none{color:var(--mut);padding:24px 0;text-align:center;font-size:12px}.none.bad{color:var(--bad)}
 .src{font-size:11px;color:var(--mut);margin-top:6px;overflow-wrap:anywhere}
+.rep{display:grid;gap:12px}.arms{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:8px}.arm{border:1px solid var(--line);border-radius:8px;padding:8px}.arm.win{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok)}
 .legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--mut)}
 </style></head><body>
 <h1>Pipeline shapes <small>${esc(DATA)}, ${src.structure.scenes.length} scenes · words inserted by id, never by the model · bars show the mean, the band the spread of runs</small></h1>
 <div class="legend">${VARIANTS.map(([, n, d]) => `<span><span class="vn">${n}</span> ${esc(d)}</span>`).join('')}</div>
 <section><h2>Totals</h2>${totals() || '<div class="none">no runs yet</div>'}</section>
+${replays()}
 ${calibration()}
 ${derived()}
 ${fixtures()}

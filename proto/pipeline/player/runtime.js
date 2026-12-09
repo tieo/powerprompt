@@ -22,6 +22,16 @@
 [data-pp-kind="table"]{display:grid;grid-template-columns:repeat(var(--cols),auto)}
 `;
 
+  // Words of an element at a state: plain lines, or {byState: {"0": lines, ...}} for an
+  // element whose words change by state (the latest state at or before the one asked for).
+  function wordsAt(w, state) {
+    if (!w) return [];
+    if (Array.isArray(w)) return w;
+    const keys = Object.keys(w.byState || {}).map(Number).sort((a, b) => a - b);
+    const k = keys.filter((x) => x <= state).pop() ?? keys[0];
+    return (w.byState || {})[k] || [];
+  }
+
   function el(tag, attrs) {
     const e = document.createElement(tag);
     for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
@@ -80,6 +90,7 @@
       this.listeners = { step: [], patch: [] };
       this.step = 0;
       this.count = Math.max(1, this.out.steps | 0 || 1);
+      this.words = words;
       this.build(words);
     }
 
@@ -104,7 +115,7 @@
           node = el('div', { id: e.id, 'data-pp-fallback': '' });
           this.root.append(node);
         }
-        fill(node, e.kind, words[e.id] || [], e.columns);
+        fill(node, e.kind, wordsAt(words[e.id], 0), e.columns);
       }
       this.runJs();
     }
@@ -154,6 +165,7 @@
       const from = this.step;
       this.step = k;
       this.root.dataset.step = k;
+      this.refillByState(k);
       this.emit('step', { step: k, from });
     }
 
@@ -179,12 +191,26 @@
       return this.go(this.step - 1);
     }
 
+    // Elements whose words change by state get the words of the state at step k.
+    refillByState(k) {
+      const nStates = Math.max(1, this.scene.states.length);
+      for (const e of this.scene.elements) {
+        const w = this.words[e.id];
+        if (!w || Array.isArray(w)) continue;
+        const node = this.root.querySelector('#' + CSS.escape(e.id));
+        const lines = wordsAt(w, Math.min(k, nStates - 1));
+        if (node && JSON.stringify(Array.from(node.querySelectorAll('.pp-line')).map((l) => l.textContent)) !== JSON.stringify(lines)) fill(node, e.kind, lines, e.columns);
+      }
+    }
+
     // A text-only edit: ids and looks are unchanged, so the stored render stays and
     // only the word elements are refilled.
     patch(words) {
+      this.words = words;
+      const nStates = Math.max(1, this.scene.states.length);
       for (const e of this.scene.elements) {
         const node = this.root.querySelector('#' + CSS.escape(e.id));
-        if (node && words[e.id]) fill(node, e.kind, words[e.id], e.columns);
+        if (node && words[e.id]) fill(node, e.kind, wordsAt(words[e.id], Math.min(this.step, nStates - 1)), e.columns);
       }
       this.emit('patch', { words });
     }
@@ -204,5 +230,5 @@
     }
   }
 
-  global.PP = { Player, fill, inspect };
+  global.PP = { Player, fill, inspect, wordsAt };
 })(typeof window !== 'undefined' ? window : globalThis);

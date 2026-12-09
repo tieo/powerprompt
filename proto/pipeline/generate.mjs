@@ -78,7 +78,7 @@ async function one(scene, k) {
     writeFileSync(join(work, 'scene.json'), JSON.stringify(forModel(scene), null, 1));
     // The tool renders this data set's scene with the real words; the agent never gets them as text.
     writeFileSync(join(work, 'render.mjs'), `process.env.PP_DATA = ${JSON.stringify(DATA)};
-process.env.PP_SCENE = ${JSON.stringify(scene.id)};
+process.env.PP_SCENE = ${JSON.stringify(scene.id)};${process.env.PP_DATA_FILE ? `\nprocess.env.PP_DATA_FILE = ${JSON.stringify(process.env.PP_DATA_FILE)};` : ''}
 await import(${JSON.stringify(relative(work, join(root, 'measure/agent-render.mjs')))});
 `);
     writeFileSync(join(work, 'compute.mjs'), `await import(${JSON.stringify(relative(work, join(root, 'measure/agent-compute.mjs')))});\n`);

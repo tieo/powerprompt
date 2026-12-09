@@ -7,6 +7,22 @@ import { mask, colour, shapeStats, diff, png, meanRGB } from './pixels.mjs';
 
 // Ids from labels may hold characters a CSS selector has to escape.
 const CSS_ESC = (id) => id.replace(/([^\w-])/g, '\\$1');
+// The words on screen at step k: per-state words resolved to the state shown (step k
+// shows state k, the last state for any step after it).
+function wordsAtStep(words, scene, k) {
+  const n = Math.max(1, scene.states.length);
+  const st = Math.min(k, n - 1);
+  const out = {};
+  for (const [id, w] of Object.entries(words || {})) {
+    if (Array.isArray(w)) out[id] = w;
+    else {
+      const keys = Object.keys(w.byState || {}).map(Number).sort((a, b) => a - b);
+      const key = keys.filter((x) => x <= st).pop() ?? keys[0];
+      out[id] = (w.byState || {})[key] || [];
+    }
+  }
+  return out;
+}
 const W = 1280;
 const H = 720;
 const clamp = (b, pad = 0) => {
@@ -89,7 +105,8 @@ async function inPageCapture(page) {
 }
 
 // Facts of the step currently on screen.
-async function measureStep(page, data, opts) {
+async function measureStep(page, data0, opts, k = 0) {
+  const data = { ...data0, words: wordsAtStep(data0.words, data0.scene, k) };
   const settleMs = await page.evaluate(() => PPProbe.settle(5000));
   await freeze(page);
   const snap = await page.evaluate(({ scene, words, looks }) => PPProbe.snapshot(scene, words, looks), data);
@@ -185,7 +202,7 @@ export async function measureRun(browser, d, opts = {}) {
   const maxSteps = d.mode === 'free' ? 8 : res.player.count;
   for (let k = 1; k < maxSteps; k++) {
     const lat = await press(page, 'ArrowRight');
-    const st = await measureStep(page, data, opts);
+    const st = await measureStep(page, data, opts, k);
     if (d.mode === 'free') {
       // The model steps itself; a press that changes nothing visible is the end.
       const df = diff(res.steps[res.steps.length - 1].shot, st.shot);
@@ -236,7 +253,7 @@ async function measurePatch(browser, d, steps, looks) {
   for (let k = 0; k < steps; k++) {
     if (k) await press(page, 'ArrowRight');
     await page.evaluate(() => PPProbe.settle(5000));
-    const s = await page.evaluate(({ scene, words, looks }) => PPProbe.snapshot(scene, words, looks), { scene: d.scene, words: d.editedWords, looks });
+    const s = await page.evaluate(({ scene, words, looks }) => PPProbe.snapshot(scene, words, looks), { scene: d.scene, words: wordsAtStep(d.editedWords, d.scene, k), looks });
     per.push({ wordsMismatch: s.wordsMismatch, clipped: s.clipped.length });
   }
   const errs = await page.evaluate(() => player.errors.concat(window.__ppErrors));

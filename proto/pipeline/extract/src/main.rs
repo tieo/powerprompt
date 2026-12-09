@@ -316,13 +316,35 @@ fn main() {
                 (None, _) => format!("{base}-{}", i + 1),
             };
             let mut w = Map::new();
-            let els: Vec<Value> = sc
-                .elements
+            // A label used in several states of one scene names one element whose words
+            // change by state: it keeps its first position, and its words are kept per state.
+            let mut merged: Vec<&El> = vec![];
+            let mut by_state: std::collections::HashMap<String, Vec<(Option<usize>, &El)>> = Default::default();
+            for e in &sc.elements {
+                if let Some(l) = &e.label {
+                    let first = !by_state.contains_key(l);
+                    by_state.entry(l.clone()).or_default().push((e.state, e));
+                    if !first {
+                        continue;
+                    }
+                }
+                merged.push(e);
+            }
+            let els: Vec<Value> = merged
                 .iter()
                 .enumerate()
                 .map(|(k, e)| {
                     let id = e.label.clone().unwrap_or(format!("{sid}-e{}", k + 1));
-                    w.insert(id.clone(), json!(e.lines));
+                    let multi = e.label.as_ref().and_then(|l| by_state.get(l)).filter(|v| v.len() > 1);
+                    if let Some(v) = multi {
+                        let mut ws = Map::new();
+                        for (st, x) in v {
+                            ws.insert(st.map(|i| i.to_string()).unwrap_or_default(), json!(x.lines));
+                        }
+                        w.insert(id.clone(), json!({ "byState": ws }));
+                    } else {
+                        w.insert(id.clone(), json!(e.lines));
+                    }
                     let mut v = json!({
                         "id": id, "kind": e.kind, "state": e.state, "look": e.look,
                         "lines": e.lines.len(),
@@ -330,6 +352,10 @@ fn main() {
                     });
                     if e.label.is_some() {
                         v["carried"] = json!(true);
+                    }
+                    if let Some(vs) = multi {
+                        v["states"] = json!(vs.iter().map(|(st, _)| st).collect::<Vec<_>>());
+                        v["letters"] = json!(vs.iter().map(|(st, x)| (st.map(|i| i.to_string()).unwrap_or_default(), json!(x.lines.iter().map(|l| l.chars().count()).collect::<Vec<_>>()))).collect::<Map<String, Value>>());
                     }
                     if let Some(l) = &e.lang {
                         v["lang"] = json!(l);
