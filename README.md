@@ -26,6 +26,7 @@ Being rebuilt from its requirements. Nothing here is usable yet.
 - [spec/requirements.md](spec/requirements.md): statements, needs, requirements and the open design questions
 - [spec/research.md](spec/research.md): existing tools and building blocks
 - [examples/showcase.typ](examples/showcase.typ): the source syntax
+- [packages/player](packages/player/): the player that runs generated scenes with the exact words
 - [proto/](proto/): measurement prototypes behind the open questions
 
 ## License

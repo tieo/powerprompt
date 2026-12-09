@@ -70,20 +70,26 @@
       });
 
       devShells = each (pkgs: {
-        default = pkgs.mkShell {
-          packages = [
-            pkgs.cargo
-            pkgs.rustc
-            pkgs.clippy
-            pkgs.rustfmt
-            pkgs.rust-analyzer
-            pkgs.wasm-bindgen-cli_0_2_130
-            pkgs.binaryen
-            pkgs.lld
-            pkgs.nodejs
-            pkgs.pnpm
-          ];
-        };
+        default = pkgs.mkShell (
+          {
+            packages = [
+              pkgs.cargo
+              pkgs.rustc
+              pkgs.clippy
+              pkgs.rustfmt
+              pkgs.rust-analyzer
+              pkgs.wasm-bindgen-cli_0_2_130
+              pkgs.binaryen
+              pkgs.lld
+              pkgs.nodejs
+              pkgs.pnpm
+            ];
+          }
+          # The player's browser tests drive this Chromium through Playwright (packages/player/playwright.config.ts).
+          // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+            PP_CHROMIUM = "${pkgs.chromium}/bin/chromium";
+          }
+        );
       });
     };
 }

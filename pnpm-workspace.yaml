@@ -1,0 +1,7 @@
+packages:
+  - packages/*
+  - crates/pp-syntax/js
+# Only releases that have been out for a week.
+minimumReleaseAge: 10080
+allowBuilds:
+  esbuild: true

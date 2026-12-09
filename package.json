@@ -1,0 +1,6 @@
+{
+  "name": "powerprompt",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.9.0"
+}
