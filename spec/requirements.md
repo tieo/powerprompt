@@ -96,6 +96,7 @@ for it), rejected (kept so it is not offered again).
 | S86 | The tests and their results are stored for later | "also how do we store it for later?" | T3 2026-12-09 | open (S87: release attachments) |
 | S87 | Run screenshots and generated scenes go into GitHub release attachments | "attachment." | T3 2026-12-09 | open |
 | S88 | Benchmark ideas and references come from a wide search for good, diverse presentations with strong animation, not invented ones | "search a lot with neuland to find many diverse things and also GOOD presentations with cool animations so you don't have to slop around yourself" | T3 2026-12-09 | open |
+| S89 | Cover as much as possible with own ideas too, without making testing too expensive | "but also do stuff yourself so we cover as much as possible without making testing too expensive" | T3 2026-12-09 | open |
 
 ## N: needs
 
@@ -160,6 +161,7 @@ for it), rejected (kept so it is not offered again).
 | R38 | The repository shall hold a benchmark collection (`bench/`) of 30 or more scenes covering every pair of values across topic, content kind, animation kind, language, text amount and look specificity, each with its derived checks and known-bad and known-good results, its ideas taken from a collection of real excellent presentations (`bench/references.md`, S88). | Coverage script reports no uncovered pair; each check fails its known-bad and passes its known-good result | N8 | bench/ | open |
 | R39 | Each change to generation shall run against the whole benchmark, storing per run a score summary in git and the screenshots and generated scenes as GitHub release attachments (S87), with a report page per run. | CI job produces both; a deliberately worse prompt lowers the summary score | N8 | bench/, run store | open |
 | R40 | The system shall store the user's pick per benchmark scene and use the picks to calibrate the beauty judge. | Judge agreement with stored picks reported per run | N8 | picks | open |
+| R41 | The benchmark shall run in two tiers: a smoke tier (8 to 10 scenes covering every value of every dimension, one run, a cheap model) on each change, and the full tier (every pair, 3 runs, the judge panel) before each release; a scene whose source, prompt and model are unchanged is not generated again. | Coverage script per tier; a rerun with nothing changed makes zero model calls | N8 | bench/, run cache | open |
 
 ## Long-term drop ranking
 
