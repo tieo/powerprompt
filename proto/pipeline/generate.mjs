@@ -11,7 +11,11 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 
 const root = dirname(fileURLToPath(import.meta.url));
-const [variant, model, ...only] = process.argv.slice(2);
+const args = process.argv.slice(2);
+// --runs N repeats each scene N times (files <scene>-r<k>.json), to show the spread.
+const ri = args.indexOf('--runs');
+const RUNS = ri >= 0 ? Number(args.splice(ri, 2)[1]) : 1;
+const [variant, model, ...only] = args;
 if (!['c', 'c-free', 'c-tools'].includes(variant) || !model) {
   console.error('usage: node generate.mjs c|c-free|c-tools <model> [scene...]');
   process.exit(2);
@@ -57,14 +61,14 @@ function claude(args, cwd, timeoutMs) {
 
 const BASE = ['-p', '--model', model, '--output-format', 'json', '--strict-mcp-config', '--setting-sources', '', '--no-session-persistence', '--disable-slash-commands'];
 
-async function one(scene) {
-  const dest = join(root, 'runs', variant, model, scene.id + '.json');
+async function one(scene, k) {
+  const dest = join(root, 'runs', variant, model, `${scene.id}-r${k}.json`);
   mkdirSync(dirname(dest), { recursive: true });
   let r;
   let out;
   let parseError;
   if (variant === 'c-tools') {
-    const work = join(root, 'work', variant, model, scene.id);
+    const work = join(root, 'work', variant, model, `${scene.id}-r${k}`);
     rmSync(work, { recursive: true, force: true });
     mkdirSync(work, { recursive: true });
     writeFileSync(join(work, 'scene.json'), JSON.stringify(scene, null, 1));
@@ -100,6 +104,7 @@ async function one(scene) {
     variant,
     model,
     scene: scene.id,
+    rep: k,
     out: out || null,
     parseError: j.is_error ? 'cli error: ' + String(j.result).slice(0, 300) : parseError || null,
     wallMs: r.wallMs,
@@ -110,7 +115,7 @@ async function one(scene) {
     raw: j.result,
   };
   writeFileSync(dest, JSON.stringify(run, null, 1));
-  console.log(variant, model, scene.id, run.parseError || 'ok', `${(r.wallMs / 1000).toFixed(1)} s`, `in ${run.usage.input + run.usage.cacheCreate + run.usage.cacheRead} out ${run.usage.output}`, `turns ${run.turns}`, `renders ${run.renders}`);
+  console.log(variant, model, scene.id, `r${k}`, run.parseError || 'ok', `${(r.wallMs / 1000).toFixed(1)} s`, `in ${run.usage.input + run.usage.cacheCreate + run.usage.cacheRead} out ${run.usage.output}`, `turns ${run.turns}`, `renders ${run.renders}`);
 }
 
-for (const scene of src.structure.scenes.filter((s) => !only.length || only.includes(s.id))) await one(scene);
+for (let k = 1; k <= RUNS; k++) for (const scene of src.structure.scenes.filter((s) => !only.length || only.includes(s.id))) await one(scene, k);

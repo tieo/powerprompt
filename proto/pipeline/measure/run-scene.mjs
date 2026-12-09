@@ -189,7 +189,11 @@ export async function measureRun(browser, d, opts = {}) {
     res.back = diff(back, res.steps[res.steps.length - 2].shot);
   }
   res.player.errorsAfter = await page.evaluate(() => player.errors.concat(window.__ppErrors));
-  for (const st of res.steps) st.jpeg = await jpeg(page, st.shot);
+  for (const st of res.steps) {
+    st.jpeg = await jpeg(page, st.shot);
+    // Full size for the beauty judges, who judge typography at the size it is shown.
+    st.full = await jpeg(page, st.shot, 1280);
+  }
   for (const st of res.steps) if (st.capture && st.capture.buf) st.capture.jpeg = await jpeg(page, st.capture.buf);
   await ctx.close();
 

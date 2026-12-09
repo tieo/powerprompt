@@ -6,7 +6,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(fileURLToPath(import.meta.url));
-const [variant, model, ...only] = process.argv.slice(2);
+const args = process.argv.slice(2);
+// --runs N repeats each scene N times (files <scene>-r<k>.json), to show the spread.
+const ri = args.indexOf('--runs');
+const RUNS = ri >= 0 ? Number(args.splice(ri, 2)[1]) : 1;
+const [variant, model, ...only] = args;
 const read = (p) => readFileSync(join(root, p), 'utf8');
 const system = read('prompts/common.md') + read(`prompts/${variant}.md`);
 const src = JSON.parse(read('data/source.json'));
@@ -30,7 +34,7 @@ function parseOut(text) {
   }
 }
 
-for (const scene of src.structure.scenes.filter((s) => !only.length || only.includes(s.id))) {
+for (let k = 1; k <= RUNS; k++) for (const scene of src.structure.scenes.filter((s) => !only.length || only.includes(s.id))) {
   const t0 = Date.now();
   let j = {};
   let err = null;
@@ -54,6 +58,7 @@ for (const scene of src.structure.scenes.filter((s) => !only.length || only.incl
     variant,
     model,
     scene: scene.id,
+    rep: k,
     out: p.out || null,
     parseError: p.error || null,
     wallMs: Date.now() - t0,
@@ -63,8 +68,8 @@ for (const scene of src.structure.scenes.filter((s) => !only.length || only.incl
     renders: 0,
     raw: text,
   };
-  const dest = join(root, 'runs', variant, model, scene.id + '.json');
+  const dest = join(root, 'runs', variant, model, `${scene.id}-r${k}.json`);
   mkdirSync(dirname(dest), { recursive: true });
   writeFileSync(dest, JSON.stringify(run, null, 1));
-  console.log(variant, model, scene.id, run.parseError || 'ok', `${(run.wallMs / 1000).toFixed(1)} s`, `in ${u.prompt_tokens} out ${u.completion_tokens}`);
+  console.log(variant, model, scene.id, `r${k}`, run.parseError || 'ok', `${(run.wallMs / 1000).toFixed(1)} s`, `in ${u.prompt_tokens} out ${u.completion_tokens}`);
 }

@@ -23,6 +23,10 @@ importers:
       pngjs:
         specifier: ^7.0.0
         version: 7.0.0
+    devDependencies:
+      lucide-static:
+        specifier: ^1.89.0
+        version: 1.89.0
 
 packages:
 
@@ -43,6 +47,9 @@ packages:
 
   gsap@3.15.1:
     resolution: {integrity: sha512-63yjWRFWj3QRP1UOuD8kcidCcy3nxb1mMRpwHr/xJRvPfm9GtWOXFAYUiL0ro1fgPq2nY53LR+98pAgy9BumBg==}
+
+  lucide-static@1.89.0:
+    resolution: {integrity: sha512-bYYyGCTr49WMpv920sv8hs1YyQquQBi5gnNMfozJXJaSl4N2K7Qa0VYgOYXgar2rqZuIVy3vwB+JY7hXSOXmqw==}
 
   modern-screenshot@4.7.0:
     resolution: {integrity: sha512-9YxN+ddPSMMlhylOv25VHzXrl9u67QRxoh7+SEewGtgUw7t6hHTrjptSDJUSne9oG4Xk/h2cwG15nIt4Hc9ujg==}
@@ -86,6 +93,8 @@ snapshots:
       topojson-client: 3.1.0
 
   gsap@3.15.1: {}
+
+  lucide-static@1.89.0: {}
 
   modern-screenshot@4.7.0: {}
 

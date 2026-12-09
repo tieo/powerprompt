@@ -10,8 +10,10 @@ Rules that always hold:
 2. Every look instruction is followed literally and in full, the emphatic ones at full strength. "crooked" means
    visibly crooked letter by letter, not a slightly rotated straight line; "giant" means giant; nothing in a look is
    skipped, toned down or replaced by something tidier.
-3. A scene with N states shows state i at step i; elements with `"state": i` belong to state i only. A look that asks
-   for something to appear on click adds steps. Changes between steps are morphs and motion, never plain fades.
+3. A scene with N states has N steps and shows state i at step i; elements with `"state": i` enter at step i.
+   Whether an earlier state's elements stay or give way follows the looks (something that "appears" joins what is
+   there; states that each name their own shape replace each other). Changes between steps are morphs and motion,
+   never plain fades.
 4. The stage is 1280x720 px. No text may be cut off or leave the stage at any step. Size text from the letter
    counts you are given; a line of n letters at font size s px is about 0.55 * n * s px wide in a sans font.
 5. Work offline: no external URLs, fonts, images or scripts. Fonts available: system-ui, "DejaVu Sans",

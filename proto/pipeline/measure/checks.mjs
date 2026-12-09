@@ -46,11 +46,16 @@ export function checks(sceneId, steps, shots) {
     const same = vis.every((v) => v && v.key === vis[0].key);
     const changes = steps.slice(1).every((s, i) => s.shape && steps[i].shape && (Math.abs(s.shape.peaks - steps[i].shape.peaks) > 0 || Math.abs((s.shape.hue ?? 0) - (steps[i].shape.hue ?? 0)) > 15 || Math.abs(s.shape.cv - steps[i].shape.cv) > 0.05));
     add('scene', L, 'one shape morphs', { pass: same && changes && steps.length >= 4, value: same ? (changes ? 'same node, changes' : 'same node, static') : 'node swapped' });
-    const textRight = steps.every((s) => ['s1-e1', 's1-e2', 's1-e3', 's1-e4', 's1-e5'].filter((id) => on(s, id)).every((id) => s.snap.elements[id].box.x > 560));
+    const textRight = steps.every((s) => ['s1-e1', 's1-e2', 's1-e3', 's1-e4', 's1-e5', 's1-e6', 's1-e7', 's1-e8'].filter((id) => on(s, id)).every((id) => s.snap.elements[id].box.x > 560));
     add('scene', L, 'text on the right', { pass: textRight, value: '' });
-    const hs = ['s1-e1', 's1-e2', 's1-e3'].map((id, i) => at(steps, i).snap.elements[id]).filter((e) => e && e.lines && e.lines.length === 2);
-    const ratios = hs.map((e) => e.lines[0].letterHeight / (e.lines[1].letterHeight || 1));
-    add('scene', L, 'headline over subtitle', { pass: ratios.length === 3 && ratios.every((r) => r >= 1.25), value: ratios.map(r1).join(' ') });
+    // Headline letters at least 1.25x the subtitle's, in each of the three text states.
+    const ratios = [['s1-e1', 's1-e2'], ['s1-e3', 's1-e4'], ['s1-e5', 's1-e6']].map(([h, t], i) => {
+      const st = at(steps, i);
+      const a = st.snap.elements[h];
+      const b = st.snap.elements[t];
+      return a && b && a.lines[0] && b.lines[0] && on(st, h) && on(st, t) ? a.lines[0].letterHeight / (b.lines[0].letterHeight || 1) : 0;
+    });
+    add('scene', L, 'headline over subtitle', { pass: ratios.every((r) => r >= 1.25), value: ratios.map(r1).join(' ') });
     const s0 = at(steps, 0).shape;
     add('state 1', 'smooth gray circle', 'round, gray', { pass: !!s0 && s0.cv < 0.06 && s0.chroma < 0.08, value: s0 ? `cv ${r1(s0.cv)}, chroma ${r1(s0.chroma)}` : 'no shape' });
     const s1 = at(steps, 1);
@@ -65,7 +70,7 @@ export function checks(sceneId, steps, shots) {
     add('state 3', 'irregular rose criss-cross mess', 'criss-cross', { pass: cross, value: v2 ? `${v2.intersections ?? '?'} crossings` : 'no shape' });
     add('state 3', 'irregular rose criss-cross mess', 'irregular, rose', { pass: !!s2.shape && s2.shape.cv > 0.12 && hueIs(s2.shape, 'rose'), value: s2.shape ? `cv ${r1(s2.shape.cv)}, hue ${Math.round(s2.shape.hue ?? -1)}` : 'no shape' });
     add('state 4', 'sharp emerald star', 'star', star(at(steps, 3), 'emerald', 0));
-    for (const [id, hue] of [['s1-e4', 'amber'], ['s1-e5', 'emerald']]) {
+    for (const [id, hue] of [['s1-e7', 'amber'], ['s1-e8', 'emerald']]) {
       const s = at(steps, 3);
       const e = s.snap.elements[id];
       const pres = e && e.box ? huePresence(shots[steps.indexOf(s)], grow(e.box, 30), ...HUE[hue]) : { pixels: 0 };

@@ -184,6 +184,13 @@ fn body(sc: &mut Scene, sid: &str, m: &SyntaxNode, state: Option<usize>, top: bo
                 }
                 other => eprintln!("unknown call #{other} in {sid}: ignored"),
             }
+        } else if matches!(c.kind(), SyntaxKind::Heading | SyntaxKind::Raw) {
+            // A heading or a code block is an element of its own, so a subtitle
+            // under a heading is a separate element the look can size apart.
+            flush(sc, &mut run);
+            if let Some(w) = words_of(&[c.clone()]) {
+                push(sc, sid, state, None, w);
+            }
         } else {
             run.push(c.clone());
         }

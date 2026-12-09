@@ -13,5 +13,8 @@
     "modern-screenshot": "^4.7.0",
     "playwright-core": "^1.65.2",
     "pngjs": "^7.0.0"
+  },
+  "devDependencies": {
+    "lucide-static": "^1.89.0"
   }
 }

@@ -15,37 +15,64 @@
             "id": "s1-e1",
             "kind": "heading",
             "letters": [
-              10,
-              13
+              10
             ],
-            "lines": 2,
+            "lines": 1,
             "look": null,
             "state": 0
           },
           {
             "id": "s1-e2",
-            "kind": "heading",
+            "kind": "text",
             "letters": [
-              5,
-              12
+              13
             ],
-            "lines": 2,
+            "lines": 1,
             "look": null,
-            "state": 1
+            "state": 0
           },
           {
             "id": "s1-e3",
             "kind": "heading",
             "letters": [
-              12,
-              20
+              5
             ],
-            "lines": 2,
+            "lines": 1,
+            "look": null,
+            "state": 1
+          },
+          {
+            "id": "s1-e4",
+            "kind": "text",
+            "letters": [
+              12
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 1
+          },
+          {
+            "id": "s1-e5",
+            "kind": "heading",
+            "letters": [
+              12
+            ],
+            "lines": 1,
             "look": null,
             "state": 2
           },
           {
-            "id": "s1-e4",
+            "id": "s1-e6",
+            "kind": "text",
+            "letters": [
+              20
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 2
+          },
+          {
+            "id": "s1-e7",
             "kind": "text",
             "letters": [
               20
@@ -55,7 +82,7 @@
             "state": 3
           },
           {
-            "id": "s1-e5",
+            "id": "s1-e8",
             "kind": "text",
             "letters": [
               28
@@ -96,7 +123,7 @@
             ],
             "lines": 1,
             "look": "giant green",
-            "state": null
+            "state": 0
           },
           {
             "id": "s2-e2",
@@ -106,7 +133,7 @@
             ],
             "lines": 1,
             "look": "muted",
-            "state": null
+            "state": 0
           },
           {
             "id": "s2-e3",
@@ -116,7 +143,7 @@
             ],
             "lines": 1,
             "look": "giant red",
-            "state": null
+            "state": 1
           },
           {
             "id": "s2-e4",
@@ -126,12 +153,21 @@
             ],
             "lines": 1,
             "look": "muted",
-            "state": null
+            "state": 1
           }
         ],
         "id": "s2",
         "look": "asymmetric 50/50 split, second half appears on click",
-        "states": []
+        "states": [
+          {
+            "index": 0,
+            "look": null
+          },
+          {
+            "index": 1,
+            "look": null
+          }
+        ]
       },
       {
         "elements": [
@@ -146,7 +182,7 @@
             ],
             "lines": 3,
             "look": null,
-            "state": null
+            "state": 0
           },
           {
             "id": "s3-e2",
@@ -156,12 +192,21 @@
             ],
             "lines": 1,
             "look": "green badge, appears on click",
-            "state": null
+            "state": 1
           }
         ],
         "id": "s3",
         "look": "code left, faint watermark 01, line 2 highlighted",
-        "states": []
+        "states": [
+          {
+            "index": 0,
+            "look": null
+          },
+          {
+            "index": 1,
+            "look": null
+          }
+        ]
       },
       {
         "elements": [
@@ -184,21 +229,27 @@
   },
   "words": {
     "s1-e1": [
-      "Mittelwert",
-      "Ohne Vorgaben"
+      "Mittelwert"
     ],
     "s1-e2": [
-      "Exakt",
-      "100 % sicher"
+      "Ohne Vorgaben"
     ],
     "s1-e3": [
-      "Exakt falsch",
-      "Geraten & vorgegeben"
+      "Exakt"
     ],
     "s1-e4": [
-      "100 % sicher → exakt"
+      "100 % sicher"
     ],
     "s1-e5": [
+      "Exakt falsch"
+    ],
+    "s1-e6": [
+      "Geraten & vorgegeben"
+    ],
+    "s1-e7": [
+      "100 % sicher → exakt"
+    ],
+    "s1-e8": [
       "Unsicher → fragen · Websuche"
     ],
     "s2-e1": [
