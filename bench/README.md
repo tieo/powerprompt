@@ -60,7 +60,21 @@ What the values mean:
 
 Each file states its tier in a `// tier:` line. The smoke tier is the smallest set of scenes that still carries every
 value of every dimension at least once; it runs on each change with a cheap model. The full tier is every file and
-carries every pair; it runs before a release.
+carries every pair; it runs before a release. The complex tier is the complete talks in [talks/](talks/): each is
+one file with a file-level look, chapters with their own looks, elements carried across several scenes, a stretch on
+one continuous canvas, very full and nearly empty scenes, and looks that conflict between levels on purpose. Each
+talk has one `// tags:` line for the whole talk and an edit script beside it (see below); it runs before a release.
+
+Scenes and spans carry Typst labels (`<name>`) as their ids. The same label on spans in several scenes marks one
+element that carries over and morphs from scene to scene.
+
+## Edit scripts
+
+`talks/<name>.edits.json` is an ordered list of edits applied one after the other to the talk: a word edit, a look
+edit at span, state, scene, chapter or file level, inserting, removing or moving a scene, adding a `#state`, and
+translating every word to the other language. Each edit says which scenes it may regenerate (`regenerates`), which
+scenes must keep their result unchanged (`mustNotRegenerate`) and which ids must still exist afterwards
+(`idsStay`). Text edits name an exact `find` string that occurs once in the talk at that point and its `replace`.
 
 ## Tags
 

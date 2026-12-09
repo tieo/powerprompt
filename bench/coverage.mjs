@@ -1,8 +1,9 @@
 // Coverage of the benchmark scenes. Reads the dimensions from the matrix in README.md and the `// tags:` and
-// `// tier:` lines of every .typ file under scenes/ (or of the files given as arguments). The smoke tier must
-// carry every value of every dimension at least once; the full tier (every file) must carry every pair of
-// values from two different dimensions. Prints each value or pair a tier misses and exits 1 on any miss, on
-// an unknown dimension, value or tier, or on a scene missing a dimension.
+// `// tier:` lines of every .typ file under scenes/ and talks/ (or of the files given as arguments). The smoke
+// tier must carry every value of every dimension at least once; the full tier (every smoke and full file) must
+// carry every pair of values from two different dimensions. Complex talks are listed on their own with the
+// values each carries, and count towards neither. Prints each value or pair a tier misses and exits 1 on any
+// miss, on an unknown dimension, value or tier, or on a scene missing a dimension.
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,8 +28,10 @@ function readMatrix() {
 
 function sceneFiles() {
   if (paths.length) return paths;
-  const dir = join(here, 'scenes');
-  return readdirSync(dir).filter((f) => f.endsWith('.typ')).sort().map((f) => join(dir, f));
+  return ['scenes', 'talks'].flatMap((sub) => {
+    const dir = join(here, sub);
+    return readdirSync(dir).filter((f) => f.endsWith('.typ')).sort().map((f) => join(dir, f));
+  });
 }
 
 const dims = readMatrix();
@@ -42,7 +45,7 @@ for (const file of sceneFiles()) {
   const lines = text.filter((l) => l.startsWith('// tags:'));
   const tier = text.find((l) => l.startsWith('// tier:'))?.slice('// tier:'.length).trim();
   if (!lines.length) problems.push(`${label}: no // tags: line`);
-  if (tier !== 'smoke' && tier !== 'full') problems.push(`${label}: tier must be smoke or full, is ${tier}`);
+  if (!['smoke', 'full', 'complex'].includes(tier)) problems.push(`${label}: tier must be smoke, full or complex, is ${tier}`);
   lines.forEach((line, i) => {
     const scene = { label: `${label}#${i + 1}`, tier, values: new Map() };
     for (const field of line.slice('// tags:'.length).trim().split(/\s+/)) {
@@ -53,14 +56,16 @@ for (const file of sceneFiles()) {
       scene.values.set(dim, vals);
     }
     for (const d of names) if (!scene.values.has(d)) problems.push(`${scene.label}: missing ${d}`);
-    if (scene.values.get('anim')?.includes('none') && scene.values.get('anim').length > 1)
+    if (tier !== 'complex' && scene.values.get('anim')?.includes('none') && scene.values.get('anim').length > 1)
       problems.push(`${scene.label}: anim=none together with another animation`);
     scenes.push(scene);
   });
 }
 
+const complex = scenes.filter((s) => s.tier === 'complex');
+const full = scenes.filter((s) => s.tier !== 'complex');
 const covered = new Set();
-for (const s of scenes) {
+for (const s of full) {
   for (let a = 0; a < names.length; a++) {
     for (let b = a + 1; b < names.length; b++) {
       for (const va of s.values.get(names[a]) ?? []) {
@@ -96,7 +101,7 @@ for (let a = 0; a < names.length; a++) {
 
 if (showCounts) {
   for (const d of names) {
-    const counts = dims.get(d).map((v) => `${v} ${scenes.filter((s) => s.values.get(d)?.includes(v)).length}`);
+    const counts = dims.get(d).map((v) => `${v} ${full.filter((s) => s.values.get(d)?.includes(v)).length}`);
     console.log(`${d}: ${counts.join(', ')}`);
   }
 }
@@ -104,5 +109,9 @@ for (const p of problems) console.log(`problem: ${p}`);
 for (const m of smokeMissing) console.log(`smoke misses value: ${m}`);
 for (const m of missing) console.log(`full misses pair: ${m}`);
 console.log(`smoke: ${smoke.length} scenes, ${valueTotal - smokeMissing.length}/${valueTotal} values covered`);
-console.log(`full: ${scenes.length} scenes, ${total - missing.length}/${total} pairs covered`);
+console.log(`full: ${full.length} scenes, ${total - missing.length}/${total} pairs covered`);
+for (const s of complex) {
+  const n = names.reduce((sum, d) => sum + (s.values.get(d)?.length ?? 0), 0);
+  console.log(`complex: ${s.label.replace(/#1$/, '')}, ${n}/${valueTotal} values`);
+}
 process.exit(missing.length || smokeMissing.length || problems.length ? 1 : 0);
