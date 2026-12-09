@@ -93,7 +93,9 @@ for it), rejected (kept so it is not offered again).
 | S83 | Anyone can use and deploy powerprompt; no personal setup in the product | "this project should be useable and deployable by anyone" | T3 2026-12-09 | open |
 | S84 | The test presentation must be far more diverse: topics, ideas, animations | "how diverse is the presentation you are testing it on? can we add more topics more ideas more animations and more?" | T3 2026-12-09 | open |
 | S85 | This kind of testing is core to the product | "this kinda testing is core to what we do" | T3 2026-12-09 | open |
-| S86 | The tests and their results are stored for later | "also how do we store it for later?" | T3 2026-12-09 | decide (where run screenshots live) |
+| S86 | The tests and their results are stored for later | "also how do we store it for later?" | T3 2026-12-09 | open (S87: release attachments) |
+| S87 | Run screenshots and generated scenes go into GitHub release attachments | "attachment." | T3 2026-12-09 | open |
+| S88 | Benchmark ideas and references come from a wide search for good, diverse presentations with strong animation, not invented ones | "search a lot with neuland to find many diverse things and also GOOD presentations with cool animations so you don't have to slop around yourself" | T3 2026-12-09 | open |
 
 ## N: needs
 
@@ -155,8 +157,8 @@ for it), rejected (kept so it is not offered again).
 | R35 | The general rule tier shall carry the first repo's tested findings: descender padding on gradient text, no `background-clip: text` on a parent of transformed children, per-letter geometry for emphatic looks, the anti-slop guardrails. | Each finding has a check that fails on the first chat's faulty output | N8 N9 | first repo's SKILL.md | open |
 | R36 | When the user publishes to Confluence from VS Code, the extension shall create or update the page on Confluence (Data Center or Cloud) through its REST API with the user's personal access token, in storage format, each reel picture uploaded as an attachment. | E2E against a Confluence Data Center test instance and a Cloud test site | N7 | Confluence REST API | open |
 | R37 | The system shall also write the Confluence output as a file the user imports by hand. | Import of the file into the test instance shows the same page | N7 | none | decide (file format, see note) |
-| R38 | The repository shall hold a benchmark collection (`bench/`) of 30 or more scenes covering every pair of values across topic, content kind, animation kind, language, text amount and look specificity, each with its derived checks and known-bad and known-good results. | Coverage script reports no uncovered pair; each check fails its known-bad and passes its known-good result | N8 | bench/ | open |
-| R39 | Each change to generation shall run against the whole benchmark, storing per run a score summary in git and the screenshots and generated scenes outside git, with a report page per run. | CI job produces both; a deliberately worse prompt lowers the summary score | N8 | bench/, run store | open |
+| R38 | The repository shall hold a benchmark collection (`bench/`) of 30 or more scenes covering every pair of values across topic, content kind, animation kind, language, text amount and look specificity, each with its derived checks and known-bad and known-good results, its ideas taken from a collection of real excellent presentations (`bench/references.md`, S88). | Coverage script reports no uncovered pair; each check fails its known-bad and passes its known-good result | N8 | bench/ | open |
+| R39 | Each change to generation shall run against the whole benchmark, storing per run a score summary in git and the screenshots and generated scenes as GitHub release attachments (S87), with a report page per run. | CI job produces both; a deliberately worse prompt lowers the summary score | N8 | bench/, run store | open |
 | R40 | The system shall store the user's pick per benchmark scene and use the picks to calibrate the beauty judge. | Judge agreement with stored picks reported per run | N8 | picks | open |
 
 ## Long-term drop ranking
