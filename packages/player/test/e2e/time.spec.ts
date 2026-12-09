@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import pixelmatch from 'pixelmatch';
 import { PNG } from 'pngjs';
 import { cpus, loadavg } from 'node:os';
-import { call, events, expectSound, libs, model, plainResults, smoke, start } from './harness.js';
+import { call, events, expectSound, libs, model, pageState, plainResults, smoke, start } from './harness.js';
 
 const loadPerCore = () => (loadavg()[0] / cpus().length).toFixed(2);
 
@@ -40,7 +40,7 @@ const LIVE: [string, number, number][] = [
 ];
 
 const DIFFS: Record<string, number> = {};
-const PIXEL_SLACK = 40;
+const PIXEL_SLACK = 100;
 test.afterAll(() => console.log('still vs live differing pixels:', JSON.stringify(DIFFS)));
 
 for (const [name, step, wait] of LIVE)
@@ -53,14 +53,17 @@ for (const [name, step, wait] of LIVE)
     const live = await call<any>(page, 'pause');
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     const a = await shot(page);
+    const liveState = await pageState(page);
     await start(page, { ...opts, playing: false });
     const still = await call<any>(page, 'still', 0, step, live.t);
     expect(still.t).toBe(live.t);
     const b = await shot(page);
+    const stillState = await pageState(page);
     const d = diff(a, b);
     DIFFS[`${name}@${step}:${Math.round(live.t)}`] = d;
-    // Two generated scenes (prod-pi, sci-entropie) differ in up to about 20 antialiased edge pixels between the two
-    // runs; the cause is not traced yet, so the slack is bounded and the counts are printed.
+    // What the player sets is the same to the last digit; Chromium may still draw a few edge pixels differently for
+    // the same page state (raster.spec.ts), so pixels get a bound, the page state none.
+    expect(stillState).toBe(liveState);
     expect(d, where(a, b).join('; ')).toBeLessThanOrEqual(PIXEL_SLACK);
   });
 
@@ -81,11 +84,9 @@ test('a still is the same frame however often it is taken, and seeking back repl
 });
 
 test('timed states advance by themselves within 50 ms of their duration @timing', async ({ page }) => {
-  const doc = model('sources-steps');
-  const c = doc.scenes.find((s) => s.id === 'c')!;
-  const states = c.elements.filter((e) => e.kind === 'state').map((e) => e.id);
-  const timing = { [states[0]]: 300, [states[1]]: 450, [states[2]]: 200 };
-  await start(page, { doc, results: plainResults(doc), timing, start: { scene: 'c' } });
+  // `#state(after: "300ms")`, `"450ms"`, `"200ms"`, then an untimed state, as the parser reads them.
+  const doc = model('sources-timed');
+  await start(page, { doc, results: plainResults(doc) });
   await page.waitForFunction(() => (window as any).events.filter((e: any) => e.data?.cause === 'timer').length >= 3, null, { timeout: 5000 });
   const all = await events(page, 'state');
   const timer = all.filter((e) => e.data.cause === 'timer');

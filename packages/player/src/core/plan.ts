@@ -27,32 +27,21 @@ export type Move =
   | { type: 'last' }
   | { type: 'go'; scene: number; step: number };
 
-/** A state element's own duration, once the parser reads `after:`; accepted as ms or as a Typst-like `"2.5s"`. */
-function ownAfter(el: unknown): number | null {
-  const v = (el as { after?: unknown } | null)?.after;
-  if (typeof v === 'number' && v >= 0) return v;
-  if (typeof v === 'string') {
-    const m = /^\s*(\d+(?:\.\d+)?)\s*(ms|s)\s*$/.exec(v);
-    if (m) return Number(m[1]) * (m[2] === 's' ? 1000 : 1);
-  }
-  return null;
-}
-
-export function scenePlan(scene: Scene, timing: Record<string, number> = {}): ScenePlan {
+export function scenePlan(scene: Scene): ScenePlan {
   const steps = Math.max(1, scene.states);
   const after: (number | null)[] = [];
   const stateIds: (string | null)[] = [];
   for (let k = 0; k < steps; k++) {
     const st = scene.elements.find((e) => e.kind === 'state' && e.state === k + 1) ?? null;
     stateIds.push(st ? st.id : null);
-    const t = st && timing[st.id] != null ? timing[st.id] : timing[`${scene.id}#${k}`];
-    after.push(t != null && t >= 0 ? t : ownAfter(st));
+    // `#state(after: "2s")`, read by the parser as ms.
+    after.push(st?.after != null && st.after >= 0 ? st.after : null);
   }
   return { id: scene.id, steps, after, stateIds };
 }
 
-export function makePlan(doc: Document, timing: Record<string, number> = {}, settleMs = 60000): Plan {
-  return { scenes: doc.scenes.map((s) => scenePlan(s, timing)), settleMs };
+export function makePlan(doc: Document, settleMs = 60000): Plan {
+  return { scenes: doc.scenes.map((s) => scenePlan(s)), settleMs };
 }
 
 /** How long step k lasts when the player moves past it: its own duration, or the settle time. */

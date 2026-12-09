@@ -66,10 +66,12 @@ pub struct ElementChange {
     pub look: bool,
     /// Kind, parent, step, code language or table columns changed, or the element was added or removed.
     pub structure: bool,
+    /// A state's `after:` duration changed; the player runs it, so it needs no model.
+    pub after: bool,
 }
 
 fn element_change(id: &str, status: Status) -> ElementChange {
-    ElementChange { id: id.into(), status, words: false, look: false, structure: true }
+    ElementChange { id: id.into(), status, words: false, look: false, structure: true, after: false }
 }
 
 fn whole(s: &Scene, status: Status) -> SceneChange {
@@ -104,8 +106,9 @@ fn compare_scene(a: &Scene, b: &Scene, context: bool) -> Option<SceneChange> {
                         || o.state != e.state
                         || o.lang != e.lang
                         || o.columns != e.columns,
+                    after: o.after != e.after,
                 };
-                if c.words || c.look || c.structure {
+                if c.words || c.look || c.structure || c.after {
                     elements.push(c);
                 }
             }

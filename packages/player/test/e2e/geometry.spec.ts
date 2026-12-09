@@ -52,30 +52,38 @@ async function check(page: import('@playwright/test').Page, js: string) {
 }
 
 const SCORES: Record<string, unknown> = {};
+const summary = (r: any) => ({ read: r.read, minOverlap: +Math.min(...r.glyphs.map((g: any) => g.overlap)).toFixed(2), minMargin: +Math.min(...r.glyphs.map((g: any) => g.margin)).toFixed(2) });
 test.afterAll(() => console.log('drawing check scores:', JSON.stringify(SCORES)));
 
 test('a drawing from the glyph cells passes', async ({ page }) => {
   const r = await check(page, cellsOnCanvas);
-  SCORES.cells = [r.score, Math.min(...r.glyphs.map((g: any) => g.overlap))];
+  SCORES.cells = summary(r);
+  expect(r.read).toBe('Entropie');
   expect(r.text).toBe('Entropie');
   expect(r.pass).toBe(true);
 });
 
 test('a drawing from the glyph outlines passes', async ({ page }) => {
   const r = await check(page, outlinesInSvg);
-  SCORES.outlines = [r.score, Math.min(...r.glyphs.map((g: any) => g.overlap)), r.reason];
+  SCORES.outlines = summary(r);
+  expect(r.read).toBe('Entropie');
   expect(r.pass).toBe(true);
 });
 
 test('the exact word drawn by the scene itself passes', async ({ page }) => {
   const r = await check(page, misspelled('Entropie'));
-  SCORES.ownExact = [r.score, Math.min(...r.glyphs.map((g: any) => g.overlap))];
+  SCORES.ownExact = summary(r);
+  expect(r.read).toBe('Entropie');
+  expect(Math.min(...r.glyphs.map((g: any) => g.margin))).toBeGreaterThanOrEqual(0);
   expect(r.pass).toBe(true);
 });
 
 for (const bad of ['Entrapie', 'Entropy', 'Enropie', 'Entropiee'])
   test(`a drawing that misspells the word fails: ${bad}`, async ({ page }) => {
     const r = await check(page, misspelled(bad));
-    SCORES[bad] = [r.score, Math.min(...r.glyphs.map((g: any) => g.overlap))];
+    SCORES[bad] = summary(r);
     expect(r.pass).toBe(false);
+    // The wrong letter is read as another letter by a clear lead, not failed by a hair.
+    expect(r.read).not.toBe('Entropie');
+    expect(Math.min(...r.glyphs.map((g: any) => g.margin))).toBeLessThan(-0.1);
   });

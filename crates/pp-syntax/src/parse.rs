@@ -13,7 +13,7 @@ use crate::words::{raw_text, words};
 const TALK: &[&str] = &["look", "lang"];
 const CHAPTER: &[&str] = &["look", "lang"];
 const SCENE: &[&str] = &["look", "lang"];
-const STATE: &[&str] = &["look"];
+const STATE: &[&str] = &["look", "after"];
 const SPAN: &[&str] = &["look"];
 const NOTES: &[&str] = &[];
 const TABLE: &[&str] = &["look", "columns"];
@@ -79,8 +79,28 @@ struct Call<'a> {
     look: Option<String>,
     lang: Option<String>,
     columns: Option<u32>,
+    after: Option<f64>,
     /// The `Markup` inside each `[...]`; only a table takes more than one.
     bodies: Vec<LinkedNode<'a>>,
+}
+
+/// A duration such as `2s`, `1.5s` or `500ms`, in ms; `None` for anything else.
+fn duration_ms(s: &str) -> Option<f64> {
+    let t = s.trim();
+    let (num, scale) = if let Some(n) = t.strip_suffix("ms") {
+        (n, 1.0)
+    } else if let Some(n) = t.strip_suffix('s') {
+        (n, 1000.0)
+    } else {
+        return None;
+    };
+    let num = num.trim_end();
+    // Plain decimal numbers only: no sign, exponent, `inf` or `NaN`, which `f64::from_str` would take.
+    if num.is_empty() || !num.chars().all(|c| c.is_ascii_digit() || c == '.') || num.matches('.').count() > 1 {
+        return None;
+    }
+    let v: f64 = num.parse().ok()?;
+    v.is_finite().then_some(v * scale)
 }
 
 /// Reads the arguments of a call, reporting any the function does not take.
@@ -116,6 +136,17 @@ fn call<'a>(ctx: &mut Ctx, n: &LinkedNode<'a>, name: &str, allowed: &[&str]) -> 
                     continue;
                 }
                 let s = value.get().cast::<ast::Str>().map(|s| s.get().to_string());
+                if key == "after" {
+                    match s.as_deref().and_then(duration_ms) {
+                        Some(ms) => c.after = Some(ms),
+                        None => ctx.err(
+                            "not-a-duration",
+                            "after is a duration in quotes, in seconds or milliseconds: after: \"2s\", after: \"500ms\"".into(),
+                            &value,
+                        ),
+                    }
+                    continue;
+                }
                 if s.is_none() {
                     let (code, what) = if key == "look" {
                         ("look-not-string", "a look is free text in quotes: look: \"...\"")
@@ -215,6 +246,7 @@ impl Build {
             words: None,
             lang: None,
             columns: None,
+            after: None,
             range,
         });
         self.elements.len() - 1
@@ -386,6 +418,9 @@ impl Parser<'_, '_> {
         let at = b.push(kind, label, parent, state, range);
         b.elements[at].look = c.look;
         b.elements[at].columns = c.columns;
+        if kind == Kind::State {
+            b.elements[at].after = c.after;
+        }
         let id = b.elements[at].id.clone();
         match kind {
             Kind::Table => {

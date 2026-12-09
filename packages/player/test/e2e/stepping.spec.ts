@@ -44,6 +44,8 @@ test('steps by key, click and API within 100 ms through a talk @timing', async (
   const clickEvents = (await events(page, 'state')).filter((e) => e.data.cause === 'click').map((e) => e.data.latencyMs);
   await call(page, 'first');
   const hostApi = await stepAll(page, 'api', 8);
+  const detail = (await events(page, 'state')).filter((e) => e.data.cause !== 'load' && e.data.cause !== 'api').map((e) => `${e.data.cause}:${e.data.scene}/${e.data.step}:${Math.round(e.data.latencyMs)}=${Math.round(e.data.appliedMs ?? -1)}+paint (settle ${Math.round(e.data.settleMs ?? -1)}, work ${Math.round(e.data.workMs ?? -1)})`);
+  MEASURED.talkSteps = detail;
   MEASURED.talk = { keyFrame: p95(keyEvents), keyHost: p95(hostKey), clickFrame: p95(clickEvents), clickHost: p95(hostClick), apiHost: p95(hostApi) };
   expect(keyEvents.length).toBeGreaterThan(5);
   expect(p95(keyEvents)).toBeLessThan(100);

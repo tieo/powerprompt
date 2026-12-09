@@ -109,3 +109,19 @@ export async function expectSound(page: Page, label = '') {
   expect(i.roots, label).toBe(1);
   return i;
 }
+
+/** Everything the page decides about a frame: per element its computed transform, opacity, box and attributes, and
+ *  every animation's state and time. */
+export const pageState = (page: Page) =>
+  frameOf(page).evaluate(() => {
+    const out: string[] = [];
+    for (const el of document.querySelectorAll('.pp-stage *')) {
+      const cs = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      const attrs = [...el.attributes].map((a) => `${a.name}=${a.value}`).join(' ');
+      out.push([el.tagName, cs.transform, cs.opacity, cs.filter, r.x, r.y, r.width, r.height, attrs, el.textContent?.length].join('|'));
+    }
+    for (const a of document.getAnimations()) out.push(`${a.playState}@${a.currentTime}`);
+    return out.join('\n');
+  });
+

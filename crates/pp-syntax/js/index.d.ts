@@ -49,6 +49,8 @@ export interface Element {
   lang: string | null;
   /** Column count of a table. */
   columns?: number;
+  /** ms a `#state` lasts before the player moves on by itself (`after: "2s"`). */
+  after?: number;
   range: Range;
 }
 
@@ -99,6 +101,8 @@ export interface ElementChange {
   words: boolean;
   look: boolean;
   structure: boolean;
+  /** A state's `after:` changed; needs no model. */
+  after: boolean;
 }
 
 export interface SceneChange extends ElementChange {

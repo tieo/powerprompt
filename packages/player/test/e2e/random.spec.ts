@@ -36,10 +36,9 @@ const HOSTILE = `
 test('random input sequences keep the position in bounds and the words exact', async ({ page }) => {
   const doc = model('talks-clocks');
   const extra = Object.fromEntries(doc.scenes.filter((_, i) => i % 3 === 0).map((s) => [s.id, { js: HOSTILE }]));
-  const timing = Object.fromEntries(
-    doc.scenes.flatMap((s) => s.elements.filter((e) => e.kind === 'state' && e.state === 1).map((e) => [e.id, 350])),
-  );
-  await start(page, { doc, results: plainResults(doc, extra), timing });
+  // The first state of each scene timed, as the parser reads `#state(after: "350ms")`.
+  for (const s of doc.scenes) for (const e of s.elements) if (e.kind === 'state' && e.state === 1) e.after = 350;
+  await start(page, { doc, results: plainResults(doc, extra) });
   await frameOf(page).locator('body').focus();
   await fc.assert(
     fc.asyncProperty(fc.array(cmd, { minLength: 1, maxLength: 25 }), async (cmds) => {
@@ -73,4 +72,20 @@ test('random input sequences keep the position in bounds and the words exact', a
     }),
     { numRuns: 25, verbose: 1 },
   );
+});
+
+// Found by the property above (seed 2133877277): words a scene timer overwrote were taken as the player's own when
+// a counter or a step refilled other words in the same task.
+test('words a scene overwrites in the task of a step are still put back', async ({ page }) => {
+  const doc = model('talks-clocks');
+  const extra = Object.fromEntries(doc.scenes.filter((_, i) => i % 3 === 0).map((s) => [s.id, { js: HOSTILE }]));
+  for (const s of doc.scenes) for (const e of s.elements) if (e.kind === 'state' && e.state === 1) e.after = 350;
+  await start(page, { doc, results: plainResults(doc, extra) });
+  for (const [m, ...a] of [['first'], ['play'], ['go', 1, 5]] as const) {
+    await call(page, m, ...a);
+    await expectSound(page, m);
+  }
+  await page.waitForTimeout(32);
+  await call(page, 'tick', 665);
+  await expectSound(page, 'tick');
 });

@@ -7,7 +7,9 @@ Rules that always hold:
 1. You never write the author's words. Each word element is given to you as an id with its line and letter counts.
    Put one element with that id into your markup and leave it empty; the player fills it with the words. You may
    style it, place it, animate it, and style its parts (see "Filled element"). Never put words into CSS `content`,
-   SVG `<text>` or anywhere else. Text you show yourself is allowed only when the look quotes it (a look saying
+   SVG `<text>` or anywhere else, and never change a word element's text from code: the player undoes it. To count
+   a number up, call `pp.count(id, {from, duration, delay, ease})`; the player writes every frame of the count and
+   it ends on the exact words. Text you show yourself is allowed only when the look quotes it (a look saying
    "watermark 01" may show "01").
 2. Every look instruction is followed literally and in full, the emphatic ones at full strength. "crooked" means
    visibly crooked letter by letter, not a slightly rotated straight line; "giant" means giant; nothing in a look is
@@ -30,5 +32,7 @@ Filled element (what the player puts inside each word element):
   kind "list"            one .pp-line per item.
   kind "table"           one .pp-line per cell, row by row, with data-row and data-col; the element carries
                          --cols (its column count) and is a CSS grid of that many columns unless you restyle it.
-  An element with "carried": true appears in several scenes under the same id.
+  An element with "carried": true appears in several scenes under the same id. An element with "states": [...]
+  appears in several states of this scene as one element; its words change by state (letter counts per state in
+  "letters"), and the player swaps them in place at each step, so it can morph.
 The scene root is `#<scene id>.pp-stage` (position: relative, 1280x720, overflow hidden); your markup goes inside it.

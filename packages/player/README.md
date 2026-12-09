@@ -31,7 +31,8 @@ Every element that shows words carries `data-pp="<element id>"` (or `id="<elemen
 and stays empty. The player fills it: `.pp-line[data-line]` per line (`data-block="heading|list|enum|term"`,
 `data-level`), `.pp-w` per word, `.pp-ch[data-n]` per letter with `--i`, `--n` on the element; `strong`, `em`,
 `code` for inline marks. Any change generated code makes to that text is undone before it is painted and reported as
-a `words-overwritten` warning; a missing word element is added at the end of the scene and reported.
+a `words-overwritten` warning; a missing word element is added at the end of the scene and reported. Numbers count up
+through `pp.count`, never by code writing digits.
 
 ### `pp`
 
@@ -44,11 +45,16 @@ a `words-overwritten` warning; a missing word element is added at the end of the
 | `pp.on('patch', () => …)` | after a words-only edit refilled the words |
 | `pp.rand(...keys)` | a number in [0, 1) fixed by its keys |
 | `pp.random(...seed)` | a seeded generator |
+| `pp.count(id, {from, duration, delay, ease, only, step})` | counts the element's numbers up from `from` (default 0) in their own format; the player writes every frame and the count ends on the exact words by the end of its state |
 | `pp.el(id)`, `pp.words(id)` | a word element; its words and lines (read only) |
 | `pp.geometry(id, {cell, font, lineHeight})` | the words as glyphs: `cells`, `points`, `path` (outline) per glyph |
 
 A drawing of words (a canvas or SVG with `data-pp-draws="<id>"`) is checked with `player.checkDrawing(id)`, which
-compares its ink glyph by glyph with the exact words.
+reads the words back: at each letter's place it compares the drawing with every candidate letter set there in the
+same font, between the real neighbours, and fails when another letter fits better than the expected one.
+
+`player.inspect()` returns each word element's source lines (`expected`), the lines it shows (`shown`), `exact`
+(it shows what the player wrote) and `counting` (a count is under way, so `shown` holds its current numbers).
 
 ## Time
 
@@ -59,8 +65,8 @@ from it. Moving past a step runs it to its full duration first (its `after:`, el
 (scene, step, t) shows the frame the live run showed at t after reaching that step with next. Previous and jump land
 on the same frames once their crossfade ended.
 
-A state advances by itself after its duration. Until the parser reads `after:`, durations come from the `timing`
-option by state element id; a state element carrying `after` (ms, or `"2.5s"`) is read as well.
+A state advances by itself after its duration, `#state(after: "2s")` in the source, which the parser hands over in
+ms.
 
 ## Build and test
 

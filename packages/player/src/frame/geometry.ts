@@ -154,7 +154,7 @@ export function inkMask(data: Uint8ClampedArray, w: number, h: number): Uint8Arr
   return m;
 }
 
-function bbox(m: Uint8Array, w: number, h: number) {
+export function bbox(m: Uint8Array, w: number, h: number) {
   let x0 = w, y0 = h, x1 = -1, y1 = -1;
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++)
@@ -168,7 +168,7 @@ function bbox(m: Uint8Array, w: number, h: number) {
 }
 
 /** Resamples the ink inside a box to a gw by gh grid of coverage fractions. */
-function resample(m: Uint8Array, w: number, b: { x0: number; y0: number; x1: number; y1: number }, gw: number, gh: number) {
+export function resample(m: Uint8Array, w: number, b: { x0: number; y0: number; x1: number; y1: number }, gw: number, gh: number) {
   const out = new Float32Array(gw * gh);
   const bw = b.x1 - b.x0;
   const bh = b.y1 - b.y0;
@@ -183,35 +183,137 @@ function resample(m: Uint8Array, w: number, b: { x0: number; y0: number; x1: num
   return out;
 }
 
+const CANDIDATES = Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789äöüÄÖÜß.,:;!?%€$&+()/');
+
+export interface ReadGlyph {
+  ch: string;
+  /** The letter the drawing shows best at this place. */
+  read: string;
+  /** Overlap of the drawing with the expected letter, 0 to 1. */
+  overlap: number;
+  /** Overlap with the expected letter minus the best overlap with any other letter; below 0 another letter fits better. */
+  margin: number;
+}
+
 /**
- * Compares a drawing's ink with the exact words' ink, both cut to their ink box and laid on one grid, glyph by glyph
- * along the reference's glyph columns. Single-line words only compare well; a multi-line drawing is compared as a
- * whole block.
+ * Reads the words back from a drawing: the drawing's ink is laid on the exact words' ink box, and at each letter's
+ * place it is compared with every candidate letter set at that place in the same font. A letter passes when the
+ * expected one fits at least as well as any other (within `tie`) and overlaps by `min` or more.
  */
-export function compareInk(
-  ref: { mask: Uint8Array; w: number; h: number; glyphs: { ch: string; x: number; w: number }[] },
+export function readBack(
+  doc: globalThis.Document,
+  lines: string[],
+  font: string,
   drawing: { mask: Uint8Array; w: number; h: number },
+  opts: { lineHeight?: number; min?: number; tie?: number } = {},
 ) {
-  const rb = bbox(ref.mask, ref.w, ref.h);
-  const db = bbox(drawing.mask, drawing.w, drawing.h);
-  if (!rb || !db) return { glyphs: ref.glyphs.map((g) => ({ ch: g.ch, overlap: 0 })), score: 0, reason: db ? 'no reference ink' : 'nothing drawn' };
-  const gh = 32;
-  const gw = Math.max(8, Math.round((gh * (rb.x1 - rb.x0)) / (rb.y1 - rb.y0)));
-  const R = resample(ref.mask, ref.w, rb, gw, gh);
-  const D = resample(drawing.mask, drawing.w, db, gw, gh);
-  const glyphs = ref.glyphs.map((g) => {
-    const c0 = Math.max(0, Math.floor(((g.x - rb.x0) / (rb.x1 - rb.x0)) * gw));
-    const c1 = Math.min(gw, Math.ceil(((g.x + g.w - rb.x0) / (rb.x1 - rb.x0)) * gw));
-    let inter = 0, uni = 0;
-    for (let y = 0; y < gh; y++)
-      for (let x = c0; x < c1; x++) {
-        const r = R[y * gw + x] > 0.5 ? 1 : 0;
-        const d = D[y * gw + x] > 0.5 ? 1 : 0;
-        inter += r & d;
-        uni += r | d;
-      }
-    return { ch: g.ch, overlap: uni ? inter / uni : 1 };
+  const min = opts.min ?? 0.5;
+  const tie = opts.tie ?? 0.02;
+  const size = fontSize(font);
+  const lh = opts.lineHeight ?? Math.round(size * 1.2);
+  const pad = Math.ceil(size * 0.25);
+  const c = doc.createElement('canvas');
+  const x = c.getContext('2d', { willReadFrequently: true })!;
+  x.font = font;
+  const W = Math.ceil(Math.max(1, ...lines.map((l) => x.measureText(l).width)) + 2 * pad);
+  const H = Math.ceil(lh * lines.length + size * 0.5);
+  const ascent = x.measureText('Hg').fontBoundingBoxAscent || size * 0.8;
+  const base = (li: number) => li * lh + (lh - size) / 2 + ascent;
+  const maskOf = (cw: number, ch: number, draw: (ctx: CanvasRenderingContext2D) => void) => {
+    c.width = cw;
+    c.height = ch;
+    x.font = font;
+    x.fillStyle = '#000';
+    x.textBaseline = 'alphabetic';
+    draw(x);
+    const d = x.getImageData(0, 0, cw, ch).data;
+    const m = new Uint8Array(cw * ch);
+    for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3] > 127 ? 1 : 0;
+    return m;
+  };
+  // The exact words and where each letter sits.
+  const glyphs: { ch: string; line: number; i: number; x: number; w: number }[] = [];
+  lines.forEach((line, li) => {
+    const chars = Array.from(line);
+    let prefix = '';
+    chars.forEach((ch, i) => {
+      const x0 = x.measureText(prefix).width;
+      prefix += ch;
+      if (ch.trim()) glyphs.push({ ch, line: li, i, x: pad + x0, w: x.measureText(prefix).width - x0 });
+    });
   });
-  const score = glyphs.reduce((s, g) => s + g.overlap, 0) / Math.max(1, glyphs.length);
-  return { glyphs, score };
+  const ref = maskOf(W, H, (ctx) => lines.forEach((l, li) => ctx.fillText(l, pad, base(li))));
+  const rb = bbox(ref, W, H);
+  const db = bbox(drawing.mask, drawing.w, drawing.h);
+  const none = { read: '', glyphs: glyphs.map((g) => ({ ch: g.ch, read: '', overlap: 0, margin: -1 })), score: 0, pass: false };
+  if (!rb) return { ...none, reason: 'no words' };
+  if (!db) return { ...none, reason: 'nothing drawn' };
+  const gh = 48;
+  const bw = rb.x1 - rb.x0;
+  const bh = rb.y1 - rb.y0;
+  const gw = Math.max(8, Math.round((gh * bw) / bh));
+  const D = resample(drawing.mask, drawing.w, db, gw, gh);
+  // Each candidate letter once per line, drawn alone at x = pad.
+  const templates = new Map<string, { m: Uint8Array; w: number }>();
+  const template = (ch: string, li: number) => {
+    const k = `${li}:${ch}`;
+    let t = templates.get(k);
+    if (!t) {
+      const w = Math.ceil(x.measureText(ch).width + 2 * pad);
+      t = { m: maskOf(w, H, (ctx) => ctx.fillText(ch, pad, base(li))), w };
+      templates.set(k, t);
+    }
+    return t;
+  };
+  const toPx = (g: number, n: number, from: number, len: number) => from + (g * len) / n;
+  // The words with one letter left out, so a candidate is judged in place with its real neighbours around it.
+  const without = (g: (typeof glyphs)[number]) =>
+    maskOf(W, H, (ctx) =>
+      lines.forEach((l, li) => {
+        if (li !== g.line) return void ctx.fillText(l, pad, base(li));
+        const chars = Array.from(l);
+        ctx.fillText(chars.slice(0, g.i).join(''), pad, base(li));
+        ctx.fillText(chars.slice(g.i + 1).join(''), g.x + g.w, base(li));
+      }),
+    );
+  const out = glyphs.map((g) => {
+    const rest = without(g);
+    const left = g.x - pad;
+    const c0 = Math.max(0, Math.floor(((left - rb.x0) / bw) * gw));
+    const c1 = Math.min(gw, Math.ceil(((g.x + g.w + pad - rb.x0) / bw) * gw));
+    const overlap = (ch: string) => {
+      const t = template(ch, g.line);
+      let inter = 0, uni = 0;
+      for (let gy = 0; gy < gh; gy++) {
+        const py0 = Math.floor(toPx(gy, gh, rb.y0, bh)), py1 = Math.max(py0 + 1, Math.floor(toPx(gy + 1, gh, rb.y0, bh)));
+        for (let gx = c0; gx < c1; gx++) {
+          const px0 = Math.floor(toPx(gx, gw, rb.x0, bw) - left), px1 = Math.max(px0 + 1, Math.floor(toPx(gx + 1, gw, rb.x0, bw) - left));
+          let s = 0, n = 0;
+          for (let py = py0; py < py1 && py < H; py++)
+            for (let px = px0; px < px1; px++) {
+              n++;
+              const rx = Math.floor(px + left);
+              if ((px >= 0 && px < t.w && t.m[py * t.w + px]) || (rx >= 0 && rx < W && rest[py * W + rx])) s++;
+            }
+          const tv = n && s / n > 0.5 ? 1 : 0;
+          const dv = D[gy * gw + gx] > 0.5 ? 1 : 0;
+          inter += tv & dv;
+          uni += tv | dv;
+        }
+      }
+      return uni ? inter / uni : 0;
+    };
+    const own = overlap(g.ch);
+    let best = g.ch;
+    let other = 0;
+    for (const ch of new Set([...CANDIDATES, ...glyphs.map((x) => x.ch)])) {
+      if (ch === g.ch) continue;
+      const o = overlap(ch);
+      if (o > other) other = o;
+      if (o > own && o > overlap(best)) best = ch;
+    }
+    return { ch: g.ch, read: best, overlap: own, margin: own - other };
+  });
+  const pass = out.every((g) => g.overlap >= min && g.margin >= -tie);
+  return { read: out.map((g) => g.read).join(''), glyphs: out, score: out.reduce((s, g) => s + g.overlap, 0) / Math.max(1, out.length), pass };
 }

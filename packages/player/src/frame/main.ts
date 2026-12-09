@@ -54,7 +54,7 @@ async function run(m: ToFrame): Promise<unknown> {
     case 'inspect':
       return player.inspect();
     case 'checkDrawing':
-      return player.checkDrawing(m.id, m.threshold);
+      return player.checkDrawing(m.id);
     case 'key':
       player.hostKey(m.key);
       return null;

@@ -70,13 +70,9 @@ describe('plan', () => {
       }),
     );
   });
-  it('reads timed states from the timing option and the parser field', () => {
-    const doc = models.find(([f]) => f === 'sources-steps.json')![1];
-    const st = doc.scenes[0].elements.find((e) => e.kind === 'state' && e.state === 2)!;
-    expect(makePlan(doc, { [st.id]: 1500 }).scenes[0].after).toEqual([null, 1500, null]);
-    const withField = structuredClone(doc);
-    (withField.scenes[0].elements.find((e) => e.id === st.id) as unknown as { after: string }).after = '2.5s';
-    expect(makePlan(withField).scenes[0].after).toEqual([null, 2500, null]);
+  it('reads timed states from the parsed `after:`', () => {
+    const doc = models.find(([f]) => f === 'sources-timed.json')![1];
+    expect(makePlan(doc).scenes[0].after).toEqual([300, 450, 200, null]);
   });
   it('picks the words of a carried element per step', () => {
     const es = [{ state: 1, w: 'a' }, { state: 3, w: 'c' }];

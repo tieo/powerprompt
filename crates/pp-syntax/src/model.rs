@@ -100,6 +100,9 @@ pub struct Element {
     /// Column count of a table.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub columns: Option<u32>,
+    /// How long a `#state` lasts, in ms, before the player moves on by itself (`after: "2s"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after: Option<f64>,
     pub range: Range,
 }
 

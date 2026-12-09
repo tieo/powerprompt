@@ -22,7 +22,7 @@ import type {
   WarningEvent,
 } from '../types.js';
 import { Clocked } from './anim.js';
-import { compareInk, geometryOf, inkMask } from './geometry.js';
+import { inkMask, readBack } from './geometry.js';
 import { carriedWithin, Mount, wordIds } from './scene.js';
 
 type Options = Omit<PlayerOptions, 'keys'>;
@@ -164,7 +164,7 @@ export class FramePlayer {
     this.results = results;
     this.opts = opts;
     this.size = opts.size ?? { width: 1280, height: 720 };
-    this.plan = makePlan(doc, opts.timing, opts.settleMs ?? 60000);
+    this.plan = makePlan(doc, opts.settleMs ?? 60000);
     this.playing = opts.playing !== false;
     this.fit();
     for (const s of doc.scenes) {
@@ -265,6 +265,7 @@ export class FramePlayer {
     }
     this.advanceTimers(m, target);
     this.t = t;
+    m.tickCounters(t, duration(this.plan, this.pos.scene, this.pos.step));
     this.clocked.sync(this.vt.now);
   }
 
@@ -274,6 +275,7 @@ export class FramePlayer {
     this.frame = k;
     // Frame code that reads layout (a letter's box mid-transition) sees the animations at this frame's time.
     this.clocked.sync(at);
+    m.tickCounters(at - E, duration(this.plan, this.pos.scene, this.pos.step));
     this.vt.runFrames();
     m.emit('frame', { t: at - E, step: this.pos.step, time: at }, 'frame');
     this.clocked.sync(at);
@@ -535,12 +537,14 @@ export class FramePlayer {
     return this.position();
   }
 
-  pause() {
+  async pause() {
     // The paused frame is the one at the reported t, so it is rendered at that t.
     this.syncTime();
     this.playing = false;
     this.renderAt(this.t);
-    return this.position();
+    const p = this.position();
+    await this.painted();
+    return p;
   }
 
   /** Shows the current step at `t`. Forward runs the clock on; backward replays the frame from the step's start. */
@@ -587,7 +591,12 @@ export class FramePlayer {
     const tr = this.transition as ViewTransition | null;
     if (tr) await tr.ready.catch(() => {});
     this.renderAt(t);
-    await new Promise<void>((r) => this.real.raf(() => this.real.raf(() => r())));
+    await this.painted();
+  }
+
+  /** Resolves once the frame now in the document has been painted. */
+  private painted() {
+    return new Promise<void>((r) => this.real.raf(() => this.real.raf(() => r())));
   }
 
   /** New words, or new results for some scenes: refills in place when only words changed, else remounts. */
@@ -599,7 +608,7 @@ export class FramePlayer {
       if (results) this.results = { ...this.results, ...results };
       const old = this.sceneAt(this.pos.scene);
       this.doc = doc;
-      this.plan = makePlan(doc, this.opts.timing, this.opts.settleMs ?? 60000);
+      this.plan = makePlan(doc, this.opts.settleMs ?? 60000);
       const si = doc.scenes.findIndex((s) => s.id === curId);
       const scene = doc.scenes[si];
       const sameShape =
@@ -651,9 +660,9 @@ export class FramePlayer {
 
   /** Reads the words back from a drawing marked `data-pp-draws="<id>"` (a canvas or an SVG) and compares its ink
    *  glyph by glyph with the exact words. */
-  async checkDrawing(id: string, threshold = 0.7): Promise<DrawingCheck> {
+  async checkDrawing(id: string): Promise<DrawingCheck> {
     const m = this.mount;
-    const fail = (reason: string): DrawingCheck => ({ id, text: '', glyphs: [], score: 0, pass: false, reason });
+    const fail = (reason: string): DrawingCheck => ({ id, text: '', read: '', glyphs: [], score: 0, pass: false, reason });
     if (!m) return fail('no scene');
     const slot = m.slots.get(id);
     if (!slot) return fail('no such element');
@@ -686,29 +695,7 @@ export class FramePlayer {
       data = c.getContext('2d')!.getImageData(0, 0, w, h).data;
     } else return fail('a drawing is a canvas or an svg');
     const g = m.lastGeometry(id) ?? m.geometry(id)!;
-    const ref = geometryOf(d, slot.lines, g.font, { cell: 1 });
-    const rc = d.createElement('canvas');
-    rc.width = ref.width;
-    rc.height = ref.height;
-    const rx = rc.getContext('2d')!;
-    rx.font = g.font;
-    rx.fillStyle = '#000';
-    for (const gl of ref.glyphs) for (const [x, y] of gl.cells) rx.fillRect(x, y, 1, 1);
-    const refData = rx.getImageData(0, 0, ref.width, ref.height).data;
-    const refMask = new Uint8Array(ref.width * ref.height);
-    for (let i = 0; i < refMask.length; i++) refMask[i] = refData[i * 4 + 3] > 127 ? 1 : 0;
-    const cmp = compareInk(
-      { mask: refMask, w: ref.width, h: ref.height, glyphs: ref.glyphs.map((x) => ({ ch: x.ch, x: x.x, w: x.w })) },
-      { mask: inkMask(data, w, h), w, h },
-    );
-    const min = Math.min(...cmp.glyphs.map((x) => x.overlap));
-    return {
-      id,
-      text: slot.lines.join('\n'),
-      glyphs: cmp.glyphs,
-      score: cmp.score,
-      pass: !cmp.reason && min >= threshold,
-      reason: cmp.reason,
-    };
+    const r = readBack(d, slot.lines, g.font, { mask: inkMask(data, w, h), w, h });
+    return { id, text: slot.lines.join('\n'), read: r.read, glyphs: r.glyphs, score: r.score, pass: r.pass, reason: (r as { reason?: string }).reason };
   }
 }

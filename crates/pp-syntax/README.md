@@ -27,7 +27,7 @@ The source is Typst syntax, read with `typst-syntax` 0.15:
 | `#talk` | top level, once | `look`, `lang` |
 | `#chapter` | top level | `look`, `lang`, a body of scenes, an optional label |
 | `#scene` | top level or in a chapter | `look`, `lang`, a `[...]` body, an optional label |
-| `#state` | directly in a scene | `look`, an optional body; one step each |
+| `#state` | directly in a scene | `look`, `after` (a duration in quotes: `"2s"`, `"500ms"`), an optional body; one step each |
 | `#span` | in a scene, a state, a span or a cell | `look`, a body |
 | `#table` | where a span can be | `look`, `columns`, one `[...]` per cell |
 | `#notes` | in a scene or a state | a body |
@@ -97,6 +97,7 @@ units as JavaScript and VS Code count them, plus UTF-16 offsets `start`/`end`).
 | `look-not-string` | error | `look:` given anything but a string literal |
 | `not-a-number` | error | `columns:` given anything but a whole number |
 | `not-a-string` | error | `lang:` given anything but a string literal |
+| `not-a-duration` | error | `after:` given anything but a duration in quotes (`"2s"`, `"1.5s"`, `"500ms"`) |
 | `unknown-argument` | error | a named argument the call does not take, or a positional one |
 | `duplicate` | error | an argument or body given twice, a second `#talk` |
 | `label` | error or warning | a label of generated form, a scene or chapter label used twice, an element label twice in one step; a label after plain words |
@@ -118,7 +119,7 @@ units as JavaScript and VS Code count them, plus UTF-16 offsets `start`/`end`).
 | `scenes[].words`, `.look`, `.lang` | the scene's own words, look or language |
 | `scenes[].context` | the look around the scene changed: the file look, its chapter's look, or it moved into a chapter with another look |
 | `scenes[].structure` | an element was added, removed or moved, or the step count changed |
-| `scenes[].elements[]` | per element: `status`, `words`, `look`, `structure` (kind, nesting, step, code language, columns) |
+| `scenes[].elements[]` | per element: `status`, `words`, `look`, `structure` (kind, nesting, step, code language, columns), `after` (a state's duration, which needs no model) |
 
 Words and languages never need a model: the player puts the new words into the stored result, so translating a
 talk regenerates nothing. Removing a scene, or moving it within its chapter, needs no model either.

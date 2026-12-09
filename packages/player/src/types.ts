@@ -33,8 +33,6 @@ export interface PlayerOptions {
   libs?: Record<string, string>;
   /** Stage size in CSS pixels; the stage is scaled to fit the frame. Default 1280 by 720. */
   size?: { width: number; height: number };
-  /** Durations in ms for timed states, by state element id, until the source carries `after:` itself. */
-  timing?: Record<string, number>;
   /** How long an untimed state counts as lasting when the player moves past it. Default 60000 ms. */
   settleMs?: number;
   /** How carried elements and steps are handed over. `auto`: View Transitions where available, else FLIP. */
@@ -121,15 +119,20 @@ export interface WordsReadback {
   /** The lines the element shows now. */
   shown: string[];
   exact: boolean;
+  /** A count (`pp.count`) is under way: `shown` holds its current numbers, which end on `expected`. */
+  counting: boolean;
   /** Whether the scene draws these words as geometry (`pp.geometry`). */
   drawn: boolean;
 }
 
 export interface DrawingCheck {
   id: string;
+  /** The exact words. */
   text: string;
-  /** Per glyph overlap of the drawing with the exact words, 0 to 1. */
-  glyphs: { ch: string; overlap: number }[];
+  /** The letters the drawing shows best, one per letter of the words. */
+  read: string;
+  /** Per letter: overlap with the expected letter (0 to 1), and its lead over the best other letter. */
+  glyphs: { ch: string; read: string; overlap: number; margin: number }[];
   score: number;
   pass: boolean;
   reason?: string;

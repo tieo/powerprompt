@@ -50,8 +50,8 @@ export interface Player {
   position(): Promise<Position>;
   /** Words as shown, orphan elements and fault count, for checks. */
   inspect(): Promise<Inspection>;
-  /** Compares a drawing of an element's words (`data-pp-draws`) with the exact words, glyph by glyph. */
-  checkDrawing(id: string, threshold?: number): Promise<DrawingCheck>;
+  /** Reads the words back from a drawing of an element's words (`data-pp-draws`), letter by letter. */
+  checkDrawing(id: string): Promise<DrawingCheck>;
   on<K extends keyof PlayerEvents>(type: K, fn: Handler<K>): () => void;
   destroy(): void;
 }
@@ -141,7 +141,7 @@ export function createPlayer(container: HTMLElement, options: PlayerOptions): Pl
     update: (doc, results) => send({ cmd: 'update', doc, results }),
     position: () => send({ cmd: 'position' }),
     inspect: () => send({ cmd: 'inspect' }),
-    checkDrawing: (id, threshold) => send({ cmd: 'checkDrawing', id, threshold }),
+    checkDrawing: (id) => send({ cmd: 'checkDrawing', id }),
     on(type, fn) {
       (handlers[type] as unknown[]).push(fn);
       return () => {

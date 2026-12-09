@@ -672,3 +672,54 @@ fn file_look_edit_regenerates_every_scene() {
     let d = diff(&old, &parse("#talk(look: \"neon\")\n#scene[a]\n#scene[b]", Some(&old)));
     assert_eq!(d.regenerate, ["s1", "s2"]);
 }
+
+// R43: a state advances by itself after `after:`, a duration in quotes, in seconds or milliseconds.
+
+#[test]
+fn state_after_reads_seconds_and_milliseconds() {
+    let doc = parse("#scene[#state(after: \"2s\")[a] #state(after: \"1.5s\")[b] #state(after: \"500ms\")[c] #state[d]]", None);
+    assert!(errors(&doc).is_empty(), "{:?}", doc.diagnostics);
+    let after: Vec<_> = doc.scenes[0].elements.iter().filter(|e| e.kind == Kind::State).map(|e| e.after).collect();
+    assert_eq!(after, [Some(2000.0), Some(1500.0), Some(500.0), None]);
+}
+
+#[test]
+fn state_after_refuses_anything_but_a_duration() {
+    for bad in ["2", "\"2\"", "\"soon\"", "\"-1s\"", "\"2 min\"", "\"1e3ms\"", "\"infs\"", "\"1.2.3s\"", "2s"] {
+        let doc = parse(&format!("#scene[#state(after: {bad})[a]]"), None);
+        let codes: Vec<_> = errors(&doc).iter().map(|d| d.code.as_str()).collect();
+        assert!(
+            codes.contains(&"not-a-duration") || codes.contains(&"syntax"),
+            "after: {bad} gave {codes:?}"
+        );
+        assert_eq!(doc.scenes[0].elements.iter().find(|e| e.kind == Kind::State).and_then(|e| e.after), None);
+    }
+}
+
+#[test]
+fn after_is_only_for_states() {
+    let doc = parse("#scene[#span(after: \"2s\")[a]]", None);
+    assert_eq!(errors(&doc)[0].code, "unknown-argument");
+    let doc = parse("#scene(after: \"2s\")[a]", None);
+    assert_eq!(errors(&doc)[0].code, "unknown-argument");
+}
+
+#[test]
+fn changing_after_needs_no_model_and_keeps_ids() {
+    let old = parse("#scene[#state(after: \"2s\")[a] #state[b]]", None);
+    let new = parse("#scene[#state(after: \"3s\")[a] #state(after: \"1s\")[b]]", Some(&old));
+    let d = diff(&old, &new);
+    assert!(!d.needs_model, "{d:#?}");
+    let changed: Vec<_> = d.scenes[0].elements.iter().filter(|e| e.after).map(|e| e.id.as_str()).collect();
+    assert_eq!(changed, ["s1/st1", "s1/st2"]);
+    let ids = |d: &Document| d.scenes[0].elements.iter().map(|e| e.id.clone()).collect::<Vec<_>>();
+    assert_eq!(ids(&old), ids(&new));
+}
+
+#[test]
+fn after_round_trips_through_json() {
+    let doc = parse("#scene[#state(after: \"250ms\")[a]]", None);
+    let back: Document = serde_json::from_str(&serde_json::to_string(&doc).unwrap()).unwrap();
+    assert_eq!(back, doc);
+    assert!(serde_json::to_string(&parse("#scene[#state[a]]", None)).unwrap().find("\"after\"").is_none());
+}

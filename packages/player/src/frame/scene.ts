@@ -2,6 +2,8 @@
 // writes. Generated code that changes a word element's text is undone before the next paint and reported.
 import type { Element, Scene } from '@powerprompt/syntax';
 import { entryAt } from '../core/plan.js';
+import { countLines, countProgress, type CountOptions } from '../core/count.js';
+import { expectedLines } from '../core/lines.js';
 import { rand, random } from '../core/rand.js';
 import type { SceneResult, WarningKind } from '../types.js';
 import { fill, shownLines } from './fill.js';
@@ -43,8 +45,11 @@ interface WordSlot {
   node: HTMLElement;
   /** The entry shown now and the lines it put in. */
   entry: Element | null;
+  /** The lines the player put in: the source's words, or a count in progress. */
   lines: string[];
   drawn: boolean;
+  /** Progress of this step's count, 1 when none runs. */
+  progress: number;
 }
 
 export class Mount {
@@ -57,6 +62,8 @@ export class Mount {
   private filling = false;
   private warned = new Set<string>();
   private geometries = new Map<string, Geometry>();
+  /** Counters by element id, each for one step. */
+  private counters = new Map<string, CountOptions & { step: number }>();
 
   constructor(
     private ctx: MountContext,
@@ -100,7 +107,7 @@ export class Mount {
         ctx.warn('missing-element', id);
       }
       node.dataset.pp = id;
-      this.slots.set(id, { id, entries, node, entry: null, lines: [], drawn: false });
+      this.slots.set(id, { id, entries, node, entry: null, lines: [], drawn: false, progress: 1 });
     }
     this.fillAll();
     this.observer = new MutationObserver(() => this.guard());
@@ -123,13 +130,30 @@ export class Mount {
     if (!force && s.entry === e) return;
     s.entry = e;
     this.filling = true;
-    s.lines = fill(s.node, { kind: e.kind, words: e.words!, lang: this.langOf(e), columns: e.columns });
+    const c = this.counters.get(s.id);
+    const shape = c && c.step === this.step && s.progress < 1 ? (ls: Parameters<typeof countLines>[0]) => countLines(ls, s.progress, c) : undefined;
+    s.lines = fill(s.node, { kind: e.kind, words: e.words!, lang: this.langOf(e), columns: e.columns }, shape);
     this.filling = false;
+  }
+
+  /** Sets every count of the current step to `t` ms into a step lasting `stateMs`; at the end each shows its words. */
+  tickCounters(t: number, stateMs: number) {
+    let refilled = false;
+    for (const s of this.slots.values()) {
+      const c = this.counters.get(s.id);
+      const p = c && c.step === this.step ? countProgress(c, t, stateMs) : 1;
+      if (p === s.progress) continue;
+      s.progress = p;
+      this.fillSlot(s, true);
+      refilled = true;
+    }
+    if (refilled) this.guard();
   }
 
   private fillAll(force = false) {
     for (const s of this.slots.values()) this.fillSlot(s, force);
-    this.observer?.takeRecords();
+    // Checking instead of dropping the pending records: scene code may have changed other words in the same task.
+    if (this.observer) this.guard();
   }
 
   private isExact(s: WordSlot) {
@@ -243,6 +267,11 @@ export class Mount {
       },
       rand,
       random,
+      /** Counts the numbers of an element's words up to their values; the player writes every frame of it. */
+      count(id: string, opts: CountOptions = {}) {
+        if (!self.slots.has(id)) throw new Error(`pp.count: no word element ${id}`);
+        self.counters.set(id, { ...opts, step: opts.step ?? self.step });
+      },
       el(id: string) {
         return self.slots.get(id)?.node ?? null;
       },
@@ -307,14 +336,21 @@ export class Mount {
   }
 
   readback() {
-    return [...this.slots.values()].map((s) => ({
-      id: s.id,
-      plain: s.entry?.words?.plain ?? '',
-      expected: [...s.lines],
-      shown: shownLines(s.node),
-      exact: this.isExact(s),
-      drawn: s.drawn,
-    }));
+    return [...this.slots.values()].map((s) => {
+      const e = s.entry;
+      const source = e ? expectedLines(e.words!, e.kind, this.langOf(e)) : [];
+      const shown = shownLines(s.node);
+      return {
+        id: s.id,
+        plain: e?.words?.plain ?? '',
+        expected: e?.kind === 'table' ? [...s.lines] : source,
+        shown,
+        // Exactly what the player wrote: the source's words, or the frame of a count the scene asked for.
+        exact: this.isExact(s),
+        counting: s.progress < 1,
+        drawn: s.drawn,
+      };
+    });
   }
 
   destroy() {

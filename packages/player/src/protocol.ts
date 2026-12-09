@@ -17,7 +17,7 @@ export type Command =
   | { cmd: 'update'; doc: unknown; results?: unknown }
   | { cmd: 'position' }
   | { cmd: 'inspect' }
-  | { cmd: 'checkDrawing'; id: string; threshold?: number }
+  | { cmd: 'checkDrawing'; id: string }
   | { cmd: 'key'; key: string };
 
 export type ToFrame = { ch: typeof CH; rid: number } & Command;

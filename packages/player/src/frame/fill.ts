@@ -87,8 +87,8 @@ export interface FillInput {
   columns?: number;
 }
 
-/** Fills the node and returns the lines it now shows. */
-export function fill(node: HTMLElement, input: FillInput): string[] {
+/** Fills the node and returns the lines it now shows; `shape` may change the lines first (a count in progress). */
+export function fill(node: HTMLElement, input: FillInput, shape?: (lines: Line[]) => Line[]): string[] {
   const doc = node.ownerDocument;
   node.textContent = '';
   node.setAttribute('data-pp-kind', input.kind);
@@ -97,7 +97,8 @@ export function fill(node: HTMLElement, input: FillInput): string[] {
     node.style.setProperty('--n', String(fillTable(node, lines, input.columns)));
     return lines;
   }
-  const lines = toLines(input.words, input.kind, input.lang);
+  const source = toLines(input.words, input.kind, input.lang);
+  const lines = shape ? shape(source) : source;
   let n = 0;
   lines.forEach((line, li) => {
     const L = doc.createElement('span');
