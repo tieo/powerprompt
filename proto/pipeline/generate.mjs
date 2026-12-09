@@ -105,6 +105,7 @@ await import(${JSON.stringify(relative(work, join(root, 'measure/agent-render.mj
       parseError = p.error;
     } else parseError = 'agent wrote no out.json';
     r.renders = existsSync(join(work, '.renders')) ? Number(readFileSync(join(work, '.renders'), 'utf8')) : 0;
+    r.computes = existsSync(join(work, '.computes')) ? Number(readFileSync(join(work, '.computes'), 'utf8')) : 0;
     // The critic's calls are billed apart from the agent's; their scores are kept to
     // compare with the final judge.
     r.critiques = readdirSync(work).filter((f) => /^critique-\d+\.json$/.test(f)).sort((a, b) => parseInt(a.slice(9)) - parseInt(b.slice(9))).map((f) => JSON.parse(readFileSync(join(work, f), 'utf8')));
@@ -143,12 +144,13 @@ await import(${JSON.stringify(relative(work, join(root, 'measure/agent-render.mj
     costUsd: j.total_cost_usd ?? null,
     turns: j.num_turns ?? 1,
     renders: r.renders ?? 0,
+    computes: r.computes ?? 0,
     critic: r.critiques ? { calls: r.critiques.length, costUsd: r.critiques.reduce((a, c) => a + (c.costUsd || 0), 0), overall: r.critiques.map((c) => c.verdict?.overall ?? null) } : null,
     raw: j.result,
   };
   writeFileSync(dest, JSON.stringify(run, null, 1));
-  return run;
   console.log(variant, model, scene.id, `r${k}`, run.parseError || 'ok', `${(r.wallMs / 1000).toFixed(1)} s`, `in ${run.usage.input + run.usage.cacheCreate + run.usage.cacheRead} out ${run.usage.output}`, `turns ${run.turns}`, `renders ${run.renders}`);
+  return run;
 }
 
 // A usage limit ends the loop: every scene after it would only record the same refusal.

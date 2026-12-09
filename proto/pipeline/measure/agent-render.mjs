@@ -44,7 +44,9 @@ async function critique() {
 
 // With PP_RENDER_HOST set, the render runs on that host through remote-run (on a copy of
 // this checkout, the agent's out.json included) and its screenshots come back here.
-if (process.env.PP_RENDER_HOST) {
+// Only with PP_RENDER_VIA_REMOTE set: remote-run copies the whole checkout on every call,
+// which costs minutes once results pile up, so the local browser is the default.
+if (process.env.PP_RENDER_HOST && process.env.PP_RENDER_VIA_REMOTE) {
   const { spawnSync } = await import('node:child_process');
   const r = spawnSync('remote-run', ['--host', process.env.PP_RENDER_HOST, '--back', 'shots', '--', 'bash', '-c', 'nix shell nixpkgs#chromium nixpkgs#nodejs -c env PP_RENDER_HOST= PP_RENDERS_DONE=1 node render.mjs'], { stdio: ['ignore', 'inherit', 'pipe'], encoding: 'utf8' });
   if (r.status !== 0) console.log(JSON.stringify({ error: 'render host failed', detail: String(r.stderr || '').split('\n').filter((l) => !/^copying|^remote-run:|nix\/store|Git tree|flake/.test(l)).slice(-5).join(' '), rendersLeft: MAX - done - 1 }));
@@ -61,7 +63,8 @@ try {
   console.log(JSON.stringify({ error: 'out.json unreadable: ' + e.message, rendersLeft: MAX - done - 1 }));
   process.exit(0);
 }
-const exe = process.env.CHROME || execFileSync('sh', ['-c', 'command -v chromium'], { encoding: 'utf8' }).trim();
+const { chromePath } = await import('./chrome.mjs');
+const exe = chromePath();
 const browser = await chromium.launch({ executablePath: exe });
 const res = await measureRun(browser, { scene, words: words(scene.id), out, mode: 'contract' }, {});
 await browser.close();

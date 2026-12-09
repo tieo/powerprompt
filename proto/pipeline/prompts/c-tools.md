@@ -22,4 +22,6 @@ the scene matches every look and passes, then stop.
 
 Script runner: `node compute.mjs <file.js>` runs a JavaScript file you wrote as the body of a function in a sandboxed
 Web Worker (no DOM, no network, 2 s limit) and prints `{"result": <the value it returns>}` as JSON. Use it to compute
-geometry (paths, positions, a map projection), then put the numbers into out.json yourself.
+geometry (paths, positions, a map projection), then put the numbers into out.json yourself. To build the whole
+render by code, have the script return the render object and run `node compute.mjs <file.js> --write out.json`; the
+runner writes out.json for you. Scripts run only through this runner, never as `node <file>`.
