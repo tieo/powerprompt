@@ -97,6 +97,7 @@ for it), rejected (kept so it is not offered again).
 | S87 | Run screenshots and generated scenes go into GitHub release attachments | "attachment." | T3 2026-12-09 | open |
 | S88 | Benchmark ideas and references come from a wide search for good, diverse presentations with strong animation, not invented ones | "search a lot with neuland to find many diverse things and also GOOD presentations with cool animations so you don't have to slop around yourself" | T3 2026-12-09 | open |
 | S89 | Cover as much as possible with own ideas too, without making testing too expensive | "but also do stuff yourself so we cover as much as possible without making testing too expensive" | T3 2026-12-09 | open |
+| S90 | Complex tests too, not only single scenes | "and also do complex tests too!" | T3 2026-12-09 | open |
 
 ## N: needs
 
@@ -162,6 +163,7 @@ for it), rejected (kept so it is not offered again).
 | R39 | Each change to generation shall run against the whole benchmark, storing per run a score summary in git and the screenshots and generated scenes as GitHub release attachments (S87), with a report page per run. | CI job produces both; a deliberately worse prompt lowers the summary score | N8 | bench/, run store | open |
 | R40 | The system shall store the user's pick per benchmark scene and use the picks to calibrate the beauty judge. | Judge agreement with stored picks reported per run | N8 | picks | open |
 | R41 | The benchmark shall run in two tiers: a smoke tier (8 to 10 scenes covering every value of every dimension, one run, a cheap model) on each change, and the full tier (every pair, 3 runs, the judge panel) before each release; a scene whose source, prompt and model are unchanged is not generated again. | Coverage script per tier; a rerun with nothing changed makes zero model calls | N8 | bench/, run cache | open |
+| R42 | The benchmark shall hold a complex tier of complete talks (10 to 20 scenes, file and group looks, cross-scene morphs, a continuous stretch, conflicting looks between levels), each with an ordered edit script whose every step states what must stay untouched; the run fails when an edit regenerates or changes anything it lists. | Edit scripts replayed per release; a deliberately over-eager regenerate fails them | N3 N8 | bench/talks | open |
 
 ## Long-term drop ranking
 
