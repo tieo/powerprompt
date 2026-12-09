@@ -100,6 +100,8 @@ for it), rejected (kept so it is not offered again).
 | S90 | Complex tests too, not only single scenes | "and also do complex tests too!" | T3 2026-12-09 | open |
 | S91 | Study the complex code-rendered "I'm Upping My P(doom)" music videos and aim for that kind of ambition | "i want you to look at that one im upping my p doom and try to do stuff like that too"; "the complex one theres a few" | T3 2026-12-09 | open |
 | S92 | Decisions: time besides clicks yes, sync to speech later, one element across scenes by label yes, words as shapes yes, `#talk` / `#chapter` / labels yes | "1 yes · 2 later · 3 yes · 4 yes · 5 yes" | T3 2026-12-09 | open |
+| S93 | Parser defaults: a word change that cuts text off redesigns that scene, which should be rare; moving, deleting and the real minus stay as proposed | "a redesign, rare / b ok / c ok / d ok" | T3 2026-12-09 | open |
+| S94 | Decide when the whole talk, one scene, or only the words change, and consider giving the model the diff to turn into a diff of the relevant HTML | "when do we redesign the entire thing, when do we redesign only a scene? And when is it okay to just exchange the text? ... just giving the model the diff. And then letting it translate that into a diff of the relevant HTML section" | T3 2026-12-09 | open |
 
 ## N: needs
 
@@ -171,6 +173,7 @@ for it), rejected (kept so it is not offered again).
 | R45 | The player shall allow words drawn as geometry (paths, points, cells) while it alone holds the exact words, and the checks shall read the words back from the drawing (S92, P13). | Check fails a drawing that misspells a word and passes the exact one | N1 N8 | player, checks | open |
 | R46 | The source language shall carry file settings in `#talk(look:, lang:)` and groups of scenes in `#chapter(look:)[...]` (S92). | Parser tests on bench/talks | N4 N9 | AST | built (parser) |
 | R47 | The source language shall later accept per-word times from a rehearsal recording aligned to the notes (S92, P11: later). | Deferred | N10 | rehearsal recording | candidate |
+| R48 | When only words change, the system shall swap them without a model and then run the cut-off check; a scene that fails it is redesigned (S93). | E2E: a longer translation that overflows triggers exactly one scene's redesign; a fitting one triggers none | N2 N8 | parser diff, checks | open |
 
 ## Long-term drop ranking
 
@@ -210,3 +213,4 @@ one candidate among others, never as the default. Each is decided from research 
 | P11 | Can words sync to speech? | no; per-word times from a recorded rehearsal aligned to the notes, as the music videos align their vocals | karaoke-style reveals tied to the speaker (S91) | decided: later (S92), R47 |
 | P12 | Can an element carry over between scenes? | only through look prose; an element marked as the same across scenes, which the player hands over | morphs across scenes, continuous camera moves (S50, S91) | decided: yes, by label (S92), R44 |
 | P13 | May words be drawn as geometry (paths, points, cells) instead of page text? | no, every word sits in its own page element (P4 today); yes, with the player still owning the exact words and the checks reading them from the geometry | type effects like the music videos (S91), R18 checks | decided: yes (S92), R45 |
+| P14 | For a change that needs a model, how much is regenerated (S94)? | patch: the model gets the source diff and the scene's current code and returns an edit of that code; scene redesign; whole-talk redesign; patch first and escalate to redesign when the result fails its checks | cost per change, keeping good results (S48), consistency across scenes | open |
