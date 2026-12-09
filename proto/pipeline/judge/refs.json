@@ -1,26 +1,57 @@
-[
- {
-  "id": "ref-statement",
-  "source": "Harry Roberts, \"Well, that's weird…\", PerfNow 2026",
-  "url": "https://speakerdeck.com/csswizardry/well-thats-weird",
-  "deck": "887123d0eb01415f85e1fc69a19533e9",
-  "slides": [28],
-  "look": "one bold typographic statement on a saturated field"
- },
- {
-  "id": "ref-code-build",
-  "source": "Vladimir Dementyev (Evil Martians), \"Durable orchestration on Rails\", Rails World 2026",
-  "url": "https://speakerdeck.com/palkan/rails-world-2026-durable-orchestration-on-rails-from-continuation-to-workflow",
-  "deck": "dfd1b804f4cc4f9e8468a801a5b186ab",
-  "slides": [20, 21, 22],
-  "look": "headline and subtitle left, code right, points build up one per click"
- },
- {
-  "id": "ref-type-build",
-  "source": "Vladimir Dementyev (Evil Martians), \"Durable orchestration on Rails\", Rails World 2026",
-  "url": "https://speakerdeck.com/palkan/rails-world-2026-durable-orchestration-on-rails-from-continuation-to-workflow",
-  "deck": "dfd1b804f4cc4f9e8468a801a5b186ab",
-  "slides": [10, 11, 12],
-  "look": "one heavy headline that is struck out, then rewritten word by word"
- }
-]
+{
+ "rule": "Sets fixed before scoring. Known-good: scenes from real pieces, entries tagged [R] in bench/references.md where an entry id is given. Known-bad: only first-chat scenes the user faulted, each judged against the look he wrote for it.",
+ "good": [
+  {
+   "id": "good-statement",
+   "entry": null,
+   "source": "Harry Roberts, \"Well, that's weird…\", PerfNow 2026, slide 28 (not in bench/references.md; kept from the first calibration)",
+   "url": "https://speakerdeck.com/csswizardry/well-thats-weird",
+   "capture": { "kind": "speakerdeck", "deck": "887123d0eb01415f85e1fc69a19533e9", "slides": [28] },
+   "look": "one bold typographic statement on a saturated field"
+  },
+  {
+   "id": "good-sjukt-sjuke",
+   "entry": "E09",
+   "source": "NRK, \"Sjukt sjuke\" (sick leave), title sequence as recorded in the NRK case study on developer.chrome.com",
+   "url": "https://developer.chrome.com/blog/nrk-casestudy",
+   "capture": { "kind": "video", "video": "https://developer.chrome.com/static/blog/nrk-casestudy/video/nrk-video-05.mp4", "at": [0.22, 0.44, 0.67] },
+   "look": "headline whose letters each tilt and scale by their own amount as it moves in"
+  },
+  {
+   "id": "good-onion-title",
+   "entry": "E12",
+   "source": "The Pudding, \"Dicing an Onion, the Mathematically Optimal Way\", Andrew Aquino with Russell Samora and Jan Diehm",
+   "url": "https://pudding.cool/2025/08/onions/",
+   "capture": { "kind": "page", "states": [{ "centre": "Dicing an" }] },
+   "look": "hero title whose letters are drawn as onion-styled glyphs"
+  },
+  {
+   "id": "good-momentum-hero",
+   "entry": "E26",
+   "source": "Gabriel Goh, \"Why Momentum Really Works\", Distill 2017",
+   "url": "https://distill.pub/2017/momentum/",
+   "capture": { "kind": "page", "states": [{ "scrollY": 0 }] },
+   "look": "quiet serif title over one hero plot of the descent path"
+  }
+ ],
+ "bad": [
+  {
+   "id": "bad-crooked-title",
+   "source": "first chat, bold-signal showcase, slide 1: the title the user asked to be crooked came out straight",
+   "capture": { "kind": "old", "slide": 1 },
+   "look": "super absurdly crooked and jagged, every letter at its own angle and height"
+  },
+  {
+   "id": "bad-shape-scene",
+   "source": "first chat, bold-signal showcase, slide 3: markup shows in the headlines, the tip dots are missing",
+   "capture": { "kind": "old", "slide": 3 },
+   "look": "left a morphing SVG, right headline and subtitle; states: smooth gray circle; sharp 8-pointed amber star with glowing tip dots; irregular rose criss-cross mess; sharp emerald star; amber rule; emerald rule"
+  },
+  {
+   "id": "bad-code-scene",
+   "source": "first chat, bold-signal showcase, slide 5: raw code fences show and the code is cut off",
+   "capture": { "kind": "old", "slide": 5 },
+   "look": "code left, faint watermark 01, line 2 highlighted; green badge, appears on click"
+  }
+ ]
+}
