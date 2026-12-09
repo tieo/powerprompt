@@ -99,6 +99,7 @@ for it), rejected (kept so it is not offered again).
 | S89 | Cover as much as possible with own ideas too, without making testing too expensive | "but also do stuff yourself so we cover as much as possible without making testing too expensive" | T3 2026-12-09 | open |
 | S90 | Complex tests too, not only single scenes | "and also do complex tests too!" | T3 2026-12-09 | open |
 | S91 | Study the complex code-rendered "I'm Upping My P(doom)" music videos and aim for that kind of ambition | "i want you to look at that one im upping my p doom and try to do stuff like that too"; "the complex one theres a few" | T3 2026-12-09 | open |
+| S92 | Decisions: time besides clicks yes, sync to speech later, one element across scenes by label yes, words as shapes yes, `#talk` / `#chapter` / labels yes | "1 yes · 2 later · 3 yes · 4 yes · 5 yes" | T3 2026-12-09 | open |
 
 ## N: needs
 
@@ -165,6 +166,11 @@ for it), rejected (kept so it is not offered again).
 | R40 | The system shall store the user's pick per benchmark scene and use the picks to calibrate the beauty judge. | Judge agreement with stored picks reported per run | N8 | picks | open |
 | R41 | The benchmark shall run in two tiers: a smoke tier (8 to 10 scenes covering every value of every dimension, one run, a cheap model) on each change, and the full tier (every pair, 3 runs, the judge panel) before each release; a scene whose source, prompt and model are unchanged is not generated again. | Coverage script per tier; a rerun with nothing changed makes zero model calls | N8 | bench/, run cache | open |
 | R42 | The benchmark shall hold a complex tier of complete talks (10 to 20 scenes, file and group looks, cross-scene morphs, a continuous stretch, conflicting looks between levels), each with an ordered edit script whose every step states what must stay untouched; the run fails when an edit regenerates or changes anything it lists. | Edit scripts replayed per release; a deliberately over-eager regenerate fails them | N3 N8 | bench/talks | open |
+| R43 | The source language shall let a `#state` advance by itself after a duration (`after:`) and hold timed sub-steps, and the player shall run them on its clock without a model (S92, P10). | Unit on the parser; E2E: a timed state advances within 50 ms of its duration with the network cut off | N10 | AST, player clock | open |
+| R44 | The source language shall mark one element across scenes or states by a shared label `<name>`, and the player shall carry that element over between them (S92, P12). | Bench talks' carried elements morph across scenes; parser reports one id per label | N10 | AST | built (parser) |
+| R45 | The player shall allow words drawn as geometry (paths, points, cells) while it alone holds the exact words, and the checks shall read the words back from the drawing (S92, P13). | Check fails a drawing that misspells a word and passes the exact one | N1 N8 | player, checks | open |
+| R46 | The source language shall carry file settings in `#talk(look:, lang:)` and groups of scenes in `#chapter(look:)[...]` (S92). | Parser tests on bench/talks | N4 N9 | AST | built (parser) |
+| R47 | The source language shall later accept per-word times from a rehearsal recording aligned to the notes (S92, P11: later). | Deferred | N10 | rehearsal recording | candidate |
 
 ## Long-term drop ranking
 
@@ -189,18 +195,18 @@ How likely each requirement is to be dropped over the product's whole life, most
 None of these is decided. The first session built one answer to each without asking (S67); that answer is listed as
 one candidate among others, never as the default. Each is decided from research and a prototype that measures it.
 
-| id | question | candidates | decides |
-|----|----------|------------|---------|
-| P1 | What does the model receive? | the source file as written; one part of it; a parsed structure (text replaced by ids, looks kept); only a diff against the last run plus the earlier result; a brief compiled from the source plus the rule tiers | cost per edit (R6 R7), how far the model can rewrite words (S2) |
-| P2 | What does the model return? | finished HTML/CSS/JS (first session); code against one animation library; Typst that Typst itself compiles; rejected: a description within a fixed vocabulary that a runtime plays (S70) | whether stepping works without a model (R30), whether static reels come for free (R22), how R18 checks the result |
-| P3 | What is the unit of generation? | the whole file; a scene; a state; an element | what an edit regenerates (R7), what is kept as a version (R17) |
-| P4 | How do the user's words reach the result? | the model never sees them and the result holds slots the tool fills (first session); the model sees and must copy them; the runtime lays out text itself | S2 "you own the visuals", R6 |
-| P5 | Who runs the presentation? | a runtime we write, fixed across talks; the generated result carries its own; an existing engine | R26 R30, S49 |
-| P6 | What size and shape is the result? | 16:9 pages (first session); any aspect the source asks for; a continuous canvas | R19 R20, S50 |
-| P7 | How do rule tiers and visual directions reach the model? | prepended prompt text (first session); retrieved per part; compiled into P1's brief | R24, cost per call |
-| P8 | How much of the harness (R31, S72) runs per change: one shot, or the agent loop with tools? | one shot; an agent that renders and looks at its states, gets the real words' sizes, runs the checks (clipping, ignored looks) itself and iterates; vetted libraries (animation, path morphing, icons) | quality against cost and time per change (R6 R7) |
-| P9 | Where does "render and view each state" run, per client (S73, S74)? | the preview rasterises itself through SVG foreignObject (modern-screenshot, html-to-image), in both clients, nothing installed, being measured against headless screenshots; a shipped engine for a CSS subset (satori with resvg, Blitz), which narrows what the model may write; a headless browser on the extension host's machine or on the web host | whether the model sees pictures in each client (R31), and what it may write (S70) |
-| P10 | Is there a time axis besides clicks? | states advance only on click (today); a state may advance by itself after a duration; sub-steps inside a state on a timeline | whether talks can run unattended and whether motion timing is checkable (S91) |
-| P11 | Can words sync to speech? | no; per-word times from a recorded rehearsal aligned to the notes, as the music videos align their vocals | karaoke-style reveals tied to the speaker (S91) |
-| P12 | Can an element carry over between scenes? | only through look prose; an element marked as the same across scenes, which the player hands over | morphs across scenes, continuous camera moves (S50, S91) |
-| P13 | May words be drawn as geometry (paths, points, cells) instead of page text? | no, every word sits in its own page element (P4 today); yes, with the player still owning the exact words and the checks reading them from the geometry | type effects like the music videos (S91), R18 checks |
+| id | question | candidates | decides | state |
+|----|----------|------------|---------|-------|
+| P1 | What does the model receive? | the source file as written; one part of it; a parsed structure (text replaced by ids, looks kept); only a diff against the last run plus the earlier result; a brief compiled from the source plus the rule tiers | cost per edit (R6 R7), how far the model can rewrite words (S2) | open |
+| P2 | What does the model return? | finished HTML/CSS/JS (first session); code against one animation library; Typst that Typst itself compiles; rejected: a description within a fixed vocabulary that a runtime plays (S70) | whether stepping works without a model (R30), whether static reels come for free (R22), how R18 checks the result | open |
+| P3 | What is the unit of generation? | the whole file; a scene; a state; an element | what an edit regenerates (R7), what is kept as a version (R17) | open |
+| P4 | How do the user's words reach the result? | the model never sees them and the result holds slots the tool fills (first session); the model sees and must copy them; the runtime lays out text itself | S2 "you own the visuals", R6 | open |
+| P5 | Who runs the presentation? | a runtime we write, fixed across talks; the generated result carries its own; an existing engine | R26 R30, S49 | open |
+| P6 | What size and shape is the result? | 16:9 pages (first session); any aspect the source asks for; a continuous canvas | R19 R20, S50 | open |
+| P7 | How do rule tiers and visual directions reach the model? | prepended prompt text (first session); retrieved per part; compiled into P1's brief | R24, cost per call | open |
+| P8 | How much of the harness (R31, S72) runs per change: one shot, or the agent loop with tools? | one shot; an agent that renders and looks at its states, gets the real words' sizes, runs the checks (clipping, ignored looks) itself and iterates; vetted libraries (animation, path morphing, icons) | quality against cost and time per change (R6 R7) | open |
+| P9 | Where does "render and view each state" run, per client (S73, S74)? | the preview rasterises itself through SVG foreignObject (modern-screenshot, html-to-image), in both clients, nothing installed, being measured against headless screenshots; a shipped engine for a CSS subset (satori with resvg, Blitz), which narrows what the model may write; a headless browser on the extension host's machine or on the web host | whether the model sees pictures in each client (R31), and what it may write (S70) | open |
+| P10 | Is there a time axis besides clicks? | states advance only on click (today); a state may advance by itself after a duration; sub-steps inside a state on a timeline | whether talks can run unattended and whether motion timing is checkable (S91) | decided: yes (S92), R43 |
+| P11 | Can words sync to speech? | no; per-word times from a recorded rehearsal aligned to the notes, as the music videos align their vocals | karaoke-style reveals tied to the speaker (S91) | decided: later (S92), R47 |
+| P12 | Can an element carry over between scenes? | only through look prose; an element marked as the same across scenes, which the player hands over | morphs across scenes, continuous camera moves (S50, S91) | decided: yes, by label (S92), R44 |
+| P13 | May words be drawn as geometry (paths, points, cells) instead of page text? | no, every word sits in its own page element (P4 today); yes, with the player still owning the exact words and the checks reading them from the geometry | type effects like the music videos (S91), R18 checks | decided: yes (S92), R45 |

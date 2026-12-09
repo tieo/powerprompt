@@ -16,5 +16,10 @@ Tools: run `node render.mjs` (no arguments) to render `out.json` in headless Chr
 writes `shots/step-<k>.png` (look at each with Read) and prints JSON: each word element's box per step, letters
 clipped or off stage, overlapping elements, script errors, and the per-letter crookedness score of elements whose
 look asks for it (angle spread in degrees and height spread in em; both must reach the threshold it prints).
-You may render at most 5 times; after the 5th render it refuses. Iterate until the scene matches every look, then
-stop.
+It reports `pass: false` with `failures` when any text is cut off or off stage at any step, a camera move included;
+fix every failure before you stop. You may render at most 5 times; after the 5th render it refuses. Iterate until
+the scene matches every look and passes, then stop.
+
+Script runner: `node compute.mjs <file.js>` runs a JavaScript file you wrote as the body of a function in a sandboxed
+Web Worker (no DOM, no network, 2 s limit) and prints `{"result": <the value it returns>}` as JSON. Use it to compute
+geometry (paths, positions, a map projection), then put the numbers into out.json yourself.

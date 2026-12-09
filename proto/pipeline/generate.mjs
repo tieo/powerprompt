@@ -81,6 +81,7 @@ async function one(scene, k) {
 process.env.PP_SCENE = ${JSON.stringify(scene.id)};
 await import(${JSON.stringify(relative(work, join(root, 'measure/agent-render.mjs')))});
 `);
+    writeFileSync(join(work, 'compute.mjs'), `await import(${JSON.stringify(relative(work, join(root, 'measure/agent-compute.mjs')))});\n`);
     const add = ADDONS[variant];
     if (add.includes('concept')) {
       // The scene ideas of the reference collection, for the concepts to draw on.
@@ -94,7 +95,7 @@ await import(${JSON.stringify(relative(work, join(root, 'measure/agent-render.mj
       for (const d of readdirSync(calib).filter((d) => d.startsWith('good-')))
         for (const f of readdirSync(join(calib, d)).filter((f) => /^step-[01]\.(png|jpg)$/.test(f))) copyFileSync(join(calib, d, f), join(work, 'refs', `${d.slice(5)}-${f}`));
     }
-    const args = [...BASE, '--system-prompt', system(variant), '--tools', 'Bash,Read,Write,Edit', '--allowedTools', 'Bash(node render.mjs)', 'Read', 'Write', 'Edit', '--max-turns', '40', userPrompt(scene) + '\nThe scene is also in scene.json. Write out.json, render, look, fix, at most 5 renders.'];
+    const args = [...BASE, '--system-prompt', system(variant), '--tools', 'Bash,Read,Write,Edit', '--allowedTools', 'Bash(node render.mjs)', 'Bash(node compute.mjs:*)', 'Read', 'Write', 'Edit', '--max-turns', '40', userPrompt(scene) + '\nThe scene is also in scene.json. Write out.json, render, look, fix, at most 5 renders.'];
     const env = add.includes('judge') ? { ...process.env, PP_CRITIC: 'opus' } : process.env;
     r = await claude(args, work, 30 * 60 * 1000, env);
     const f = join(work, 'out.json');
@@ -124,7 +125,12 @@ await import(${JSON.stringify(relative(work, join(root, 'measure/agent-render.mj
     out = p.out;
     parseError = p.error;
   }
-  const u = j.usage || {};
+  // `usage` holds the last API call only (after a compaction that is one turn), while
+  // `modelUsage` sums the whole session per model, so tokens come from there.
+  const mu = Object.values(j.modelUsage || {});
+  const u = mu.length
+    ? { input_tokens: mu.reduce((a, m) => a + (m.inputTokens || 0), 0), cache_creation_input_tokens: mu.reduce((a, m) => a + (m.cacheCreationInputTokens || 0), 0), cache_read_input_tokens: mu.reduce((a, m) => a + (m.cacheReadInputTokens || 0), 0), output_tokens: mu.reduce((a, m) => a + (m.outputTokens || 0), 0) }
+    : j.usage || {};
   const run = {
     variant,
     model,
@@ -141,7 +147,16 @@ await import(${JSON.stringify(relative(work, join(root, 'measure/agent-render.mj
     raw: j.result,
   };
   writeFileSync(dest, JSON.stringify(run, null, 1));
+  return run;
   console.log(variant, model, scene.id, `r${k}`, run.parseError || 'ok', `${(r.wallMs / 1000).toFixed(1)} s`, `in ${run.usage.input + run.usage.cacheCreate + run.usage.cacheRead} out ${run.usage.output}`, `turns ${run.turns}`, `renders ${run.renders}`);
 }
 
-for (let k = 1; k <= RUNS; k++) for (const scene of SCENES.filter((s) => !only.length || only.includes(s.id))) await one(scene, k);
+// A usage limit ends the loop: every scene after it would only record the same refusal.
+outer: for (let k = 1; k <= RUNS; k++)
+  for (const scene of SCENES.filter((s) => !only.length || only.includes(s.id))) {
+    const run = await one(scene, k);
+    if (/hit your .*limit/i.test(run.parseError || '')) {
+      console.error(`stopped: ${run.parseError}`);
+      break outer;
+    }
+  }

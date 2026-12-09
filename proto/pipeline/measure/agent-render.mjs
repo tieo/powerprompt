@@ -38,7 +38,8 @@ async function critique() {
   const r = await claudeJudge(model, { id: sc.id, looks: looksOf(sc), shots }, dir, CRITIC, CRITIC_SCHEMA());
   writeFileSync(join(cwd, `critique-${done + 1}.json`), JSON.stringify(r, null, 1));
   const v = r.verdict;
-  console.log(JSON.stringify(v ? { critique: v, stop: v.overall >= 8 } : { critique: null, why: r.error || 'unreadable critique' }, null, 1));
+  const failed = existsSync(join(dir, 'failures.json')) ? JSON.parse(readFileSync(join(dir, 'failures.json'), 'utf8')).length : 0;
+  console.log(JSON.stringify(v ? { critique: v, stop: v.overall >= 8 && failed === 0, ...(failed ? { notYet: `${failed} cut-off or off-stage text failures remain` } : {}) } : { critique: null, why: r.error || 'unreadable critique' }, null, 1));
 }
 
 // With PP_RENDER_HOST set, the render runs on that host through remote-run (on a copy of
@@ -67,10 +68,16 @@ await browser.close();
 mkdirSync(join(cwd, 'shots'), { recursive: true });
 res.shots.forEach((b, k) => writeFileSync(join(cwd, 'shots', `step-${k}.png`), b));
 const c = contract(res, scene);
+// Text cut off or off stage at any step (a camera move included) is a failure the agent
+// must fix before it stops.
+const failures = res.steps.flatMap((s, k) => s.snap.clipped.map((x) => ({ step: k, id: x.id, text: x.unit, why: x.why })));
+writeFileSync(join(cwd, 'shots', 'failures.json'), JSON.stringify(failures));
 const r = (x) => Math.round(x);
 console.log(
   JSON.stringify(
     {
+      pass: failures.length === 0,
+      failures: failures.length ? { count: failures.length, first: failures.slice(0, 8), rule: 'no text may be cut off or off stage at any step; fix these before you stop' } : [],
       rendersLeft: MAX - done - 1,
       steps: res.steps.length,
       shots: res.steps.map((_, k) => `shots/step-${k}.png`),
