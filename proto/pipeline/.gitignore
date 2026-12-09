@@ -5,3 +5,5 @@ extract/target/
 results/
 runs/
 report.html
+pick.html
+measure/fixtures/*.json
