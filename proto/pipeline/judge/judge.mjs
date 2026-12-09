@@ -38,6 +38,10 @@ Reply with one JSON object and nothing else:
 {"composition": n, "typography": n, "hierarchy": n, "motion": n or null, "followsLook": n, "notGeneric": n,
  "note": "at most 25 words: the main reason"}`;
 
+// The in-loop critic of the agent variant: the same criteria plus three fixes. It is a
+// separate call from the final scoring judge, which never sees the critiques.
+export const CRITIC = RUBRIC.replace('Reply with one JSON object and nothing else:', 'Also give exactly three concrete fixes, each one change a designer would make next (what, where, how). A fix never adds, removes or rewords text: the author owns every word on screen. Fonts available: system-ui, DejaVu Sans, DejaVu Serif, DejaVu Sans Mono.\n\nReply with one JSON object and nothing else:').replace('"note": "at most 25 words: the main reason"}', '"note": "at most 25 words: the main reason", "fixes": ["...", "...", "..."]}');
+
 // The reply shape, enforced where the model API supports it, so no criterion goes missing.
 export const SCHEMA = {
   type: 'object',
@@ -101,11 +105,13 @@ function run(cmd, args, input, timeoutMs) {
   });
 }
 
-async function claudeJudge(model, sub, dir) {
+export const CRITIC_SCHEMA = () => ({ ...SCHEMA, properties: { ...SCHEMA.properties, fixes: { type: 'array', items: { type: 'string' }, minItems: 3, maxItems: 3 } }, required: [...SCHEMA.required, 'fixes'] });
+
+export async function claudeJudge(model, sub, dir, rubric = RUBRIC, schema = SCHEMA) {
   const content = [{ type: 'text', text: userText(sub) }];
   for (const f of sub.shots) content.push({ type: 'image', source: { type: 'base64', media_type: mime(f), data: readFileSync(join(dir, f)).toString('base64') } });
   const msg = JSON.stringify({ type: 'user', message: { role: 'user', content } }) + '\n';
-  const args = ['-p', '--model', model, '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--tools', '', '--strict-mcp-config', '--setting-sources', '', '--no-session-persistence', '--disable-slash-commands', '--system-prompt', RUBRIC, '--json-schema', JSON.stringify(SCHEMA)];
+  const args = ['-p', '--model', model, '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--tools', '', '--strict-mcp-config', '--setting-sources', '', '--no-session-persistence', '--disable-slash-commands', '--system-prompt', rubric, '--json-schema', JSON.stringify(schema)];
   const r = await run('claude', args, msg, 5 * 60 * 1000);
   const result = r.out
     .split('\n')

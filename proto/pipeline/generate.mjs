@@ -5,7 +5,7 @@
 // The system prompt (common rules + variant contract) is the same on every call of
 // a variant, and the scene comes last, so calls after the first read the prefix from
 // the cache. Scenes of one variant and model run one after another for that reason.
-import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, readdirSync, copyFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
@@ -16,13 +16,17 @@ const args = process.argv.slice(2);
 const ri = args.indexOf('--runs');
 const RUNS = ri >= 0 ? Number(args.splice(ri, 2)[1]) : 1;
 const [variant, model, ...only] = args;
-if (!['c', 'c-free', 'c-tools'].includes(variant) || !model) {
+// Agent variants: plain c-tools and c-tools with round-3 add-ons (concept first,
+// references with a style bible, an in-loop critic), alone or all together.
+const ADDONS = { 'c-tools': [], 'c-tools-concept': ['concept'], 'c-tools-refs': ['refs'], 'c-tools-judge': ['judge'], 'c-tools-all': ['concept', 'refs', 'judge'] };
+const agent = variant in ADDONS;
+if (!['c', 'c-free', ...Object.keys(ADDONS)].includes(variant) || !model) {
   console.error('usage: node generate.mjs c|c-free|c-tools <model> [scene...]');
   process.exit(2);
 }
 import { scenes as SCENES, runsDir, forModel, DATA } from './data.mjs';
 const read = (p) => readFileSync(join(root, p), 'utf8');
-const system = (v) => read('prompts/common.md') + read(`prompts/${v}.md`);
+const system = (v) => read('prompts/common.md') + (v in ADDONS ? read('prompts/c-tools.md') + ADDONS[v].map((a) => read(`prompts/addon-${a}.md`)).join('') : read(`prompts/${v}.md`));
 const userPrompt = (scene) => `Scene:\n${JSON.stringify(forModel(scene), null, 1)}\n`;
 
 function parseOut(text) {
@@ -38,10 +42,10 @@ function parseOut(text) {
   }
 }
 
-function claude(args, cwd, timeoutMs) {
+function claude(args, cwd, timeoutMs, env = process.env) {
   return new Promise((resolve) => {
     const t0 = Date.now();
-    const p = spawn('claude', args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    const p = spawn('claude', args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
     let out = '';
     let err = '';
     p.stdout.on('data', (d) => (out += d));
@@ -67,7 +71,7 @@ async function one(scene, k) {
   let r;
   let out;
   let parseError;
-  if (variant === 'c-tools') {
+  if (agent) {
     const work = join(root, 'work/agents', DATA, variant, model, `${scene.id}-r${k}`);
     rmSync(work, { recursive: true, force: true });
     mkdirSync(work, { recursive: true });
@@ -77,8 +81,22 @@ async function one(scene, k) {
 process.env.PP_SCENE = ${JSON.stringify(scene.id)};
 await import(${JSON.stringify(relative(work, join(root, 'measure/agent-render.mjs')))});
 `);
+    const add = ADDONS[variant];
+    if (add.includes('concept')) {
+      // The scene ideas of the reference collection, for the concepts to draw on.
+      const refsMd = readFileSync(join(root, '../../bench/references.md'), 'utf8');
+      writeFileSync(join(work, 'ideas.md'), refsMd.slice(refsMd.indexOf('## Scene ideas'), refsMd.indexOf('## Strongest references')));
+    }
+    if (add.includes('refs')) {
+      // The judge's known-good scenes: one screenshot each, the animated one twice.
+      mkdirSync(join(work, 'refs'), { recursive: true });
+      const calib = join(root, 'work/calib');
+      for (const d of readdirSync(calib).filter((d) => d.startsWith('good-')))
+        for (const f of readdirSync(join(calib, d)).filter((f) => /^step-[01]\.(png|jpg)$/.test(f))) copyFileSync(join(calib, d, f), join(work, 'refs', `${d.slice(5)}-${f}`));
+    }
     const args = [...BASE, '--system-prompt', system(variant), '--tools', 'Bash,Read,Write,Edit', '--allowedTools', 'Bash(node render.mjs)', 'Read', 'Write', 'Edit', '--max-turns', '40', userPrompt(scene) + '\nThe scene is also in scene.json. Write out.json, render, look, fix, at most 5 renders.'];
-    r = await claude(args, work, 20 * 60 * 1000);
+    const env = add.includes('judge') ? { ...process.env, PP_CRITIC: 'opus' } : process.env;
+    r = await claude(args, work, 30 * 60 * 1000, env);
     const f = join(work, 'out.json');
     if (existsSync(f)) {
       const p = parseOut(readFileSync(f, 'utf8'));
@@ -86,6 +104,9 @@ await import(${JSON.stringify(relative(work, join(root, 'measure/agent-render.mj
       parseError = p.error;
     } else parseError = 'agent wrote no out.json';
     r.renders = existsSync(join(work, '.renders')) ? Number(readFileSync(join(work, '.renders'), 'utf8')) : 0;
+    // The critic's calls are billed apart from the agent's; their scores are kept to
+    // compare with the final judge.
+    r.critiques = readdirSync(work).filter((f) => /^critique-\d+\.json$/.test(f)).sort((a, b) => parseInt(a.slice(9)) - parseInt(b.slice(9))).map((f) => JSON.parse(readFileSync(join(work, f), 'utf8')));
   } else {
     const work = join(root, 'work', 'empty');
     mkdirSync(work, { recursive: true });
@@ -98,7 +119,7 @@ await import(${JSON.stringify(relative(work, join(root, 'measure/agent-render.mj
   } catch {
     j = { is_error: true, result: r.out.slice(0, 2000) + r.err.slice(0, 2000) };
   }
-  if (variant !== 'c-tools') {
+  if (!agent) {
     const p = parseOut(j.result);
     out = p.out;
     parseError = p.error;
@@ -116,6 +137,7 @@ await import(${JSON.stringify(relative(work, join(root, 'measure/agent-render.mj
     costUsd: j.total_cost_usd ?? null,
     turns: j.num_turns ?? 1,
     renders: r.renders ?? 0,
+    critic: r.critiques ? { calls: r.critiques.length, costUsd: r.critiques.reduce((a, c) => a + (c.costUsd || 0), 0), overall: r.critiques.map((c) => c.verdict?.overall ?? null) } : null,
     raw: j.result,
   };
   writeFileSync(dest, JSON.stringify(run, null, 1));

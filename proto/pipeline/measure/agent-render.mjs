@@ -1,7 +1,7 @@
 // The render tool of the c-tools agent, run as `node render.mjs` in its working
 // directory: renders out.json with the real words in headless Chromium, writes
 // shots/step-<k>.png and prints the measured facts. At most 5 renders per run.
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -20,12 +20,34 @@ if (done >= MAX) {
 }
 if (!process.env.PP_RENDERS_DONE) writeFileSync(countFile, String(done + 1));
 
+// Screenshots of an earlier render with more steps must not stay behind.
+if (!process.env.PP_RENDERS_DONE) rmSync(join(cwd, 'shots'), { recursive: true, force: true });
+
+// With PP_CRITIC set (a judge model), every render ends with that model's critique of
+// the screenshots: scores, overall, three fixes, and stop once overall reaches 8. It is
+// a call of its own; the final scoring judge never sees it.
+async function critique() {
+  if (!process.env.PP_CRITIC) return;
+  const { claudeJudge, CRITIC, CRITIC_SCHEMA } = await import('../judge/judge.mjs');
+  const { scene: sceneOf, looksOf } = await import('../data.mjs');
+  const sc = sceneOf(process.env.PP_SCENE || JSON.parse(readFileSync(join(cwd, 'scene.json'), 'utf8')).id);
+  const dir = join(cwd, 'shots');
+  const shots = existsSync(dir) ? readdirSync(dir).filter((f) => /^step-\d+\.png$/.test(f)).sort((a, b) => parseInt(a.slice(5)) - parseInt(b.slice(5))) : [];
+  if (!shots.length) return console.log(JSON.stringify({ critique: null, why: 'no screenshots' }));
+  const model = { opus: 'claude-opus-5-5', sonnet: 'claude-sonnet-5-5', haiku: 'claude-haiku-5-5' }[process.env.PP_CRITIC] || process.env.PP_CRITIC;
+  const r = await claudeJudge(model, { id: sc.id, looks: looksOf(sc), shots }, dir, CRITIC, CRITIC_SCHEMA());
+  writeFileSync(join(cwd, `critique-${done + 1}.json`), JSON.stringify(r, null, 1));
+  const v = r.verdict;
+  console.log(JSON.stringify(v ? { critique: v, stop: v.overall >= 8 } : { critique: null, why: r.error || 'unreadable critique' }, null, 1));
+}
+
 // With PP_RENDER_HOST set, the render runs on that host through remote-run (on a copy of
 // this checkout, the agent's out.json included) and its screenshots come back here.
 if (process.env.PP_RENDER_HOST) {
   const { spawnSync } = await import('node:child_process');
   const r = spawnSync('remote-run', ['--host', process.env.PP_RENDER_HOST, '--back', 'shots', '--', 'bash', '-c', 'nix shell nixpkgs#chromium nixpkgs#nodejs -c env PP_RENDER_HOST= PP_RENDERS_DONE=1 node render.mjs'], { stdio: ['ignore', 'inherit', 'pipe'], encoding: 'utf8' });
   if (r.status !== 0) console.log(JSON.stringify({ error: 'render host failed', detail: String(r.stderr || '').split('\n').filter((l) => !/^copying|^remote-run:|nix\/store|Git tree|flake/.test(l)).slice(-5).join(' '), rendersLeft: MAX - done - 1 }));
+  else await critique();
   process.exit(0);
 }
 
@@ -71,3 +93,6 @@ console.log(
     1,
   ),
 );
+
+// Rendered here (not on a render host): the critique follows the measurements.
+if (!process.env.PP_RENDERS_DONE) await critique();

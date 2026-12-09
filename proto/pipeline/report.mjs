@@ -20,7 +20,13 @@ const VARIANTS = [
   ['c', 'C', 'one shot, player steps'],
   ['c-free', 'C-free', 'one shot, model steps'],
   ['c-tools', 'C-tools', 'agent: renders, looks, measures, at most 5 renders'],
+  ['c-tools-concept', 'C-tools + concept', 'agent writes 3 concepts, picks one, builds it'],
+  ['c-tools-refs', 'C-tools + refs', 'agent sees reference screenshots and a style bible'],
+  ['c-tools-judge', 'C-tools + critic', 'each render returns an Opus critique; stop at 8'],
+  ['c-tools-all', 'C-tools + all three', 'concept, references and critic together'],
 ];
+// What a run cost: the generating model plus, for the critic variants, the critic's calls.
+const costOf = (r) => (r.run.costUsd || 0) + (r.run.critic?.costUsd || 0);
 const vname = (v) => (VARIANTS.find((x) => x[0] === v) || [v, v])[1];
 const short = (m) => m.replace(/^claude-/, '').replace(/-5-5$/, '');
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -101,7 +107,8 @@ function cell(v, m, sid) {
     rbar('time', rs.map((r) => r.run.wallMs), maxWall, (x) => (x / 1000).toFixed(0) + ' s'),
     rbar('tokens out', rs.map((r) => r.run.usage?.output || 0), maxOut, (x) => (x / 1000).toFixed(1) + 'k'),
   ];
-  if (v === 'c-tools') g.push(rbar('renders', rs.map((r) => r.run.renders || 0), 5, (x) => x.toFixed(1)));
+  if (v.startsWith('c-tools')) g.push(rbar('renders', rs.map((r) => r.run.renders || 0), 5, (x) => x.toFixed(1)));
+  g.push(rbar('cost', rs.map(costOf), Math.max(0.01, ...runs.map(costOf)), (x) => '$' + x.toFixed(2)));
   if (sid === 's4' || sid === 'sci-entropie') {
     const ks = ok.map((r) => Object.values(r.res.steps[0].snap.crooked || {}).find(Boolean)).filter(Boolean);
     g.push(thr('angle spread', ks.map((k) => k.angleSd), 10, 35, '°'), thr('height spread', ks.map((k) => k.heightSd), 0.12, 0.5, 'em'));
@@ -147,11 +154,11 @@ function totals() {
       const wallPer = per.map((g) => g.reduce((a, r) => a + (r.run.wallMs || 0), 0));
       const inPer = per.map((g) => g.reduce((a, r) => a + tokIn(r), 0));
       const outPer = per.map((g) => g.reduce((a, r) => a + (r.run.usage?.output || 0), 0));
-      const cost = rs.reduce((a, r) => a + (r.run.costUsd || 0), 0) / Math.max(1, per.length);
+      const cost = rs.reduce((a, r) => a + costOf(r), 0) / Math.max(1, per.length);
       const ks = rs.filter((r) => r.run.scene === 's4' && r.res).map((r) => r.res.steps[0].snap.crooked?.['s4-e1']?.angleSd);
       const okAll = rs.filter((r) => r.res);
       const cnt = (f) => okAll.filter(f).length;
-      return `<div class="srow"><h4><span class="vn">${vname(v)}</span> ${esc(short(m))} <small>${per.length} run${per.length === 1 ? '' : 's'} of 4 scenes</small></h4>
+      return `<div class="srow"><h4><span class="vn">${vname(v)}</span> ${esc(short(m))} <small>${per.length} run${per.length === 1 ? '' : 's'} of ${src.structure.scenes.length} scenes</small></h4>
 ${rbar('looks', looksPer, 1, (x) => Math.round(x * 100) + '%')}
 ${rbar('beauty', beautyPer, 10, (x) => x.toFixed(1), 'beauty')}
 ${ks.length ? thr('crooked angle', ks, 10, 35, '°') : ''}
