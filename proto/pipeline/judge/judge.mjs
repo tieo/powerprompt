@@ -25,7 +25,8 @@ Criteria, each an integer 1 to 10:
 - hierarchy: the eye knows what to read first; emphasis where the content needs it.
 - motion: what the sequence of states implies. Purposeful change between states (things transform, build, move to
   carry meaning) scores high; nothing changing, random changes, or swaps that read as plain fades score low. A
-  scene with a single state scores how well it would hold without motion.
+  scene is judged on what it asks for: when it has a single state and its look asks for no motion, motion is
+  null (not applicable) and stays out of the score; a single state whose look does ask for motion scores low.
 - followsLook: how fully and how strongly every look instruction is visible; an instruction toned down or missing
   lowers this.
 - notGeneric: absence of the generic AI look (default dark-navy-with-glow template, gradient text, everything
@@ -35,10 +36,34 @@ Scale: 1-3 broken or amateur; 4-6 competent but template-like; 7-8 the work of a
 you know.
 
 Reply with one JSON object and nothing else:
-{"composition": n, "typography": n, "hierarchy": n, "motion": n, "followsLook": n, "notGeneric": n,
+{"composition": n, "typography": n, "hierarchy": n, "motion": n or null, "followsLook": n, "notGeneric": n,
  "note": "at most 25 words: the main reason"}`;
 
+// The reply shape, enforced where the model API supports it, so no criterion goes missing.
+export const SCHEMA = {
+  type: 'object',
+  properties: {
+    composition: { type: 'integer', minimum: 1, maximum: 10 },
+    typography: { type: 'integer', minimum: 1, maximum: 10 },
+    hierarchy: { type: 'integer', minimum: 1, maximum: 10 },
+    motion: { type: ['integer', 'null'], minimum: 1, maximum: 10 },
+    followsLook: { type: 'integer', minimum: 1, maximum: 10 },
+    notGeneric: { type: 'integer', minimum: 1, maximum: 10 },
+    note: { type: 'string' },
+  },
+  required: ['composition', 'typography', 'hierarchy', 'motion', 'followsLook', 'notGeneric', 'note'],
+  additionalProperties: false,
+};
+
 const mime = (f) => ({ '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg' })[extname(f).toLowerCase()];
+
+// A verdict needs every criterion; only motion may be null, and the overall score is
+// the mean of the criteria that apply.
+function verdictOf(j) {
+  if (!j || !CRITERIA.every((c) => Number.isFinite(j[c]) || (c === 'motion' && j[c] === null))) return null;
+  const used = CRITERIA.filter((c) => Number.isFinite(j[c]));
+  return { ...j, overall: used.reduce((x, c) => x + j[c], 0) / used.length };
+}
 
 function parse(text) {
   const s = String(text || '');
@@ -46,10 +71,7 @@ function parse(text) {
   const b = s.lastIndexOf('}');
   if (a < 0 || b < a) return null;
   try {
-    const j = JSON.parse(s.slice(a, b + 1));
-    if (!CRITERIA.every((c) => Number.isFinite(j[c]))) return null;
-    j.overall = CRITERIA.reduce((x, c) => x + j[c], 0) / CRITERIA.length;
-    return j;
+    return verdictOf(JSON.parse(s.slice(a, b + 1)));
   } catch {
     return null;
   }
@@ -84,7 +106,7 @@ async function claudeJudge(model, sub, dir) {
   const content = [{ type: 'text', text: userText(sub) }];
   for (const f of sub.shots) content.push({ type: 'image', source: { type: 'base64', media_type: mime(f), data: readFileSync(join(dir, f)).toString('base64') } });
   const msg = JSON.stringify({ type: 'user', message: { role: 'user', content } }) + '\n';
-  const args = ['-p', '--model', model, '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--tools', '', '--strict-mcp-config', '--setting-sources', '', '--no-session-persistence', '--disable-slash-commands', '--system-prompt', RUBRIC];
+  const args = ['-p', '--model', model, '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--tools', '', '--strict-mcp-config', '--setting-sources', '', '--no-session-persistence', '--disable-slash-commands', '--system-prompt', RUBRIC, '--json-schema', JSON.stringify(SCHEMA)];
   const r = await run('claude', args, msg, 5 * 60 * 1000);
   const result = r.out
     .split('\n')
@@ -99,7 +121,7 @@ async function claudeJudge(model, sub, dir) {
   if (!result) return { error: `no result (exit ${r.code}): ${r.err.slice(0, 300)}`, ms: r.ms };
   if (result.is_error) return { error: String(result.result).slice(0, 300), ms: r.ms };
   const u = result.usage || {};
-  return { verdict: parse(result.result), raw: result.result, ms: r.ms, tokens: { in: (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0), out: u.output_tokens || 0 }, costUsd: result.total_cost_usd };
+  return { verdict: verdictOf(result.structured_output) || parse(result.result), raw: result.structured_output ? JSON.stringify(result.structured_output) : result.result, ms: r.ms, tokens: { in: (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0), out: u.output_tokens || 0 }, costUsd: result.total_cost_usd };
 }
 
 async function openaiJudge(model, sub, dir) {
@@ -111,7 +133,7 @@ async function openaiJudge(model, sub, dir) {
     const r = await fetch(process.env.CLIPROXY_URL.replace(/\/$/, '') + '/v1/chat/completions', {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: 'Bearer ' + process.env.CLIPROXY_API_KEY },
-      body: JSON.stringify({ model, messages: [{ role: 'system', content: RUBRIC }, { role: 'user', content }] }),
+      body: JSON.stringify({ model, messages: [{ role: 'system', content: RUBRIC }, { role: 'user', content }], response_format: { type: 'json_schema', json_schema: { name: 'verdict', schema: SCHEMA } } }),
       signal: AbortSignal.timeout(5 * 60 * 1000),
     });
     const j = await r.json();
