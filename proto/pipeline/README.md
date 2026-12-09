@@ -42,6 +42,14 @@ Variants, all on the same scenes (`source.typ` = `proto/parser-probe/look.typ` p
 - `report.mjs` writes `report.html`, one self-contained page: totals and per-scene cells with the spread over runs,
   judge calibration, derived checks, crooked fixtures, in-page capture.
 
+## Data sets
+
+`PP_DATA` picks the data set every script works on: `source` (default, `source.typ`) or `smoke` (the bench smoke
+tier, `data/smoke.json` from `extract ../../bench/scenes/<smoke files>`). Each set keeps its own `runs/<set>`,
+`results/<set>`, `work/subjects/<set>` and `work/derive/<set>`. Words are kept per scene, since a label carried
+across scenes names one element with different words in each. `PP_RENDER_HOST` makes the C-tools agent's render tool
+run on that host through `remote-run`.
+
 ## Rerun
 
 From `proto/pipeline`. Heavy steps go through `remote-run`; the Claude CLI inside `remote-run` needs this

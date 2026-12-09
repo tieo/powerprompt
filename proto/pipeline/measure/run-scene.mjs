@@ -5,11 +5,14 @@
 import { buildPage } from './page.mjs';
 import { mask, colour, shapeStats, diff, png, meanRGB } from './pixels.mjs';
 
+// Ids from labels may hold characters a CSS selector has to escape.
+const CSS_ESC = (id) => id.replace(/([^\w-])/g, '\\$1');
 const W = 1280;
 const H = 720;
 const clamp = (b, pad = 0) => {
-  const x = Math.max(0, Math.floor(b.x - pad));
-  const y = Math.max(0, Math.floor(b.y - pad));
+  // A box partly or wholly off stage is cut to the stage, never to an empty clip.
+  const x = Math.min(W - 1, Math.max(0, Math.floor(b.x - pad)));
+  const y = Math.min(H - 1, Math.max(0, Math.floor(b.y - pad)));
   return { x, y, width: Math.max(1, Math.min(W, Math.ceil(b.x + b.w + pad)) - x), height: Math.max(1, Math.min(H, Math.ceil(b.y + b.h + pad)) - y) };
 };
 
@@ -38,7 +41,7 @@ const thaw = (page) =>
 
 // Shown/hidden pair of a region, hiding the given elements with visibility.
 async function pair(page, sel, clip) {
-  const shown = await page.screenshot({ clip });
+  const shown = await page.screenshot({ clip, timeout: 60000 });
   await page.evaluate((s) => {
     for (const n of document.querySelectorAll(s)) {
       n.dataset.ppVis = n.style.visibility;
@@ -46,7 +49,7 @@ async function pair(page, sel, clip) {
       n.style.setProperty('transition', 'none', 'important');
     }
   }, sel);
-  const hidden = await page.screenshot({ clip });
+  const hidden = await page.screenshot({ clip, timeout: 60000 });
   await page.evaluate((s) => {
     for (const n of document.querySelectorAll(s)) {
       n.style.removeProperty('visibility');
@@ -90,20 +93,31 @@ async function measureStep(page, data, opts) {
   const settleMs = await page.evaluate(() => PPProbe.settle(5000));
   await freeze(page);
   const snap = await page.evaluate(({ scene, words, looks }) => PPProbe.snapshot(scene, words, looks), data);
-  const shot = await page.screenshot({ clip: { x: 0, y: 0, width: W, height: H } });
+  const shot = await page.screenshot({ clip: { x: 0, y: 0, width: W, height: H }, timeout: 60000 });
   const step = { settleMs, snap, shot };
   if (snap.visual) {
     const clip = clamp(snap.visual.box, 16);
-    const p = await pair(page, `[data-pp-visual="${snap.visual.key}"]`, clip);
-    const mk = mask(p.shown, p.hidden);
-    step.shape = { ...shapeStats(mk), ...colour(mk) };
+    try {
+      const p = await pair(page, `[data-pp-visual="${snap.visual.key}"]`, clip);
+      const mk = mask(p.shown, p.hidden);
+      step.shape = { ...shapeStats(mk), ...colour(mk) };
+    } catch (err) {
+      step.shapeError = String(err.message || err).split('\n')[0];
+    }
   }
   step.colours = {};
   for (const e of data.scene.elements) {
     const el = snap.elements[e.id];
     if (!el || !el.box || el.visibleFrac === 0) continue;
     const clip = clamp(el.box, 8);
-    const p = await pair(page, '#' + e.id, clip);
+    let p;
+    try {
+      p = await pair(page, '#' + CSS_ESC(e.id), clip);
+    } catch (err) {
+      // A screenshot that fails leaves this element without colour facts; the run goes on.
+      step.colourErrors = (step.colourErrors || []).concat(`${e.id}: ${String(err.message || err).split('\n')[0]}`);
+      continue;
+    }
     step.colours[e.id] = { ...colour(mask(p.shown, p.hidden)), clip };
     if (e.kind === 'code' && el.lines.length > 1) {
       // Line backgrounds with the code's letters made transparent.

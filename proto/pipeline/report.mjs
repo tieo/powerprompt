@@ -9,10 +9,10 @@ import { fileURLToPath } from 'node:url';
 const root = dirname(fileURLToPath(import.meta.url));
 const J = (p) => JSON.parse(readFileSync(p, 'utf8'));
 const ls = (p) => (existsSync(p) ? readdirSync(p) : []);
-const src = J(join(root, 'data/source.json'));
+import { src, resultsDir, subjectsDir, deriveDir, looksOf, DATA } from './data.mjs';
 
 const R = [];
-const rd = join(root, 'results');
+const rd = resultsDir;
 for (const v of ls(rd).filter((d) => !d.endsWith('.json')))
   for (const m of ls(join(rd, v))) for (const f of ls(join(rd, v, m))) R.push({ ...J(join(rd, v, m, f)), file: f });
 
@@ -30,7 +30,20 @@ const models = [...new Set(runs.map((r) => r.run.model))].sort((a, b) => a.inclu
 const combos = VARIANTS.flatMap(([v]) => models.map((m) => [v, m])).filter(([v, m]) => runs.some((r) => r.run.variant === v && r.run.model === m));
 const reps = (v, m, s) => runs.filter((r) => r.run.variant === v && r.run.model === m && r.run.scene === s).sort((a, b) => (a.run.rep || 1) - (b.run.rep || 1));
 const tokIn = (r) => (r.run.usage ? r.run.usage.input + r.run.usage.cacheCreate + r.run.usage.cacheRead : 0);
-const lookFrac = (r) => (r.looks && r.looks.length ? r.looks.filter((c) => c.pass === true).length / r.looks.length : 0);
+const derivedSums = ls(deriveDir).filter((m) => m !== 'stub' && existsSync(join(deriveDir, m, 'summary.json'))).map((m) => J(join(deriveDir, m, 'summary.json')));
+// Checks per run: hand-written ones where the source has them, else the derived checks
+// that survived validation (the first derivation model's).
+function looksFor(r) {
+  if (r.looks && r.looks.length) return r.looks;
+  const key = `${r.run.variant}/${r.run.model}/${r.file.replace('.json', '')}`;
+  const list = derivedSums.length ? derivedSums[0].onRuns?.[key] || [] : [];
+  const meta = derivedSums.length ? Object.fromEntries(derivedSums[0].looks.map((l) => [l.id, l])) : {};
+  return list.map((c) => ({ target: meta[c.id]?.target?.startsWith('element') ? c.id : 'scene', look: meta[c.id]?.look || '', part: meta[c.id]?.look || c.id, pass: c.pass, value: c.value }));
+}
+const lookFrac = (r) => {
+  const L = looksFor(r);
+  return L.length ? L.filter((c) => c.pass === true).length / L.length : null;
+};
 
 // Judge panel: only judges that passed calibration count; without a calibration
 // every judge is shown and marked as not calibrated.
@@ -38,7 +51,7 @@ const calibF = join(root, 'work/calib/calibration.json');
 const calib = existsSync(calibF) ? J(calibF) : null;
 const trusted = calib ? Object.entries(calib.judges).filter(([, j]) => j.trusted).map(([n]) => n) : null;
 function verdicts(r) {
-  const d = join(root, 'work/subjects', r.run.variant, r.run.model, r.file.replace('.json', ''));
+  const d = join(subjectsDir, r.run.variant, r.run.model, r.file.replace('.json', ''));
   const out = {};
   for (const f of ls(d).filter((f) => f.startsWith('judge-'))) {
     const j = J(join(d, f));
@@ -83,20 +96,20 @@ function cell(v, m, sid) {
     .map((r) => (r.res ? `<div class="strip">${r.res.steps.map((s, k) => `<figure><img loading="lazy" src="${s.jpeg}" alt="step ${k + 1}"><figcaption>${k + 1}</figcaption></figure>`).join('')}</div>` : `<div class="strip none bad">${esc(String(r.failed || r.run.parseError || 'no output').slice(0, 140))}</div>`))
     .join('');
   const g = [
-    rbar('looks', ok.map(lookFrac), 1, (x) => Math.round(x * 100) + '%', mean(ok.map(lookFrac)) >= 0.85 ? 'ok' : mean(ok.map(lookFrac)) < 0.5 ? 'bad' : ''),
+    rbar('looks', ok.map(lookFrac), 1, (x) => Math.round(x * 100) + '%', (mean(ok.map(lookFrac).filter((x) => x != null)) ?? 1) >= 0.85 ? 'ok' : (mean(ok.map(lookFrac).filter((x) => x != null)) ?? 1) < 0.5 ? 'bad' : ''),
     rbar('beauty', ok.map(panel), 10, (x) => x.toFixed(1), 'beauty'),
     rbar('time', rs.map((r) => r.run.wallMs), maxWall, (x) => (x / 1000).toFixed(0) + ' s'),
     rbar('tokens out', rs.map((r) => r.run.usage?.output || 0), maxOut, (x) => (x / 1000).toFixed(1) + 'k'),
   ];
   if (v === 'c-tools') g.push(rbar('renders', rs.map((r) => r.run.renders || 0), 5, (x) => x.toFixed(1)));
-  if (sid === 's4') {
-    const ks = ok.map((r) => r.res.steps[0].snap.crooked?.['s4-e1']).filter(Boolean);
+  if (sid === 's4' || sid === 'sci-entropie') {
+    const ks = ok.map((r) => Object.values(r.res.steps[0].snap.crooked || {}).find(Boolean)).filter(Boolean);
     g.push(thr('angle spread', ks.map((k) => k.angleSd), 10, 35, '°'), thr('height spread', ks.map((k) => k.heightSd), 0.12, 0.5, 'em'));
   }
   // Per look part: how many runs passed it.
   const parts = new Map();
   for (const r of ok)
-    for (const c of r.looks) {
+    for (const c of looksFor(r)) {
       const k = c.target + '|' + c.part;
       if (!parts.has(k)) parts.set(k, { ...c, n: 0, p: 0, values: [] });
       const e = parts.get(k);
@@ -129,7 +142,7 @@ function totals() {
       }
       const per = [...byRep.values()];
       const okR = (g) => g.filter((r) => r.res);
-      const looksPer = per.map((g) => mean(okR(g).map(lookFrac)));
+      const looksPer = per.map((g) => mean(okR(g).map(lookFrac).filter((x) => x != null)));
       const beautyPer = per.map((g) => mean(okR(g).map(panel).filter((x) => x != null)));
       const wallPer = per.map((g) => g.reduce((a, r) => a + (r.run.wallMs || 0), 0));
       const inPer = per.map((g) => g.reduce((a, r) => a + tokIn(r), 0));
@@ -141,7 +154,7 @@ function totals() {
       return `<div class="srow"><h4><span class="vn">${vname(v)}</span> ${esc(short(m))} <small>${per.length} run${per.length === 1 ? '' : 's'} of 4 scenes</small></h4>
 ${rbar('looks', looksPer, 1, (x) => Math.round(x * 100) + '%')}
 ${rbar('beauty', beautyPer, 10, (x) => x.toFixed(1), 'beauty')}
-${thr('crooked angle', ks, 10, 35, '°')}
+${ks.length ? thr('crooked angle', ks, 10, 35, '°') : ''}
 ${rbar('time, 4 scenes', wallPer, Math.max(1, ...wallPer) * 1.2, (x) => (x / 1000).toFixed(0) + ' s')}
 ${rbar('tokens in', inPer, Math.max(1, ...inPer) * 1.2, (x) => (x / 1000).toFixed(0) + 'k')}
 ${rbar('tokens out', outPer, Math.max(1, ...outPer) * 1.2, (x) => (x / 1000).toFixed(0) + 'k')}
@@ -168,7 +181,7 @@ function calibration() {
 }
 
 function derived() {
-  const dd = join(root, 'work/derive');
+  const dd = deriveDir;
   const sums = ls(dd).filter((m) => m !== 'stub' && existsSync(join(dd, m, 'summary.json'))).map((m) => J(join(dd, m, 'summary.json')));
   if (!sums.length) return '';
   return `<section><h2>Derived checks <small>a model writes the check from the look text; kept only if it passes its good render and fails its bad one</small></h2><div class="sum">${sums
@@ -216,7 +229,7 @@ function captures() {
 
 const scenes = src.structure.scenes
   .map((sc) => {
-    const looks = [sc.look, ...sc.states.map((s, i) => s.look && `${i + 1}: ${s.look}`), ...sc.elements.filter((e) => e.look).map((e) => `${e.id.replace(/^s\d-/, '')}: ${e.look}`)].filter(Boolean);
+    const looks = looksOf(sc);
     return `<section><h2>${sc.id} <small>${sc.states.length ? sc.states.length + ' states' : '1 state'}</small></h2><div class="looks">${looks.map((l) => `<span>${esc(l)}</span>`).join('')}</div><div class="grid">${combos.map(([v, m]) => cell(v, m, sc.id)).join('') || '<div class="none">no runs yet</div>'}</div></section>`;
   })
   .join('');
@@ -256,7 +269,7 @@ ${[0, 1, 2, 3, 4].map((i) => `.tabs input:nth-of-type(${i + 1}):checked~.strips>
 .src{font-size:11px;color:var(--mut);margin-top:6px;overflow-wrap:anywhere}
 .legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--mut)}
 </style></head><body>
-<h1>Pipeline shapes <small>source.typ, 4 scenes · words inserted by id, never by the model · bars show the mean, the band the spread of runs</small></h1>
+<h1>Pipeline shapes <small>${esc(DATA)}, ${src.structure.scenes.length} scenes · words inserted by id, never by the model · bars show the mean, the band the spread of runs</small></h1>
 <div class="legend">${VARIANTS.map(([, n, d]) => `<span><span class="vn">${n}</span> ${esc(d)}</span>`).join('')}</div>
 <section><h2>Totals</h2>${totals() || '<div class="none">no runs yet</div>'}</section>
 ${calibration()}

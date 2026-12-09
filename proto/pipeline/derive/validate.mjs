@@ -13,9 +13,11 @@ import { chromium } from 'playwright-core';
 import { measureRun } from '../measure/run-scene.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const [model] = process.argv.slice(2);
-const dir = join(root, 'work/derive', model);
-const src = JSON.parse(readFileSync(join(root, 'data/source.json'), 'utf8'));
+const [model, flag] = process.argv.slice(2);
+// --apply-only reuses the validation in summary.json and only reruns the survivors on the results.
+const applyOnly = flag === '--apply-only';
+import { scene as sceneOf, words, deriveDir, resultsDir } from '../data.mjs';
+const dir = join(deriveDir, model);
 
 // Hand-made renders with a known answer for a look: name -> expected pass.
 const FIXTURES = {
@@ -34,17 +36,17 @@ export function runCheck(body, steps, scene) {
   }
 }
 
-const exe = process.env.CHROME || execFileSync('sh', ['-c', 'command -v chromium'], { encoding: 'utf8' }).trim();
-const browser = await chromium.launch({ executablePath: exe });
+const exe = applyOnly ? null : process.env.CHROME || execFileSync('sh', ['-c', 'command -v chromium'], { encoding: 'utf8' }).trim();
+const browser = applyOnly ? null : await chromium.launch({ executablePath: exe });
 const strip = (res) => res.steps.map(({ jpeg, full, capture, ...s }) => s);
-const measure = async (scene, out) => strip(await measureRun(browser, { scene, words: src.words, out, mode: 'contract' }, {}));
+const measure = async (scene, out) => strip(await measureRun(browser, { scene, words: words(scene.id), out, mode: 'contract' }, {}));
 
 execFileSync('node', [join(root, 'measure/fixtures/make.mjs')]);
-const summary = { model, looks: [] };
-for (const f of readdirSync(dir).filter((f) => f.endsWith('.json') && f !== 'summary.json')) {
+const summary = applyOnly ? { ...JSON.parse(readFileSync(join(dir, 'summary.json'), 'utf8')), onRuns: {} } : { model, looks: [] };
+for (const f of applyOnly ? [] : readdirSync(dir).filter((f) => f.endsWith('.json') && f !== 'summary.json')) {
   const d = JSON.parse(readFileSync(join(dir, f), 'utf8'));
-  const scene = src.structure.scenes.find((s) => s.id === d.scene);
-  const rec = { id: d.id, look: d.look, target: d.target, survived: false };
+  const scene = sceneOf(d.scene);
+  const rec = { id: d.id, scene: d.scene, look: d.look, target: d.target, survived: false };
   if (!d.derived || typeof d.derived.check !== 'string' || !d.derived.good || !d.derived.bad) {
     rec.reason = 'no check or renders: ' + (d.error || 'incomplete reply');
     summary.looks.push(rec);
@@ -71,19 +73,19 @@ for (const f of readdirSync(dir).filter((f) => f.endsWith('.json') && f !== 'sum
   summary.looks.push(rec);
   console.log(d.id.padEnd(12), rec.survived ? 'SURVIVED' : 'dropped ', rec.reason, '| good:', rec.good.value, '| bad:', rec.bad.value);
 }
-await browser.close();
+if (browser) await browser.close();
 
 // Survivors on every measured run.
 summary.onRuns = {};
-const rd = join(root, 'results');
+const rd = resultsDir;
 for (const v of existsSync(rd) ? readdirSync(rd).filter((x) => !x.endsWith('.json') && x !== 'fixture') : [])
   for (const m of readdirSync(join(rd, v)))
     for (const f of readdirSync(join(rd, v, m))) {
       const r = JSON.parse(readFileSync(join(rd, v, m, f), 'utf8'));
       if (!r.res) continue;
-      const scene = src.structure.scenes.find((s) => s.id === r.run.scene);
+      const scene = sceneOf(r.run.scene);
       const steps = r.res.steps.map(({ jpeg, full, capture, ...s }) => s);
-      summary.onRuns[`${v}/${m}/${f.replace('.json', '')}`] = summary.looks.filter((l) => l.survived && l.id.startsWith(scene.id)).map((l) => ({ id: l.id, ...runCheck(l.check, steps, scene) }));
+      summary.onRuns[`${v}/${m}/${f.replace('.json', '')}`] = summary.looks.filter((l) => l.survived && l.scene === scene.id).map((l) => ({ id: l.id, ...runCheck(l.check, steps, scene) }));
     }
 summary.survived = summary.looks.filter((l) => l.survived).length;
 summary.total = summary.looks.length;

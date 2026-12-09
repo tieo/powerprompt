@@ -8,16 +8,16 @@ import { spawn } from 'node:child_process';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const [model, ...only] = process.argv.slice(2);
-const src = JSON.parse(readFileSync(join(root, 'data/source.json'), 'utf8'));
+import { scenes as SCENES, scene as sceneOf, deriveDir, forModel } from '../data.mjs';
 const SYSTEM = readFileSync(join(root, 'derive/schema.md'), 'utf8');
 
 // Every look of the source, with what it is attached to.
 export function looks() {
   const out = [];
-  for (const sc of src.structure.scenes) {
+  for (const sc of SCENES) {
     if (sc.look) out.push({ id: `${sc.id}.scene`, scene: sc.id, target: 'the whole scene', look: sc.look });
     sc.states.forEach((s, i) => s.look && out.push({ id: `${sc.id}.state${i + 1}`, scene: sc.id, target: `state ${i + 1} (step ${i})`, look: s.look }));
-    for (const e of sc.elements) if (e.look) out.push({ id: `${e.id}`, scene: sc.id, target: `element ${e.id}`, look: e.look });
+    for (const e of sc.elements) if (e.look) out.push({ id: e.id.startsWith(sc.id) ? e.id : `${sc.id}.${e.id}`, element: e.id, scene: sc.id, target: `element ${e.id}`, look: e.look });
   }
   return out;
 }
@@ -41,12 +41,12 @@ function claude(args) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  mkdirSync(join(root, 'work/derive', model), { recursive: true });
+  mkdirSync(join(deriveDir, model), { recursive: true });
   for (const L of looks().filter((l) => !only.length || only.includes(l.id))) {
-    const dest = join(root, 'work/derive', model, L.id + '.json');
+    const dest = join(deriveDir, model, L.id.replace(/[^\w.-]/g, '_') + '.json');
     if (existsSync(dest)) continue;
-    const scene = src.structure.scenes.find((s) => s.id === L.scene);
-    const prompt = `Scene:\n${JSON.stringify(scene, null, 1)}\n\nLook instruction on ${L.target}: "${L.look}"\n`;
+    const scene = sceneOf(L.scene);
+    const prompt = `Scene:\n${JSON.stringify(forModel(scene), null, 1)}\n\nLook instruction on ${L.target}: "${L.look}"\n`;
     const r = await claude(['-p', '--model', model, '--output-format', 'json', '--tools', '', '--strict-mcp-config', '--setting-sources', '', '--no-session-persistence', '--disable-slash-commands', '--system-prompt', SYSTEM, prompt]);
     let j = {};
     try {

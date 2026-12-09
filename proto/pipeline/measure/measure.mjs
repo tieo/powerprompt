@@ -11,8 +11,7 @@ import { checks, contract } from './checks.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
-const src = JSON.parse(readFileSync(join(root, 'data/source.json'), 'utf8'));
-const edited = JSON.parse(readFileSync(join(root, 'data/source-edited.json'), 'utf8'));
+import { scene as sceneOf, words, edited, runsDir, resultsDir, DATA } from '../data.mjs';
 const filter = process.argv[2] || '';
 
 function chromePath() {
@@ -21,32 +20,35 @@ function chromePath() {
 }
 
 const jobs = [];
-const runsDir = join(root, 'runs');
 for (const variant of existsSync(runsDir) ? readdirSync(runsDir) : [])
   for (const model of readdirSync(join(runsDir, variant)))
     for (const f of readdirSync(join(runsDir, variant, model)).filter((f) => f.endsWith('.json'))) {
       const run = JSON.parse(readFileSync(join(runsDir, variant, model, f), 'utf8'));
       jobs.push({ key: `${variant}/${model}/${f}`, run });
     }
-execFileSync('node', [join(here, 'fixtures/make.mjs')]);
-for (const f of readdirSync(join(here, 'fixtures')).filter((f) => f.endsWith('.json')))
+// The crooked fixtures are renders of the source set's scene s4.
+if (DATA === 'source') execFileSync('node', [join(here, 'fixtures/make.mjs')]);
+if (DATA === 'source') for (const f of readdirSync(join(here, 'fixtures')).filter((f) => f.endsWith('.json')))
   jobs.push({ key: `fixture/known/${f}`, run: { variant: 'fixture', model: f.replace('.json', ''), scene: 's4', out: JSON.parse(readFileSync(join(here, 'fixtures', f), 'utf8')) } });
 
-const browser = await chromium.launch({ executablePath: chromePath(), args: ['--font-render-hinting=none'] });
+const launch = () => chromium.launch({ executablePath: chromePath(), args: ['--font-render-hinting=none'] });
+// A browser that died mid-run is started again, so one bad page never fails every run after it.
+let browser = await launch();
 for (const { key, run } of jobs.filter((j) => j.key.includes(filter))) {
-  const dest = join(root, 'results', key);
+  const dest = join(resultsDir, key);
   mkdirSync(dirname(dest), { recursive: true });
-  const scene = src.structure.scenes.find((s) => s.id === run.scene);
+  const scene = sceneOf(run.scene);
   if (!run.out) {
     writeFileSync(dest, JSON.stringify({ key, run: strip(run), failed: run.parseError || 'no output' }));
     console.log(key, 'no output');
     continue;
   }
   const t0 = Date.now();
+  if (!browser.isConnected()) browser = await launch();
   try {
     const res = await measureRun(
       browser,
-      { scene, words: src.words, editedWords: edited.words, out: run.out, mode: run.variant === 'c-free' ? 'free' : 'contract' },
+      { scene, words: words(scene.id), editedWords: edited.words[scene.id], out: run.out, mode: run.variant === 'c-free' ? 'free' : 'contract' },
       { capture: run.variant !== 'fixture' },
     );
     const looks = checks(scene.id, res.steps, res.shots);

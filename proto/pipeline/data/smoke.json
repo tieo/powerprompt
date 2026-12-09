@@ -1,0 +1,824 @@
+{
+  "notes": {
+    "eng-kabel": [
+      "Erstes transatlantisches Telegrafenkabel August 1858 zwischen Valentia Island (Irland) und Trinity Bay (Neufundland), es arbeitete nur rund drei Wochen. Die zitierte Botschaft ging am 16. August 1858 als erste offizielle Nachricht über das Kabel. Anteil am interkontinentalen Datenverkehr und Zahl der Kabel nach TeleGeography, Submarine Cable FAQ."
+    ],
+    "fin-zins-code": [
+      "1000 × 1.07^n: 1,967.15 after 10, 3,869.68 after 20, 7,612.26 after 30 years. Simple interest: 1000 + 30 × 70 = 3,100."
+    ],
+    "hist-rosetta": [
+      "Decree of Memphis for Ptolemy V, 196 BC. Found 1799 near Rashid (Rosetta); British Museum EA 24, 112.3 cm tall. Jean-François Champollion announced the decipherment in his Lettre à M. Dacier, 1822; the exclamation is how the story is traditionally told."
+    ],
+    "pers-danke": [],
+    "pol-schengen-heute": [
+      "Schengener Übereinkommen, unterzeichnet am 14. Juni 1985 auf dem Fahrgastschiff Princesse Marie-Astrid bei Schengen von Belgien, Deutschland, Frankreich, Luxemburg und den Niederlanden. In Kraft gesetzt am 26. März 1995. Seit 1. Januar 2025 mit Bulgarien und Rumänien 29 Staaten (Europäische Kommission)."
+    ],
+    "pol-schengen-vertrag": [],
+    "prod-pi": [
+      "Model B erschien am 29. Februar 2012 für 35 US-Dollar. Taktraten nach den offiziellen Produktseiten von Raspberry Pi Ltd. Fertigung im Sony UK Technology Centre in Pencoed. Über 60 Millionen verkaufte Einheiten bis 2024 (Raspberry Pi Holdings, Börsenprospekt 2024)."
+    ],
+    "sci-entropie": [
+      "Rudolf Clausius prägte das Wort 1865. Zweiter Hauptsatz: In einem abgeschlossenen System nimmt die Entropie nie ab."
+    ],
+    "teach-spickzettel": [
+      "log₂ 1,000,000 is about 19.9. n log n with log₂ n rounded to 20."
+    ]
+  },
+  "structure": {
+    "scenes": [
+      {
+        "context": {
+          "chapterLook": null,
+          "lang": null,
+          "talkLook": null
+        },
+        "elements": [
+          {
+            "id": "fin-zins-code-e1",
+            "kind": "heading",
+            "letters": [
+              20
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "fin-zins-code-e2",
+            "kind": "text",
+            "letters": [
+              19
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "fin-zins-code-e3",
+            "kind": "code",
+            "lang": "python",
+            "letters": [
+              32,
+              38
+            ],
+            "lines": 2,
+            "look": null,
+            "state": 1
+          },
+          {
+            "id": "fin-zins-code-e4",
+            "kind": "text",
+            "letters": [
+              15,
+              15,
+              15
+            ],
+            "lines": 3,
+            "look": null,
+            "state": 2
+          },
+          {
+            "id": "fin-zins-code-e5",
+            "kind": "text",
+            "letters": [
+              50
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 3
+          }
+        ],
+        "file": "../../../bench/scenes/fin-zins-code.typ",
+        "id": "fin-zins-code",
+        "look": null,
+        "states": [
+          {
+            "index": 0,
+            "look": null
+          },
+          {
+            "index": 1,
+            "look": null
+          },
+          {
+            "index": 2,
+            "look": null
+          },
+          {
+            "index": 3,
+            "look": null
+          }
+        ],
+        "tier": "smoke"
+      },
+      {
+        "context": {
+          "chapterLook": null,
+          "lang": null,
+          "talkLook": null
+        },
+        "elements": [
+          {
+            "id": "hist-rosetta-e1",
+            "kind": "heading",
+            "letters": [
+              17
+            ],
+            "lines": 1,
+            "look": null,
+            "state": null
+          },
+          {
+            "id": "hist-rosetta-e2",
+            "kind": "text",
+            "letters": [
+              25
+            ],
+            "lines": 1,
+            "look": null,
+            "state": null
+          },
+          {
+            "columns": 3,
+            "id": "hist-rosetta-e3",
+            "kind": "table",
+            "letters": [
+              12,
+              7,
+              13,
+              15,
+              13,
+              14
+            ],
+            "lines": 6,
+            "look": null,
+            "state": null
+          },
+          {
+            "id": "hist-rosetta-e4",
+            "kind": "text",
+            "letters": [
+              19
+            ],
+            "lines": 1,
+            "look": null,
+            "state": null
+          }
+        ],
+        "file": "../../../bench/scenes/hist-rosetta.typ",
+        "id": "hist-rosetta",
+        "look": null,
+        "states": [],
+        "tier": "smoke"
+      },
+      {
+        "context": {
+          "chapterLook": null,
+          "lang": "de",
+          "talkLook": null
+        },
+        "elements": [
+          {
+            "id": "pol-schengen-vertrag-e1",
+            "kind": "heading",
+            "letters": [
+              13
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "pol-schengen-vertrag-e2",
+            "kind": "text",
+            "letters": [
+              44
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "carried": true,
+            "id": "staaten",
+            "kind": "text",
+            "letters": [
+              60
+            ],
+            "lines": 1,
+            "look": "Staatenliste",
+            "state": 1
+          }
+        ],
+        "file": "../../../bench/scenes/pol-schengen.typ",
+        "id": "pol-schengen-vertrag",
+        "look": "Europakarte, Land #E9E4D8, Meer #CFE0E8, Grenzen 1,5 px #3B3B3B; Schengen-Staaten #2E5EAA; Kamera startet über dem Dreiländereck Luxemburg, Frankreich, Deutschland mit 8-fachem Zoom",
+        "states": [
+          {
+            "index": 0,
+            "look": "ein Schiff als 32 px Silhouette auf der Mosel, Text links daneben"
+          },
+          {
+            "index": 1,
+            "look": "Kamera zoomt in 1,8 s auf ganz Westeuropa heraus; fünf Staaten färben sich nacheinander, 200 ms versetzt"
+          }
+        ],
+        "tier": "smoke"
+      },
+      {
+        "context": {
+          "chapterLook": null,
+          "lang": "de",
+          "talkLook": null
+        },
+        "elements": [
+          {
+            "carried": true,
+            "id": "staaten",
+            "kind": "text",
+            "letters": [
+              10
+            ],
+            "lines": 1,
+            "look": "Staatenliste",
+            "state": 0
+          },
+          {
+            "id": "pol-schengen-heute-e2",
+            "kind": "text",
+            "letters": [
+              19
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "pol-schengen-heute-e3",
+            "kind": "text",
+            "letters": [
+              46
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 1
+          }
+        ],
+        "file": "../../../bench/scenes/pol-schengen.typ",
+        "id": "pol-schengen-heute",
+        "look": "dieselbe Karte, Kamera fährt auf ganz Europa heraus; die Grenzlinien zwischen den Schengen-Staaten zittern 400 ms, zerfallen in Punkte und verschwinden; Außengrenzen bleiben scharf",
+        "states": [
+          {
+            "index": 0,
+            "look": null
+          },
+          {
+            "index": 1,
+            "look": "eine Zahl unten rechts, 96 px"
+          }
+        ],
+        "tier": "smoke"
+      },
+      {
+        "context": {
+          "chapterLook": null,
+          "lang": "de",
+          "talkLook": null
+        },
+        "elements": [
+          {
+            "id": "pers-danke-e1",
+            "kind": "text",
+            "letters": [
+              6
+            ],
+            "lines": 1,
+            "look": null,
+            "state": null
+          }
+        ],
+        "file": "../../../bench/scenes/pers-danke.typ",
+        "id": "pers-danke",
+        "look": null,
+        "states": [],
+        "tier": "smoke"
+      },
+      {
+        "context": {
+          "chapterLook": null,
+          "lang": "de",
+          "talkLook": null
+        },
+        "elements": [
+          {
+            "id": "prod-pi-e1",
+            "kind": "heading",
+            "letters": [
+              12
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "prod-pi-e2",
+            "kind": "text",
+            "letters": [
+              23
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "prod-pi-e3",
+            "kind": "list",
+            "letters": [
+              30,
+              28,
+              33,
+              29,
+              19
+            ],
+            "lines": 5,
+            "look": null,
+            "state": 1
+          },
+          {
+            "id": "prod-pi-e4",
+            "kind": "text",
+            "letters": [
+              14
+            ],
+            "lines": 1,
+            "look": "Kartenpunkt",
+            "state": 2
+          },
+          {
+            "id": "prod-pi-e5",
+            "kind": "text",
+            "letters": [
+              19
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 2
+          },
+          {
+            "id": "prod-pi-e6",
+            "kind": "text",
+            "letters": [
+              17
+            ],
+            "lines": 1,
+            "look": "Zähler",
+            "state": 3
+          },
+          {
+            "id": "prod-pi-e7",
+            "kind": "text",
+            "letters": [
+              16
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 3
+          },
+          {
+            "columns": 2,
+            "id": "prod-pi-e8",
+            "kind": "table",
+            "letters": [
+              9,
+              29,
+              5,
+              32
+            ],
+            "lines": 4,
+            "look": null,
+            "state": 3
+          }
+        ],
+        "file": "../../../bench/scenes/prod-pi.typ",
+        "id": "prod-pi",
+        "look": "verspielt, aber aufgeräumt; eine Platine in Draufsicht bleibt die ganze Szene über in der Mitte, alles andere kreist um sie",
+        "states": [
+          {
+            "index": 0,
+            "look": "Platine exakt 85 × 56 mm im Verhältnis, grün #1E7B3A, Bauteile als flache Rechtecke; Preis oben rechts in 96 px"
+          },
+          {
+            "index": 1,
+            "look": "die Platine morpht von Modell zu Modell: Bauteile wandern an ihre neuen Plätze, Anschlüsse wachsen oder verschwinden; eine Zeitleiste unten markiert das aktuelle Modell"
+          },
+          {
+            "index": 2,
+            "look": "die Kamera zieht von der Platine auf eine Karte von Großbritannien zurück; ein Punkt in Südwales"
+          },
+          {
+            "index": 3,
+            "look": "Zähler zählt in 2 s hoch, darunter eine kleine Tabelle"
+          }
+        ],
+        "tier": "smoke"
+      },
+      {
+        "context": {
+          "chapterLook": null,
+          "lang": null,
+          "talkLook": null
+        },
+        "elements": [
+          {
+            "id": "teach-spickzettel-e1",
+            "kind": "heading",
+            "letters": [
+              23
+            ],
+            "lines": 1,
+            "look": null,
+            "state": null
+          },
+          {
+            "id": "teach-spickzettel-e2",
+            "kind": "text",
+            "letters": [
+              14
+            ],
+            "lines": 1,
+            "look": null,
+            "state": null
+          },
+          {
+            "columns": 3,
+            "id": "teach-spickzettel-e3",
+            "kind": "table",
+            "letters": [
+              5,
+              5,
+              7,
+              4,
+              1,
+              11,
+              8,
+              2,
+              13,
+              4,
+              9,
+              8,
+              10,
+              10,
+              10,
+              5,
+              17,
+              9
+            ],
+            "lines": 18,
+            "look": null,
+            "state": null
+          },
+          {
+            "id": "teach-spickzettel-e4",
+            "kind": "code",
+            "lang": "python",
+            "letters": [
+              29,
+              30,
+              21
+            ],
+            "lines": 3,
+            "look": null,
+            "state": null
+          },
+          {
+            "id": "teach-spickzettel-e5",
+            "kind": "text",
+            "letters": [
+              36
+            ],
+            "lines": 1,
+            "look": null,
+            "state": null
+          },
+          {
+            "id": "teach-spickzettel-e6",
+            "kind": "text",
+            "letters": [
+              59
+            ],
+            "lines": 1,
+            "look": null,
+            "state": null
+          },
+          {
+            "id": "teach-spickzettel-e7",
+            "kind": "list",
+            "letters": [
+              23,
+              30,
+              45
+            ],
+            "lines": 3,
+            "look": null,
+            "state": null
+          }
+        ],
+        "file": "../../../bench/scenes/teach-spickzettel.typ",
+        "id": "teach-spickzettel",
+        "look": null,
+        "states": [],
+        "tier": "smoke"
+      },
+      {
+        "context": {
+          "chapterLook": null,
+          "lang": "de",
+          "talkLook": null
+        },
+        "elements": [
+          {
+            "id": "eng-kabel-e1",
+            "kind": "heading",
+            "letters": [
+              4
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "eng-kabel-e2",
+            "kind": "text",
+            "letters": [
+              44
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "eng-kabel-e3",
+            "kind": "text",
+            "letters": [
+              72
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 1
+          },
+          {
+            "id": "eng-kabel-e4",
+            "kind": "text",
+            "letters": [
+              6
+            ],
+            "lines": 1,
+            "look": "Zahl 120 px, #36D1C4",
+            "state": 2
+          },
+          {
+            "id": "eng-kabel-e5",
+            "kind": "text",
+            "letters": [
+              69
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 2
+          }
+        ],
+        "file": "../../../bench/scenes/eng-kabel.typ",
+        "id": "eng-kabel",
+        "look": "Weltkarte in Equirectangular, Ozeane #0B1E33, Land #1C3550 ohne Ländergrenzen; Kabel als 2 px Linien in #36D1C4; Kamera startet über Irland, Bildausschnitt 30 % der Karte",
+        "states": [
+          {
+            "index": 0,
+            "look": "ein Kabel zeichnet sich in 2,5 s von Valentia Island nach Neufundland; die Kamera folgt der Zeichenspitze"
+          },
+          {
+            "index": 1,
+            "look": "Zitat in Serifenschrift, 44 px, links unten, Morsezeichen laufen als Punkte auf dem Kabel mit"
+          },
+          {
+            "index": 2,
+            "look": "Kamera zoomt auf die ganze Karte heraus; das eine Kabel verzweigt sich und morpht in das heutige Netz aus rund 600 Kabeln, Dauer 1,6 s"
+          }
+        ],
+        "tier": "smoke"
+      },
+      {
+        "context": {
+          "chapterLook": null,
+          "lang": "de",
+          "talkLook": null
+        },
+        "elements": [
+          {
+            "id": "sci-entropie-e1",
+            "kind": "text",
+            "letters": [
+              8
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "sci-entropie-e2",
+            "kind": "text",
+            "letters": [
+              8
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 1
+          }
+        ],
+        "file": "../../../bench/scenes/sci-entropie.typ",
+        "id": "sci-entropie",
+        "look": "das Wort zerfällt Buchstabe für Buchstabe zu Staub, der nach rechts weht, aber es muss bis zum allerletzten Bild vollständig lesbar bleiben; kein Buchstabe darf vor dem Ende fehlen",
+        "states": [
+          {
+            "index": 0,
+            "look": "riesig, eng gesetzt, schwarz auf Papierweiß"
+          },
+          {
+            "index": 1,
+            "look": "der Staub ordnet sich NICHT wieder zum Wort; er liegt am rechten Rand als Haufen"
+          }
+        ],
+        "tier": "smoke"
+      }
+    ]
+  },
+  "words": {
+    "eng-kabel": {
+      "eng-kabel-e1": [
+        "1858"
+      ],
+      "eng-kabel-e2": [
+        "Das erste Telegrafenkabel durch den Atlantik"
+      ],
+      "eng-kabel-e3": [
+        "„Glory to God in the highest; on earth, peace and good will toward men.“"
+      ],
+      "eng-kabel-e4": [
+        "> 99 %"
+      ],
+      "eng-kabel-e5": [
+        "des interkontinentalen Datenverkehrs läuft durch Kabel am Meeresgrund"
+      ]
+    },
+    "fin-zins-code": {
+      "fin-zins-code-e1": [
+        "Interest on interest"
+      ],
+      "fin-zins-code-e2": [
+        "1,000 at 7 % a year"
+      ],
+      "fin-zins-code-e3": [
+        "def balance(start, rate, years):",
+        "    return start * (1 + rate) ** years"
+      ],
+      "fin-zins-code-e4": [
+        "10 years: 1,967",
+        "20 years: 3,870",
+        "30 years: 7,612"
+      ],
+      "fin-zins-code-e5": [
+        "Without interest on interest, 30 years give 3,100."
+      ]
+    },
+    "hist-rosetta": {
+      "hist-rosetta-e1": [
+        "The Rosetta Stone"
+      ],
+      "hist-rosetta-e2": [
+        "One decree, three scripts"
+      ],
+      "hist-rosetta-e3": [
+        "Hieroglyphic",
+        "Demotic",
+        "Ancient Greek",
+        "for the temples",
+        "for daily use",
+        "for the rulers"
+      ],
+      "hist-rosetta-e4": [
+        "Je tiens l'affaire!"
+      ]
+    },
+    "pers-danke": {
+      "pers-danke-e1": [
+        "Danke."
+      ]
+    },
+    "pol-schengen-heute": {
+      "pol-schengen-heute-e2": [
+        "seit 1. Januar 2025"
+      ],
+      "pol-schengen-heute-e3": [
+        "Grenzkontrollen abgeschafft seit 26. März 1995"
+      ],
+      "staaten": [
+        "29 Staaten"
+      ]
+    },
+    "pol-schengen-vertrag": {
+      "pol-schengen-vertrag-e1": [
+        "14. Juni 1985"
+      ],
+      "pol-schengen-vertrag-e2": [
+        "Schengen, an Bord der Princesse Marie-Astrid"
+      ],
+      "staaten": [
+        "Belgien · Deutschland · Frankreich · Luxemburg · Niederlande"
+      ]
+    },
+    "prod-pi": {
+      "prod-pi-e1": [
+        "Raspberry Pi"
+      ],
+      "prod-pi-e2": [
+        "29. Februar 2012 · 35 $"
+      ],
+      "prod-pi-e3": [
+        "2012 Model B · 700 MHz, 1 Kern",
+        "2015 Pi 2 · 900 MHz, 4 Kerne",
+        "2016 Pi 3 · 1,2 GHz, 64 Bit, WLAN",
+        "2019 Pi 4 · 1,5 GHz, bis 8 GB",
+        "2023 Pi 5 · 2,4 GHz"
+      ],
+      "prod-pi-e4": [
+        "Pencoed, Wales"
+      ],
+      "prod-pi-e5": [
+        "Hier wird gefertigt"
+      ],
+      "prod-pi-e6": [
+        "über 60 Millionen"
+      ],
+      "prod-pi-e7": [
+        "verkaufte Geräte"
+      ],
+      "prod-pi-e8": [
+        "Ziel 2012",
+        "Schulen, Informatikunterricht",
+        "Heute",
+        "Industrie, Bastelkeller, Schulen"
+      ]
+    },
+    "sci-entropie": {
+      "sci-entropie-e1": [
+        "Entropie"
+      ],
+      "sci-entropie-e2": [
+        "Entropie"
+      ]
+    },
+    "teach-spickzettel": {
+      "teach-spickzettel-e1": [
+        "Big O for n = 1,000,000"
+      ],
+      "teach-spickzettel-e2": [
+        "How many steps"
+      ],
+      "teach-spickzettel-e3": [
+        "Class",
+        "Steps",
+        "Example",
+        "O(1)",
+        "1",
+        "array index",
+        "O(log n)",
+        "20",
+        "binary search",
+        "O(n)",
+        "1,000,000",
+        "one pass",
+        "O(n log n)",
+        "20,000,000",
+        "merge sort",
+        "O(n²)",
+        "1,000,000,000,000",
+        "all pairs"
+      ],
+      "teach-spickzettel-e4": [
+        "for a in items:        # O(n)",
+        "    for b in items:    # O(n²)",
+        "        compare(a, b)"
+      ],
+      "teach-spickzettel-e5": [
+        "Growth: 1 < log n < n < n log n < n²"
+      ],
+      "teach-spickzettel-e6": [
+        "Nested loops: one loop inside another multiplies the steps."
+      ],
+      "teach-spickzettel-e7": [
+        "Constants do not count.",
+        "The fastest-growing term wins.",
+        "Logarithms grow slowest of all but constants."
+      ]
+    }
+  }
+}

@@ -1,18 +1,23 @@
 {
   "notes": {
-    "s1": [
+    "source-1": [
       "Ohne Vorgaben zieht KI immer zum Durchschnitt."
     ],
-    "s2": [],
-    "s3": [],
-    "s4": []
+    "source-2": [],
+    "source-3": [],
+    "source-4": []
   },
   "structure": {
     "scenes": [
       {
+        "context": {
+          "chapterLook": null,
+          "lang": null,
+          "talkLook": null
+        },
         "elements": [
           {
-            "id": "s1-e1",
+            "id": "source-1-e1",
             "kind": "heading",
             "letters": [
               12
@@ -22,7 +27,7 @@
             "state": 0
           },
           {
-            "id": "s1-e2",
+            "id": "source-1-e2",
             "kind": "text",
             "letters": [
               13
@@ -32,7 +37,7 @@
             "state": 0
           },
           {
-            "id": "s1-e3",
+            "id": "source-1-e3",
             "kind": "heading",
             "letters": [
               5
@@ -42,7 +47,7 @@
             "state": 1
           },
           {
-            "id": "s1-e4",
+            "id": "source-1-e4",
             "kind": "text",
             "letters": [
               12
@@ -52,7 +57,7 @@
             "state": 1
           },
           {
-            "id": "s1-e5",
+            "id": "source-1-e5",
             "kind": "heading",
             "letters": [
               12
@@ -62,7 +67,7 @@
             "state": 2
           },
           {
-            "id": "s1-e6",
+            "id": "source-1-e6",
             "kind": "text",
             "letters": [
               20
@@ -72,7 +77,7 @@
             "state": 2
           },
           {
-            "id": "s1-e7",
+            "id": "source-1-e7",
             "kind": "text",
             "letters": [
               20
@@ -82,7 +87,7 @@
             "state": 3
           },
           {
-            "id": "s1-e8",
+            "id": "source-1-e8",
             "kind": "text",
             "letters": [
               28
@@ -92,7 +97,8 @@
             "state": 3
           }
         ],
-        "id": "s1",
+        "file": "../source.typ",
+        "id": "source-1",
         "look": "left a morphing SVG, right headline and subtitle",
         "states": [
           {
@@ -111,12 +117,18 @@
             "index": 3,
             "look": "sharp emerald star"
           }
-        ]
+        ],
+        "tier": null
       },
       {
+        "context": {
+          "chapterLook": null,
+          "lang": null,
+          "talkLook": null
+        },
         "elements": [
           {
-            "id": "s2-e1",
+            "id": "source-2-e1",
             "kind": "text",
             "letters": [
               4
@@ -126,7 +138,7 @@
             "state": 0
           },
           {
-            "id": "s2-e2",
+            "id": "source-2-e2",
             "kind": "text",
             "letters": [
               16
@@ -136,7 +148,7 @@
             "state": 0
           },
           {
-            "id": "s2-e3",
+            "id": "source-2-e3",
             "kind": "text",
             "letters": [
               4
@@ -146,7 +158,7 @@
             "state": 1
           },
           {
-            "id": "s2-e4",
+            "id": "source-2-e4",
             "kind": "text",
             "letters": [
               27
@@ -156,7 +168,8 @@
             "state": 1
           }
         ],
-        "id": "s2",
+        "file": "../source.typ",
+        "id": "source-2",
         "look": "asymmetric 50/50 split, second half appears on click",
         "states": [
           {
@@ -167,12 +180,18 @@
             "index": 1,
             "look": null
           }
-        ]
+        ],
+        "tier": null
       },
       {
+        "context": {
+          "chapterLook": null,
+          "lang": null,
+          "talkLook": null
+        },
         "elements": [
           {
-            "id": "s3-e1",
+            "id": "source-3-e1",
             "kind": "code",
             "lang": "ts",
             "letters": [
@@ -185,7 +204,7 @@
             "state": 0
           },
           {
-            "id": "s3-e2",
+            "id": "source-3-e2",
             "kind": "text",
             "letters": [
               8
@@ -195,7 +214,8 @@
             "state": 1
           }
         ],
-        "id": "s3",
+        "file": "../source.typ",
+        "id": "source-3",
         "look": "code left, faint watermark 01, line 2 highlighted",
         "states": [
           {
@@ -206,12 +226,18 @@
             "index": 1,
             "look": null
           }
-        ]
+        ],
+        "tier": null
       },
       {
+        "context": {
+          "chapterLook": null,
+          "lang": null,
+          "talkLook": null
+        },
         "elements": [
           {
-            "id": "s4-e1",
+            "id": "source-4-e1",
             "kind": "text",
             "letters": [
               17
@@ -221,59 +247,69 @@
             "state": null
           }
         ],
-        "id": "s4",
+        "file": "../source.typ",
+        "id": "source-4",
         "look": "centered",
-        "states": []
+        "states": [],
+        "tier": null
       }
     ]
   },
   "words": {
-    "s1-e1": [
-      "Durchschnitt"
-    ],
-    "s1-e2": [
-      "Ohne Vorgaben"
-    ],
-    "s1-e3": [
-      "Exakt"
-    ],
-    "s1-e4": [
-      "100 % sicher"
-    ],
-    "s1-e5": [
-      "Exakt falsch"
-    ],
-    "s1-e6": [
-      "Geraten & vorgegeben"
-    ],
-    "s1-e7": [
-      "100 % sicher → exakt"
-    ],
-    "s1-e8": [
-      "Unsicher → fragen · Websuche"
-    ],
-    "s2-e1": [
-      "+20%"
-    ],
-    "s2-e2": [
-      "perceived faster"
-    ],
-    "s2-e3": [
-      "-19%"
-    ],
-    "s2-e4": [
-      "measured slower · METR 2025"
-    ],
-    "s3-e1": [
-      "export function hashVisuals(ast: VisualAST, model: string) {",
-      "  return sha256(`${ast}::${model}`)",
-      "}"
-    ],
-    "s3-e2": [
-      "0 tokens"
-    ],
-    "s4-e1": [
-      "Prompts as Source"
-    ]
+    "source-1": {
+      "source-1-e1": [
+        "Durchschnitt"
+      ],
+      "source-1-e2": [
+        "Ohne Vorgaben"
+      ],
+      "source-1-e3": [
+        "Exakt"
+      ],
+      "source-1-e4": [
+        "100 % sicher"
+      ],
+      "source-1-e5": [
+        "Exakt falsch"
+      ],
+      "source-1-e6": [
+        "Geraten & vorgegeben"
+      ],
+      "source-1-e7": [
+        "100 % sicher → exakt"
+      ],
+      "source-1-e8": [
+        "Unsicher → fragen · Websuche"
+      ]
+    },
+    "source-2": {
+      "source-2-e1": [
+        "+20%"
+      ],
+      "source-2-e2": [
+        "perceived faster"
+      ],
+      "source-2-e3": [
+        "-19%"
+      ],
+      "source-2-e4": [
+        "measured slower · METR 2025"
+      ]
+    },
+    "source-3": {
+      "source-3-e1": [
+        "export function hashVisuals(ast: VisualAST, model: string) {",
+        "  return sha256(`${ast}::${model}`)",
+        "}"
+      ],
+      "source-3-e2": [
+        "0 tokens"
+      ]
+    },
+    "source-4": {
+      "source-4-e1": [
+        "Prompts as Source"
+      ]
+    }
   }
 }

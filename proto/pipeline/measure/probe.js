@@ -274,11 +274,15 @@
     return info;
   }
 
-  // Self-crossings of everything stroked in an SVG, sampled in screen space.
+  // Self-crossings of everything stroked in an SVG, sampled in screen space. Segments
+  // are bucketed in a 24 px grid so only neighbours are tested, the samples per path
+  // shrink as paths multiply, and counting stops at 5000: a map of 600 cables stays a
+  // few hundred milliseconds instead of hours.
   function crossings(svg) {
+    const geo = Array.from(svg.querySelectorAll('path, polyline, polygon, line')).filter((g) => opacityChain(g) >= 0.05);
+    const per = Math.max(8, Math.min(240, Math.floor(20000 / Math.max(1, geo.length))));
     const segs = [];
-    for (const g of svg.querySelectorAll('path, polyline, polygon, line')) {
-      if (opacityChain(g) < 0.05) continue;
+    for (const g of geo) {
       let L;
       try {
         L = g.getTotalLength();
@@ -287,13 +291,14 @@
       }
       if (!L) continue;
       const m = g.getScreenCTM();
-      const n = Math.min(240, Math.max(16, Math.round(L / 2)));
-      const pts = [];
+      const n = Math.min(per, Math.max(8, Math.round(L / 2)));
+      let prev = null;
       for (let k = 0; k <= n; k++) {
         const p = g.getPointAtLength((k / n) * L);
-        pts.push([m.a * p.x + m.c * p.y + m.e, m.b * p.x + m.d * p.y + m.f]);
+        const q = [m.a * p.x + m.c * p.y + m.e, m.b * p.x + m.d * p.y + m.f];
+        if (prev) segs.push([prev, q, segs.length]);
+        prev = q;
       }
-      for (let k = 0; k < n; k++) segs.push([pts[k], pts[k + 1], segs.length]);
     }
     const cross = (p, q, r, s) => {
       const d = (q[0] - p[0]) * (s[1] - r[1]) - (q[1] - p[1]) * (s[0] - r[0]);
@@ -302,9 +307,30 @@
       const u = ((r[0] - p[0]) * (q[1] - p[1]) - (r[1] - p[1]) * (q[0] - p[0])) / d;
       return t > 0.001 && t < 0.999 && u > 0.001 && u < 0.999;
     };
+    const C = 24;
+    const grid = new Map();
+    for (const sg of segs) {
+      const [a, b] = sg;
+      for (let x = Math.floor(Math.min(a[0], b[0]) / C); x <= Math.floor(Math.max(a[0], b[0]) / C); x++)
+        for (let y = Math.floor(Math.min(a[1], b[1]) / C); y <= Math.floor(Math.max(a[1], b[1]) / C); y++) {
+          const k = x + ',' + y;
+          if (!grid.has(k)) grid.set(k, []);
+          grid.get(k).push(sg);
+        }
+    }
+    const seen = new Set();
     let c = 0;
-    for (let i = 0; i < segs.length; i++)
-      for (let j = i + 2; j < segs.length; j++) if (cross(segs[i][0], segs[i][1], segs[j][0], segs[j][1])) c++;
+    for (const cell of grid.values())
+      for (let i = 0; i < cell.length; i++)
+        for (let j = i + 1; j < cell.length; j++) {
+          const A = cell[i];
+          const B = cell[j];
+          if (Math.abs(A[2] - B[2]) < 2) continue;
+          const key = A[2] < B[2] ? A[2] * 1e7 + B[2] : B[2] * 1e7 + A[2];
+          if (seen.has(key)) continue;
+          seen.add(key);
+          if (cross(A[0], A[1], B[0], B[1]) && ++c >= 5000) return c;
+        }
     return c;
   }
 

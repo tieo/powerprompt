@@ -13,7 +13,7 @@ const RUNS = ri >= 0 ? Number(args.splice(ri, 2)[1]) : 1;
 const [variant, model, ...only] = args;
 const read = (p) => readFileSync(join(root, p), 'utf8');
 const system = read('prompts/common.md') + read(`prompts/${variant}.md`);
-const src = JSON.parse(read('data/source.json'));
+import { scenes as SCENES, runsDir, forModel } from './data.mjs';
 if (!process.env.CLIPROXY_URL || !process.env.CLIPROXY_API_KEY) {
   console.error('set CLIPROXY_URL (base URL of the endpoint) and CLIPROXY_API_KEY');
   process.exit(2);
@@ -34,7 +34,7 @@ function parseOut(text) {
   }
 }
 
-for (let k = 1; k <= RUNS; k++) for (const scene of src.structure.scenes.filter((s) => !only.length || only.includes(s.id))) {
+for (let k = 1; k <= RUNS; k++) for (const scene of SCENES.filter((s) => !only.length || only.includes(s.id))) {
   const t0 = Date.now();
   let j = {};
   let err = null;
@@ -42,7 +42,8 @@ for (let k = 1; k <= RUNS; k++) for (const scene of src.structure.scenes.filter(
     const r = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
-      body: JSON.stringify({ model, messages: [{ role: 'system', content: system }, { role: 'user', content: `Scene:\n${JSON.stringify(scene, null, 1)}\n` }] }),
+      // JSON mode: without it a model may write JavaScript template literals instead of JSON strings.
+      body: JSON.stringify({ model, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: system }, { role: 'user', content: `Scene:\n${JSON.stringify(forModel(scene), null, 1)}\n` }] }),
       signal: AbortSignal.timeout(10 * 60 * 1000),
     });
     j = await r.json();
@@ -68,7 +69,7 @@ for (let k = 1; k <= RUNS; k++) for (const scene of src.structure.scenes.filter(
     renders: 0,
     raw: text,
   };
-  const dest = join(root, 'runs', variant, model, `${scene.id}-r${k}.json`);
+  const dest = join(runsDir, variant, model, `${scene.id}-r${k}.json`);
   mkdirSync(dirname(dest), { recursive: true });
   writeFileSync(dest, JSON.stringify(run, null, 1));
   console.log(variant, model, scene.id, `r${k}`, run.parseError || 'ok', `${(run.wallMs / 1000).toFixed(1)} s`, `in ${u.prompt_tokens} out ${u.completion_tokens}`);

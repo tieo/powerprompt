@@ -13,15 +13,24 @@ const MAX = 5;
 const here = dirname(fileURLToPath(import.meta.url));
 const cwd = process.cwd();
 const countFile = join(cwd, '.renders');
-const done = existsSync(countFile) ? Number(readFileSync(countFile, 'utf8')) : 0;
+const done = existsSync(countFile) ? Number(readFileSync(countFile, 'utf8')) - (process.env.PP_RENDERS_DONE ? 1 : 0) : 0;
 if (done >= MAX) {
   console.log(JSON.stringify({ refused: `all ${MAX} renders used; finish with what you have` }));
   process.exit(0);
 }
-writeFileSync(countFile, String(done + 1));
+if (!process.env.PP_RENDERS_DONE) writeFileSync(countFile, String(done + 1));
 
-const scene = JSON.parse(readFileSync(join(cwd, 'scene.json'), 'utf8'));
-const src = JSON.parse(readFileSync(join(here, '..', 'data/source.json'), 'utf8'));
+// With PP_RENDER_HOST set, the render runs on that host through remote-run (on a copy of
+// this checkout, the agent's out.json included) and its screenshots come back here.
+if (process.env.PP_RENDER_HOST) {
+  const { spawnSync } = await import('node:child_process');
+  const r = spawnSync('remote-run', ['--host', process.env.PP_RENDER_HOST, '--back', 'shots', '--', 'bash', '-c', 'nix shell nixpkgs#chromium nixpkgs#nodejs -c env PP_RENDER_HOST= PP_RENDERS_DONE=1 node render.mjs'], { stdio: ['ignore', 'inherit', 'pipe'], encoding: 'utf8' });
+  if (r.status !== 0) console.log(JSON.stringify({ error: 'render host failed', detail: String(r.stderr || '').split('\n').filter((l) => !/^copying|^remote-run:|nix\/store|Git tree|flake/.test(l)).slice(-5).join(' '), rendersLeft: MAX - done - 1 }));
+  process.exit(0);
+}
+
+const { scene: sceneOf, words } = await import('../data.mjs');
+const scene = sceneOf(process.env.PP_SCENE || JSON.parse(readFileSync(join(cwd, 'scene.json'), 'utf8')).id);
 let out;
 try {
   out = JSON.parse(readFileSync(join(cwd, 'out.json'), 'utf8'));
@@ -31,7 +40,7 @@ try {
 }
 const exe = process.env.CHROME || execFileSync('sh', ['-c', 'command -v chromium'], { encoding: 'utf8' }).trim();
 const browser = await chromium.launch({ executablePath: exe });
-const res = await measureRun(browser, { scene, words: src.words, out, mode: 'contract' }, {});
+const res = await measureRun(browser, { scene, words: words(scene.id), out, mode: 'contract' }, {});
 await browser.close();
 mkdirSync(join(cwd, 'shots'), { recursive: true });
 res.shots.forEach((b, k) => writeFileSync(join(cwd, 'shots', `step-${k}.png`), b));

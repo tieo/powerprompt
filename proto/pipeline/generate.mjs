@@ -6,7 +6,7 @@
 // a variant, and the scene comes last, so calls after the first read the prefix from
 // the cache. Scenes of one variant and model run one after another for that reason.
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 
@@ -20,10 +20,10 @@ if (!['c', 'c-free', 'c-tools'].includes(variant) || !model) {
   console.error('usage: node generate.mjs c|c-free|c-tools <model> [scene...]');
   process.exit(2);
 }
-const src = JSON.parse(readFileSync(join(root, 'data/source.json'), 'utf8'));
+import { scenes as SCENES, runsDir, forModel, DATA } from './data.mjs';
 const read = (p) => readFileSync(join(root, p), 'utf8');
 const system = (v) => read('prompts/common.md') + read(`prompts/${v}.md`);
-const userPrompt = (scene) => `Scene:\n${JSON.stringify(scene, null, 1)}\n`;
+const userPrompt = (scene) => `Scene:\n${JSON.stringify(forModel(scene), null, 1)}\n`;
 
 function parseOut(text) {
   if (!text) return { error: 'empty reply' };
@@ -62,17 +62,21 @@ function claude(args, cwd, timeoutMs) {
 const BASE = ['-p', '--model', model, '--output-format', 'json', '--strict-mcp-config', '--setting-sources', '', '--no-session-persistence', '--disable-slash-commands'];
 
 async function one(scene, k) {
-  const dest = join(root, 'runs', variant, model, `${scene.id}-r${k}.json`);
+  const dest = join(runsDir, variant, model, `${scene.id}-r${k}.json`);
   mkdirSync(dirname(dest), { recursive: true });
   let r;
   let out;
   let parseError;
   if (variant === 'c-tools') {
-    const work = join(root, 'work', variant, model, `${scene.id}-r${k}`);
+    const work = join(root, 'work/agents', DATA, variant, model, `${scene.id}-r${k}`);
     rmSync(work, { recursive: true, force: true });
     mkdirSync(work, { recursive: true });
-    writeFileSync(join(work, 'scene.json'), JSON.stringify(scene, null, 1));
-    writeFileSync(join(work, 'render.mjs'), `import '${join(root, 'measure/agent-render.mjs')}';\n`);
+    writeFileSync(join(work, 'scene.json'), JSON.stringify(forModel(scene), null, 1));
+    // The tool renders this data set's scene with the real words; the agent never gets them as text.
+    writeFileSync(join(work, 'render.mjs'), `process.env.PP_DATA = ${JSON.stringify(DATA)};
+process.env.PP_SCENE = ${JSON.stringify(scene.id)};
+await import(${JSON.stringify(relative(work, join(root, 'measure/agent-render.mjs')))});
+`);
     const args = [...BASE, '--system-prompt', system(variant), '--tools', 'Bash,Read,Write,Edit', '--allowedTools', 'Bash(node render.mjs)', 'Read', 'Write', 'Edit', '--max-turns', '40', userPrompt(scene) + '\nThe scene is also in scene.json. Write out.json, render, look, fix, at most 5 renders.'];
     r = await claude(args, work, 20 * 60 * 1000);
     const f = join(work, 'out.json');
@@ -118,4 +122,4 @@ async function one(scene, k) {
   console.log(variant, model, scene.id, `r${k}`, run.parseError || 'ok', `${(r.wallMs / 1000).toFixed(1)} s`, `in ${run.usage.input + run.usage.cacheCreate + run.usage.cacheRead} out ${run.usage.output}`, `turns ${run.turns}`, `renders ${run.renders}`);
 }
 
-for (let k = 1; k <= RUNS; k++) for (const scene of src.structure.scenes.filter((s) => !only.length || only.includes(s.id))) await one(scene, k);
+for (let k = 1; k <= RUNS; k++) for (const scene of SCENES.filter((s) => !only.length || only.includes(s.id))) await one(scene, k);

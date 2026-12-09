@@ -3,9 +3,8 @@
 //   node judge/judge.mjs [--judges sonnet,haiku,opus,gpt-6.2-sol] <subject dir>...
 // A subject dir holds subject.json {id, looks[], shots[]} and the shots; the verdict
 // goes to judge-<judge>.json beside it and is reused when present.
-// Claude judges run through the Claude Code CLI on the subscription; a judge whose
-// name starts with "gpt" runs against the OpenAI-compatible endpoint in CLIPROXY_URL
-// with CLIPROXY_API_KEY.
+// Claude judges run through the Claude Code CLI on the subscription; any other model
+// runs against the OpenAI-compatible endpoint in CLIPROXY_URL with CLIPROXY_API_KEY.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -152,7 +151,8 @@ export async function judge(name, dir) {
     if (old.verdict) return old;
   }
   const sub = JSON.parse(readFileSync(join(dir, 'subject.json'), 'utf8'));
-  const r = name.startsWith('gpt') ? await openaiJudge(name, sub, dir) : await claudeJudge(CLAUDE[name] || name, sub, dir);
+  // Claude judges run through the CLI; every other model through the endpoint.
+  const r = CLAUDE[name] || name.startsWith('claude') ? await claudeJudge(CLAUDE[name] || name, sub, dir) : await openaiJudge(name, sub, dir);
   const rec = { judge: name, subject: sub.id, ...r };
   writeFileSync(f, JSON.stringify(rec, null, 1));
   return rec;

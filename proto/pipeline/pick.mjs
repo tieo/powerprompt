@@ -9,11 +9,11 @@ import { createHash } from 'node:crypto';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(join(root, p), 'utf8');
-const src = JSON.parse(read('data/source.json'));
+import { src, runsDir, looksOf } from './data.mjs';
 const icon = (n) => read(`node_modules/lucide-static/icons/${n}.svg`).replace(/<!--.*?-->\s*/s, '').replace(/\s+/g, ' ').replace('width="24" height="24"', 'width="18" height="18" aria-hidden="true"');
 
 const items = [];
-const rd = join(root, 'runs');
+const rd = runsDir;
 for (const v of existsSync(rd) ? readdirSync(rd) : [])
   for (const m of readdirSync(join(rd, v)))
     for (const f of readdirSync(join(rd, v, m)).filter((f) => f.endsWith('.json'))) {
@@ -25,7 +25,7 @@ for (const v of existsSync(rd) ? readdirSync(rd) : [])
 const h = (s) => createHash('sha1').update(s).digest('hex');
 const scenes = src.structure.scenes.map((sc) => ({
   id: sc.id,
-  looks: [sc.look, ...sc.states.map((s, i) => s.look && `${i + 1}: ${s.look}`), ...sc.elements.map((e) => e.look && `${e.id.replace(/^s\d-/, '')}: ${e.look}`)].filter(Boolean),
+  looks: looksOf(sc),
   states: sc.states.length || 1,
   items: items
     .filter((i) => i.scene === sc.id)
@@ -107,7 +107,7 @@ const ICON = { check: ${json(icon('check'))}, left: ${json(icon('chevron-left'))
 function srcdoc(item, frameId) {
   const sc = D.src.scenes.find((s) => s.id === item.scene);
   const libs = (item.out.libs || []).filter((l) => L[l]).map((l) => '<scr' + 'ipt>' + L[l] + '</scr' + 'ipt>').join('');
-  const data = JSON.stringify({ scene: sc, words: D.src.words, out: item.out, mode: item.mode, id: frameId }).replace(/</g, '\\\\u003c');
+  const data = JSON.stringify({ scene: sc, words: D.src.words[item.scene] || {}, out: item.out, mode: item.mode, id: frameId }).replace(/</g, '\\\\u003c');
   return '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000;overflow:hidden}</style><scr' + 'ipt>' + L.runtime + '</scr' + 'ipt>' + libs + '</head><body><div id="host"></div><scr' + 'ipt>' +
     'const D=' + data + ';const p=new PP.Player(document.getElementById("host"),D.scene,D.words,D.out,D.mode);p.bindKeys();' +
     'const tell=()=>parent.postMessage({t:"state",id:D.id,step:D.mode==="free"?null:p.step,count:D.mode==="free"?null:p.count},"*");' +

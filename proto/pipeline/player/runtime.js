@@ -19,6 +19,7 @@
 .pp-w{display:inline-block;white-space:nowrap}
 .pp-ch{display:inline-block}
 [data-pp-kind="code"] .pp-line{white-space:pre}
+[data-pp-kind="table"]{display:grid;grid-template-columns:repeat(var(--cols),auto)}
 `;
 
   function el(tag, attrs) {
@@ -27,12 +28,14 @@
     return e;
   }
 
-  function fill(node, kind, lines) {
+  function fill(node, kind, lines, cols) {
     node.textContent = '';
     node.setAttribute('data-pp-kind', kind);
+    // A table's lines are its cells, row by row; --cols carries the column count.
+    if (kind === 'table') node.style.setProperty('--cols', cols || 1);
     let n = 0;
     lines.forEach((line, li) => {
-      const L = el('span', { class: 'pp-line', 'data-line': li });
+      const L = el('span', kind === 'table' ? { class: 'pp-line', 'data-line': li, 'data-row': Math.floor(li / (cols || 1)), 'data-col': li % (cols || 1) } : { class: 'pp-line', 'data-line': li });
       if (kind === 'code') {
         L.textContent = line;
       } else {
@@ -101,7 +104,7 @@
           node = el('div', { id: e.id, 'data-pp-fallback': '' });
           this.root.append(node);
         }
-        fill(node, e.kind, words[e.id] || []);
+        fill(node, e.kind, words[e.id] || [], e.columns);
       }
       this.runJs();
     }
@@ -116,8 +119,21 @@
         on: (ev, fn) => (this.listeners[ev] || (this.listeners[ev] = [])).push(fn),
       };
       const api = this;
+      // The contract asks for a function body; a whole function expression is accepted too.
+      const js = String(this.out.js);
+      let fn;
       try {
-        new Function('root', 'pp', this.out.js)(this.root, pp);
+        fn = new Function('root', 'pp', js);
+      } catch (e) {
+        try {
+          fn = new Function('root', 'pp', `return (${js})(root, pp);`);
+        } catch (e2) {
+          this.errors.push(String(e && e.message ? e.message : e));
+          return;
+        }
+      }
+      try {
+        fn(this.root, pp);
       } catch (e) {
         this.errors.push(String(e && e.message ? e.message : e));
       }
@@ -168,7 +184,7 @@
     patch(words) {
       for (const e of this.scene.elements) {
         const node = this.root.querySelector('#' + CSS.escape(e.id));
-        if (node && words[e.id]) fill(node, e.kind, words[e.id]);
+        if (node && words[e.id]) fill(node, e.kind, words[e.id], e.columns);
       }
       this.emit('patch', { words });
     }
