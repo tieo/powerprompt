@@ -1,0 +1,228 @@
+{
+  "notes": {
+    "s1": [
+      "Ohne Vorgaben zieht KI immer zum Durchschnitt."
+    ],
+    "s2": [],
+    "s3": [],
+    "s4": []
+  },
+  "structure": {
+    "scenes": [
+      {
+        "elements": [
+          {
+            "id": "s1-e1",
+            "kind": "heading",
+            "letters": [
+              12,
+              13
+            ],
+            "lines": 2,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "s1-e2",
+            "kind": "heading",
+            "letters": [
+              5,
+              12
+            ],
+            "lines": 2,
+            "look": null,
+            "state": 1
+          },
+          {
+            "id": "s1-e3",
+            "kind": "heading",
+            "letters": [
+              12,
+              20
+            ],
+            "lines": 2,
+            "look": null,
+            "state": 2
+          },
+          {
+            "id": "s1-e4",
+            "kind": "text",
+            "letters": [
+              20
+            ],
+            "lines": 1,
+            "look": "amber rule",
+            "state": 3
+          },
+          {
+            "id": "s1-e5",
+            "kind": "text",
+            "letters": [
+              28
+            ],
+            "lines": 1,
+            "look": "emerald rule",
+            "state": 3
+          }
+        ],
+        "id": "s1",
+        "look": "left a morphing SVG, right headline and subtitle",
+        "states": [
+          {
+            "index": 0,
+            "look": "smooth gray circle"
+          },
+          {
+            "index": 1,
+            "look": "sharp 8-pointed amber star with glowing tip dots"
+          },
+          {
+            "index": 2,
+            "look": "irregular rose criss-cross mess"
+          },
+          {
+            "index": 3,
+            "look": "sharp emerald star"
+          }
+        ]
+      },
+      {
+        "elements": [
+          {
+            "id": "s2-e1",
+            "kind": "text",
+            "letters": [
+              4
+            ],
+            "lines": 1,
+            "look": "giant green",
+            "state": null
+          },
+          {
+            "id": "s2-e2",
+            "kind": "text",
+            "letters": [
+              16
+            ],
+            "lines": 1,
+            "look": "muted",
+            "state": null
+          },
+          {
+            "id": "s2-e3",
+            "kind": "text",
+            "letters": [
+              4
+            ],
+            "lines": 1,
+            "look": "giant red",
+            "state": null
+          },
+          {
+            "id": "s2-e4",
+            "kind": "text",
+            "letters": [
+              27
+            ],
+            "lines": 1,
+            "look": "muted",
+            "state": null
+          }
+        ],
+        "id": "s2",
+        "look": "asymmetric 50/50 split, second half appears on click",
+        "states": []
+      },
+      {
+        "elements": [
+          {
+            "id": "s3-e1",
+            "kind": "code",
+            "lang": "ts",
+            "letters": [
+              60,
+              35,
+              1
+            ],
+            "lines": 3,
+            "look": null,
+            "state": null
+          },
+          {
+            "id": "s3-e2",
+            "kind": "text",
+            "letters": [
+              8
+            ],
+            "lines": 1,
+            "look": "green badge, appears on click",
+            "state": null
+          }
+        ],
+        "id": "s3",
+        "look": "code left, faint watermark 01, line 2 highlighted",
+        "states": []
+      },
+      {
+        "elements": [
+          {
+            "id": "s4-e1",
+            "kind": "text",
+            "letters": [
+              17
+            ],
+            "lines": 1,
+            "look": "super absurdly crooked and jagged, every letter at its own angle and height",
+            "state": null
+          }
+        ],
+        "id": "s4",
+        "look": "centered",
+        "states": []
+      }
+    ]
+  },
+  "words": {
+    "s1-e1": [
+      "Durchschnitt",
+      "Ohne Vorgaben"
+    ],
+    "s1-e2": [
+      "Exakt",
+      "100 % sicher"
+    ],
+    "s1-e3": [
+      "Exakt falsch",
+      "Geraten & vorgegeben"
+    ],
+    "s1-e4": [
+      "100 % sicher → exakt"
+    ],
+    "s1-e5": [
+      "Unsicher → fragen · Websuche"
+    ],
+    "s2-e1": [
+      "+20%"
+    ],
+    "s2-e2": [
+      "perceived faster"
+    ],
+    "s2-e3": [
+      "-19%"
+    ],
+    "s2-e4": [
+      "measured slower · METR 2025"
+    ],
+    "s3-e1": [
+      "export function hashVisuals(ast: VisualAST, model: string) {",
+      "  return sha256(`${ast}::${model}`)",
+      "}"
+    ],
+    "s3-e2": [
+      "0 tokens"
+    ],
+    "s4-e1": [
+      "Prompts as Source"
+    ]
+  }
+}
