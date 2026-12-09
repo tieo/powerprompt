@@ -1,0 +1,89 @@
+{
+  description = "powerprompt: presentations written as source";
+
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+  outputs =
+    { self, nixpkgs }:
+    let
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+        "x86_64-darwin"
+        "aarch64-darwin"
+      ];
+      each = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+    in
+    {
+      packages = each (pkgs: {
+        # The parser as one npm package for browsers and Node: wasm-bindgen's web build plus the wrappers in
+        # crates/pp-syntax/js. nixpkgs' rustc ships the wasm32-unknown-unknown standard library.
+        pp-syntax-wasm = pkgs.rustPlatform.buildRustPackage {
+          pname = "pp-syntax-wasm";
+          version = "0.1.0";
+          src = pkgs.lib.fileset.toSource {
+            root = ./.;
+            fileset = pkgs.lib.fileset.unions [
+              ./Cargo.toml
+              ./Cargo.lock
+              ./crates/pp-syntax
+            ];
+          };
+          cargoLock.lockFile = ./Cargo.lock;
+          nativeBuildInputs = [
+            pkgs.wasm-bindgen-cli_0_2_130
+            pkgs.binaryen
+            # nixpkgs' rustc links wasm32 through an `lld` on PATH.
+            pkgs.lld
+          ];
+          buildPhase = ''
+            runHook preBuild
+            cargo build --release --offline --target wasm32-unknown-unknown -p pp-syntax
+            runHook postBuild
+          '';
+          doCheck = false;
+          installPhase = ''
+            runHook preInstall
+            wasm-bindgen --target web --out-dir $out --out-name pp_syntax --no-typescript \
+              target/wasm32-unknown-unknown/release/pp_syntax.wasm
+            wasm-opt -Oz --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext \
+              --enable-mutable-globals --enable-reference-types --enable-multivalue \
+              -o $out/pp_syntax_bg.wasm $out/pp_syntax_bg.wasm
+            cp crates/pp-syntax/js/* $out/
+            runHook postInstall
+          '';
+        };
+        default = self.packages.${pkgs.stdenv.hostPlatform.system}.pp-syntax-wasm;
+      });
+
+      checks = each (pkgs: {
+        # The built package loads in Node and parses the showcase.
+        pp-syntax-wasm-node =
+          pkgs.runCommand "pp-syntax-wasm-node"
+            {
+              nativeBuildInputs = [ pkgs.nodejs ];
+            }
+            ''
+              node ${./crates/pp-syntax/js-test/node.mjs} ${self.packages.${pkgs.stdenv.hostPlatform.system}.pp-syntax-wasm} ${./examples/showcase.typ}
+              touch $out
+            '';
+      });
+
+      devShells = each (pkgs: {
+        default = pkgs.mkShell {
+          packages = [
+            pkgs.cargo
+            pkgs.rustc
+            pkgs.clippy
+            pkgs.rustfmt
+            pkgs.rust-analyzer
+            pkgs.wasm-bindgen-cli_0_2_130
+            pkgs.binaryen
+            pkgs.lld
+            pkgs.nodejs
+            pkgs.pnpm
+          ];
+        };
+      });
+    };
+}

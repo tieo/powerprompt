@@ -1,0 +1,17 @@
+{
+  "name": "@powerprompt/syntax",
+  "version": "0.1.0",
+  "description": "Parses a powerprompt source into scenes, states, spans and words with stable ids",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "node": "./node.js",
+      "default": "./index.js"
+    }
+  },
+  "types": "./index.d.ts",
+  "files": ["*.js", "*.d.ts", "*.wasm"],
+  "sideEffects": ["./index.js", "./node.js"]
+}

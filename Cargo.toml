@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = ["crates/pp-syntax"]
+# The measurement prototypes keep their own lock files and are built on their own.
+exclude = ["proto"]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Property tests generate thousands of sources; unoptimised parsing makes them slow.
+[profile.test]
+opt-level = 1

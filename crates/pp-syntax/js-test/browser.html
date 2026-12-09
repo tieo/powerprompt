@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>pp-syntax browser check</title>
+<!-- Served next to a copy of the built package in ./pkg; a headless browser dumps the DOM and looks for "ok". -->
+<pre id="out">running</pre>
+<script type="module">
+  const out = document.getElementById('out');
+  try {
+    const { parse, diff } = await import('./pkg/index.js');
+    const src = '#scene(look: "big")[#state(look: "red")[*Größe* -19%] #span[x]]';
+    const a = parse(src);
+    const b = parse(src.replace('Größe', 'Breite'), a);
+    const d = diff(a, b);
+    const st = a.scenes[0].elements[0];
+    const ok = a.diagnostics.length === 0 && st.id === 's1/st1' && st.words.plain === 'Größe −19%' && !d.needsModel;
+    out.textContent = (ok ? 'ok ' : 'FAIL ') + JSON.stringify({ plain: st.words.plain, needsModel: d.needsModel });
+  } catch (e) {
+    out.textContent = 'FAIL ' + e;
+  }
+</script>
