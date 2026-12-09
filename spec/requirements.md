@@ -98,6 +98,7 @@ for it), rejected (kept so it is not offered again).
 | S88 | Benchmark ideas and references come from a wide search for good, diverse presentations with strong animation, not invented ones | "search a lot with neuland to find many diverse things and also GOOD presentations with cool animations so you don't have to slop around yourself" | T3 2026-12-09 | open |
 | S89 | Cover as much as possible with own ideas too, without making testing too expensive | "but also do stuff yourself so we cover as much as possible without making testing too expensive" | T3 2026-12-09 | open |
 | S90 | Complex tests too, not only single scenes | "and also do complex tests too!" | T3 2026-12-09 | open |
+| S91 | Study the complex code-rendered "I'm Upping My P(doom)" music videos and aim for that kind of ambition | "i want you to look at that one im upping my p doom and try to do stuff like that too"; "the complex one theres a few" | T3 2026-12-09 | open |
 
 ## N: needs
 
