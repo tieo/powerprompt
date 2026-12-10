@@ -1,0 +1,45 @@
+{
+  "name": "@powerprompt/web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The powerprompt web client: the source editor beside a live preview of its scenes",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "syntax": "node scripts/syntax.mjs",
+    "fixtures": "node scripts/fixtures.mjs",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
+    "@lezer/highlight": "^1.2.5",
+    "@powerprompt/player": "workspace:*",
+    "@powerprompt/syntax": "workspace:*",
+    "codemirror-lang-typst": "^0.6.0",
+    "fflate": "^0.8.3",
+    "flubber": "^0.4.2",
+    "gsap": "^3.15.1",
+    "lucide-react": "^1.87.0",
+    "react": "^19.3.1",
+    "react-aria": "^3.54.0",
+    "react-aria-components": "^1.23.0",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "fake-indexeddb": "^6.2.8",
+    "fast-check": "^4.11.0",
+    "jsdom": "^31.0.1",
+    "typescript": "5.9.3",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}
