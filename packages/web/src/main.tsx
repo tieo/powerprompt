@@ -11,7 +11,7 @@ import { endpointSource } from './generate/endpoint';
 import type { ModelSource } from './host';
 import { browserCompute, browserHost } from './generate/host';
 import { startChecks } from './report/checks';
-import { startReporting } from './report/report';
+import { reporter, startReporting } from './report/report';
 import { replayStore } from './report/replay';
 import type { Snapshot } from './report/state';
 import { watch } from './report/watch';
@@ -19,6 +19,7 @@ import './styles/app.css';
 
 // First, so an error while the page starts is reported too.
 void startReporting();
+(window as unknown as { ppReport: typeof reporter }).ppReport = reporter;
 
 /** Every event carries this store's state, its changes become steps, and the layout checks watch its screen. */
 function report(store: Store) {

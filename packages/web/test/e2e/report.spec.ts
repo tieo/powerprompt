@@ -39,7 +39,13 @@ async function reporting(page: Page, opts: { dsn?: boolean; status?: number } = 
   const others: string[] = [];
   await page.route('**/report.json', (r) => (opts.dsn === false ? r.fulfill({ status: 404 }) : r.fulfill({ json: { dsn: DSN } })));
   await page.route('http://reports.test/**', async (r) => {
-    sent.push(parse(r.request().postData() ?? ''));
+    const body = r.request().postData() ?? '';
+    try {
+      sent.push(parse(body));
+    } catch (e) {
+      // An envelope this test cannot read fails the test that waits for it, with the body to look at.
+      sent.push({ header: { unreadable: String(e), body: body.slice(0, 2000) }, items: [] });
+    }
     await r.fulfill({ status: opts.status ?? 200, headers: { 'access-control-allow-origin': '*' }, json: { id: 'x' } });
   });
   page.on('request', (r) => {
@@ -107,14 +113,24 @@ test('an uncaught error, a rejection and a console.error each reach the DSN with
   await open(page);
   await cursorTo(page, 155);
   await page.waitForTimeout(300);
+  const seen: string[] = [];
+  page.on('console', (m) => seen.push(`${m.type()} ${m.text().slice(0, 120)}`));
+  page.on('pageerror', (e) => seen.push(`pageerror ${e.message}`));
   // A script of the page's own (an evaluated one counts as another origin, whose errors the browser hides).
   await page.addScriptTag({
     content: `setTimeout(() => { throw new Error('thrown on purpose'); });
       void Promise.reject(new Error('rejected on purpose'));
       console.error('folder sync', new Error('logged on purpose'));`,
   });
-  await expect.poll(() => r.events().length, { timeout: 10_000 }).toBeGreaterThanOrEqual(3);
   const byValue = (v: string) => r.events().find((e) => e.exception?.values?.some((x: any) => x.value?.includes(v)));
+  await expect
+    .poll(() => ['thrown on purpose', 'rejected on purpose', 'logged on purpose'].filter((v) => !byValue(v)), { timeout: 10_000 })
+    .toEqual([])
+    .catch(async (err) => {
+      const rep = await page.evaluate(() => ({ status: (window as any).ppReport?.status, log: (window as any).ppReport?.log }));
+      console.log('DIAG', JSON.stringify({ rep, sent: r.sent.map((x) => x.items.map((i) => [i.header.type, i.payload?.exception?.values?.[0]?.value])), seen }));
+      throw err;
+    });
   for (const v of ['thrown on purpose', 'rejected on purpose', 'logged on purpose']) {
     const e = byValue(v);
     expect(e, v).toBeTruthy();
@@ -131,6 +147,17 @@ test('an uncaught error, a rejection and a console.error each reach the DSN with
   expect(byValue('thrown on purpose').tags.mechanism).toBe('onerror');
   expect(byValue('rejected on purpose').tags.mechanism).toBe('unhandledrejection');
   expect(byValue('logged on purpose').tags.kind).toBe('console');
+  // Errors keep their own type; a console.error without an Error is named.
+  expect(byValue('thrown on purpose').exception.values[0].type).toBe('Error');
+});
+
+test('a burst of errors at once all reach the DSN', async ({ page }) => {
+  const r = await reporting(page);
+  await open(page);
+  // Each event carries the whole state (tens of KB); posted together they pass the browser's 64 KB keepalive budget.
+  await page.addScriptTag({ content: `for (let i = 0; i < 8; i++) setTimeout(() => { throw new Error('burst ' + i); });` });
+  const got = () => r.events().filter((e) => /^burst \d$/.test(e.exception?.values?.[0]?.value ?? '')).length;
+  await expect.poll(got, { timeout: 10_000 }).toBe(8);
 });
 
 test('scene code that throws is reported once, with the scene and phase', async ({ page }) => {
@@ -154,7 +181,8 @@ test('scene code that throws is reported once, with the scene and phase', async 
   await page.waitForTimeout(1500);
   const faults = r.events().filter((e) => e.tags?.kind === 'player');
   expect(faults).toHaveLength(1);
-  expect(faults[0].message).toContain('scene fault on purpose');
+  expect(faults[0].exception.values[0].type).toBe('SceneFault');
+  expect(faults[0].exception.values[0].value).toContain('scene fault on purpose');
   expect(faults[0].tags.scene).toBeTruthy();
   expect(faults[0].contexts.measured.fault.phase).toBeTruthy();
 });
@@ -167,6 +195,12 @@ test('an editor line far taller than its text is reported once, with its numbers
   await expect.poll(() => layoutEvents(r.events(), 'editor-line-tall').length, { timeout: 8000 }).toBe(1);
   const e = layoutEvents(r.events(), 'editor-line-tall')[0];
   expectTags(e);
+  // GlitchTip titles the issue "<type>: <value>": the type is set by name, never the minified bundle's.
+  expect(e.exception.values[0].type).toBe('LayoutCheck editor-line-tall');
+  expect(e.exception.values[0].value).toMatch(/^editor line \d+ px tall for \d+ characters$/);
+  // The steps start at page load.
+  expect(e.breadcrumbs[0].category).toBe('load');
+  expect(e.breadcrumbs.some((b: any) => b.category === 'layout' && b.message === 'resize')).toBe(true);
   const m = e.contexts.measured;
   expect(m.height).toBeGreaterThan(6 * m.lineHeight);
   expect(m.length).toBeLessThan(200);
@@ -244,6 +278,8 @@ test('a missing step strip and scene row are reported where the layout model has
   await open(page, { fixture: '', line: '155' });
   await expect(page.getByTestId('steps')).toBeVisible();
   await expect(page.getByTestId('neighbours')).toBeVisible();
+  // The strip and the row follow the spot with a delay; they count as missing once it has stood still 2 s.
+  await page.waitForTimeout(2000);
   await page.evaluate(() => {
     document.querySelector('.strip')!.remove();
     document.querySelector('.rail')!.remove();
@@ -286,7 +322,9 @@ test('Report a problem sends the state, the steps and the stage picture, shows t
   const r = await reporting(page);
   await open(page);
   await cursorTo(page, 155);
-  await page.waitForTimeout(400);
+  // Past the steps' and scenes' delay after a move (800 ms), so the replay, which waits for the page to settle,
+  // compares the same screen.
+  await page.waitForTimeout(1500);
   await page.locator('.cm-content').press('Control+Alt+p');
   const dialog = page.getByTestId('report');
   await expect(dialog.getByText(/^Sent ·/)).toBeVisible({ timeout: 10_000 });
@@ -295,6 +333,7 @@ test('Report a problem sends the state, the steps and the stage picture, shows t
   expect(e).toBeTruthy();
   expect(e.event_id.slice(0, 8)).toBe(shown);
   expect(e.tags.report).toBe(shown);
+  expect(e.exception.values[0].type).toBe('ProblemReport');
   expectTags(e);
   const s = state(e);
   expect(s.state.spot.scene).toBeTruthy();

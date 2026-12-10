@@ -29,7 +29,9 @@ export function previewLayout(width: number, height: number, steps: number, othe
   let thumb = 0;
   if (steps >= 2) {
     const byW = (P - ARROWS - (steps - 1) * 10) / steps;
-    const th = Math.max(60, Math.min((byW * 9) / 16, left * 0.55, left - GAP - rowMin, 220));
+    // At least 60 px tall where the height allows, never wider than the column holds (a narrow window drew the strip
+    // past both edges of its pane).
+    const th = Math.max(0, Math.min(Math.max(60, Math.min(left * 0.55, left - GAP - rowMin, 220)), (byW * 9) / 16));
     thumb = Math.floor((th * 16) / 9);
     left -= Math.round(th) + GAP;
   }

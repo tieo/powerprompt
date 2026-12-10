@@ -59,17 +59,29 @@ class Reporter {
   }
 
   /** Sends now, or once the SDK is there; dropped where reporting is off. Answers the event id where it was sent. */
+  /** What happened to the last 50 reports on their way out, for the tests and a look in the console (ppReport.log). */
+  readonly log: string[] = [];
+  note(line: string) {
+    this.log.push(`${Math.round(performance.now())} ${line}`);
+    if (this.log.length > 50) this.log.shift();
+  }
+
   capture(e: Outgoing): string | null {
+    const what = `${e.kind} ${e.message.slice(0, 60)}`;
     if (this.status === 'off') return null;
     if (!this.sink) {
       // Before the SDK came: kept until it does (bounded, an error storm at load must not grow the page).
       if (this.queue.length < 20) this.queue.push(e);
+      this.note(`queued ${what}`);
       return null;
     }
     try {
-      return this.sink.send(e);
-    } catch {
+      const id = this.sink.send(e);
+      this.note(`captured ${id.slice(0, 8)} ${what}`);
+      return id;
+    } catch (x) {
       // The SDK itself failed; reporting that through console.error would come back here.
+      this.note(`capture failed ${what}: ${String(x)}`);
       return null;
     }
   }

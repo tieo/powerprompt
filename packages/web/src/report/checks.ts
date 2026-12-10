@@ -95,7 +95,12 @@ export function editorFindings(): Finding[] {
 }
 
 /** The preview: parts beyond the pane, the page scrolling sideways, parts the layout model has room for missing. */
-export function previewFindings(store: Store): Finding[] {
+/** How long the spot must have stood still before a missing strip or scene row counts: they follow a move to another
+ *  scene only after the stage's move has played (THUMBS_AFTER_MS, 800 ms), and show nothing in between where the scene
+ *  before had a single step. */
+export const SETTLE_MS = 2000;
+
+export function previewFindings(store: Store, stillFor = Infinity): Finding[] {
   const out: Finding[] = [];
   const doc = document.documentElement;
   if (doc.scrollWidth > innerWidth + 1)
@@ -115,7 +120,7 @@ export function previewFindings(store: Store): Finding[] {
       out.push({ kind: 'overflow', key: `overflow:${part}`, message: `${part} reaches ${Math.round(worst[1])} px beyond the preview pane (${worst[0]})`, data: { part, beyond, partBox: boxOf(el) } });
   }
   const scene = s.good.scenes.find((x) => x.id === s.spot?.scene);
-  if (scene) {
+  if (scene && stillFor >= SETTLE_MS) {
     const L = paneLayout({ width: Math.round(p.width), height: Math.round(p.height) }, scene.states, s.good.scenes.length - 1);
     if (L.thumb > 0 && scene.states >= 2 && !pv.querySelector('.strip'))
       out.push({ kind: 'missing-strip', key: 'missing-strip', message: `no step strip for a scene of ${scene.states} steps, layout gives it ${L.thumb} px`, data: { layout: L, states: scene.states } });
@@ -155,6 +160,17 @@ export function startChecks(store: Store, opts: { idleMs?: number; confirmMs?: n
   /** Findings seen once, by key, waiting for the second look. */
   const seen = new Map<string, number>();
   let confirmTimer = 0;
+  // When the spot last changed, for the parts that follow it with a delay.
+  let spotAt = performance.now();
+  let spotKey = '';
+  const offSpot = store.subscribe(() => {
+    const sp = store.get().spot;
+    const k = `${sp?.scene}|${sp?.step}`;
+    if (k !== spotKey) {
+      spotKey = k;
+      spotAt = performance.now();
+    }
+  });
 
   const send = (f: Finding) =>
     reporter.once(f.key, {
@@ -170,7 +186,7 @@ export function startChecks(store: Store, opts: { idleMs?: number; confirmMs?: n
     watchGrowth();
     let found: Finding[];
     try {
-      found = [...editorFindings(), ...previewFindings(store)];
+      found = [...editorFindings(), ...previewFindings(store, performance.now() - spotAt)];
     } catch (e) {
       // A check that throws is itself a fault to see, once.
       reporter.once('check-failed', { kind: 'error', error: e, message: `layout check failed: ${String(e)}`, tags: { mechanism: 'check' } });
@@ -238,20 +254,23 @@ export function startChecks(store: Store, opts: { idleMs?: number; confirmMs?: n
   };
 
   const later = (fn: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 1000 }) : setTimeout(fn, 0));
+  // A window resize and the visual viewport's both land here; it is a zoom where the device pixel ratio (browser
+  // zoom) or the visual viewport's scale (pinch) changed since the last reading.
   let resizeTimer = 0;
-  const onResize = (reason: 'resize' | 'zoom') => () => {
+  let last = { dpr: devicePixelRatio, scale: window.visualViewport?.scale ?? 1 };
+  const onResize = () => {
     clearTimeout(resizeTimer);
     resizeTimer = window.setTimeout(() => {
       const w = windowNow();
       const b = boxes();
+      const reason = w.dpr !== last.dpr || w.zoom !== last.scale ? 'zoom' : 'resize';
+      last = { dpr: w.dpr, scale: w.zoom };
       reporter.trail.add({ category: 'layout', message: reason, data: { window: `${w.w}x${w.h}`, dpr: w.dpr, zoom: w.zoom, pane: b.pane, stage: b.stage, editor: b.editor } });
       run(reason);
     }, 300);
   };
-  const resize = onResize('resize');
-  const zoom = onResize('zoom');
-  addEventListener('resize', resize);
-  window.visualViewport?.addEventListener('resize', zoom);
+  addEventListener('resize', onResize);
+  window.visualViewport?.addEventListener('resize', onResize);
   const idle = window.setInterval(() => document.visibilityState === 'visible' && later(() => run('idle')), idleMs);
 
   // Once the stage's player has started (or 5 s have passed), after the frame that follows.
@@ -266,13 +285,14 @@ export function startChecks(store: Store, opts: { idleMs?: number; confirmMs?: n
   return {
     run,
     stop() {
-      removeEventListener('resize', resize);
-      window.visualViewport?.removeEventListener('resize', zoom);
+      removeEventListener('resize', onResize);
+      window.visualViewport?.removeEventListener('resize', onResize);
       clearInterval(idle);
       clearTimeout(settleTimer);
       clearTimeout(resizeTimer);
       clearTimeout(confirmTimer);
       ro.disconnect();
+      offSpot();
     },
   };
 }

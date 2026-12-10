@@ -11,6 +11,12 @@ export function watch(store: Store) {
     return { screen: s.screen, overlay: s.overlay ?? 'none' };
   };
   let prev = store.get();
+  // The first step: where the page started, so a report shows what came before its own steps.
+  reporter.trail.add({
+    category: 'load',
+    message: `${prev.screen} ${prev.spot?.scene ?? '-'} ${prev.spot?.step ?? '-'}`,
+    data: { page: location.pathname + location.search, window: `${innerWidth}x${innerHeight}`, dpr: devicePixelRatio, length: prev.source.length, line: lineAt(prev.source, prev.cursor), scenes: prev.good.scenes.length },
+  });
   return store.subscribe(() => {
     const s = store.get();
     if (s !== prev) steps(prev, s);

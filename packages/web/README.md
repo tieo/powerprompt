@@ -26,9 +26,10 @@ A talk opened from a folder or saved to one stays synced with it where the brows
 into the editor (`FileSystemObserver` where the browser has it, else a check every 2 s while the tab shows); what a
 read of the file means is `reconcile` in `src/model/sync.ts`. Elsewhere the talk stays in IndexedDB with zips.
 
-Errors and wrong layouts report themselves (spec/ui.yaml, reporting) to the DSN in an optional `report.json` beside
-`index.html` (`{"dsn": "https://<key>@<glitchtip host>/<project>"}`); without one nothing is sent and the Sentry SDK is
-never fetched. Each event carries the app's state in Sentry's state context (`contexts.state.state.value`), and
+Errors and wrong layouts report themselves (spec/ui.yaml, reporting) to the DSN in `report.json` beside `index.html`
+(`{"dsn": "https://<key>@<glitchtip host>/<project>"}`). The build ships it empty (`{}`), so a page without reporting
+asks for it without a 404; a deployment answers it with its own DSN. Without a DSN nothing is sent and the Sentry SDK
+is never fetched. Each event carries the app's state in Sentry's state context (`contexts.state.state.value`), and
 `node test/browser.mjs run test/replay.mjs <event.json>` opens the built client in that state at the reported window
 size and saves a screenshot beside the file. The build names its commit from `PP_BUILD` or git.
 

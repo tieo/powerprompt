@@ -5,7 +5,6 @@ import {
   breadcrumbsIntegration,
   captureException,
   captureFeedback,
-  captureMessage,
   dedupeIntegration,
   getDefaultIntegrations,
   init,
@@ -48,6 +47,18 @@ export function tagsNow(): Record<string, string> {
   };
 }
 
+/** What GlitchTip titles an issue by ("<type>: <value>"), for reports that come without an Error of their own; set
+ *  here, since the minifier renames classes and functions (a bare message was titled "Di"). */
+export function typeOf(e: Outgoing): string {
+  if (e.kind === 'layout') return `LayoutCheck ${e.tags?.check ?? ''}`.trim();
+  if (e.kind === 'player') return 'SceneFault';
+  if (e.kind === 'manual') return 'ProblemReport';
+  if (e.kind === 'console') return 'ConsoleError';
+  return e.tags?.mechanism === 'unhandledrejection' ? 'UnhandledRejection' : 'UncaughtError';
+}
+
+const named = (e: Outgoing) => Object.assign(new Error(e.message), { name: typeOf(e) });
+
 type Waiter = { resolve: () => void; reject: (e: Error) => void };
 
 export function connect(dsn: string): Sink {
@@ -67,15 +78,18 @@ export function connect(dsn: string): Sink {
       ...t,
       send: (env) => {
         const id = (env[0] as { event_id?: string }).event_id;
+        reporter.note(`posting ${id?.slice(0, 8)}`);
         return Promise.resolve(t.send(env)).then(
           (r) => {
             if (id) {
               const code = r?.statusCode;
+              reporter.note(`answered ${id.slice(0, 8)} ${code ?? 'none'}`);
               answer(id, code && code >= 200 && code < 300 ? null : new Error(code ? `the server answered ${code}` : 'held back by the rate limit'));
             }
             return r;
           },
           (e: unknown) => {
+            reporter.note(`not sent ${id?.slice(0, 8)}: ${String(e)}`);
             if (id) answer(id, e instanceof Error ? e : new Error(String(e)));
             throw e;
           },
@@ -100,6 +114,7 @@ export function connect(dsn: string): Sink {
     // The measured numbers nest a few levels (a line's computed style in the editor's box).
     normalizeDepth: 6,
     beforeSend(event: ErrorEvent) {
+      reporter.note(`processed ${event.event_id?.slice(0, 8)}`);
       event.tags = { ...tagsNow(), ...event.tags };
       // Report a problem shows the id's first 8 characters; the tag finds the event by them.
       if (event.tags.kind === 'manual' && event.event_id) event.tags.report = event.event_id.slice(0, 8);
@@ -122,7 +137,7 @@ export function connect(dsn: string): Sink {
         fingerprint: e.fingerprint,
         contexts: e.data ? { measured: { ...e.data } } : undefined,
       } as const;
-      return e.error instanceof Error ? captureException(e.error, ctx) : captureMessage(e.message, ctx);
+      return captureException(e.error instanceof Error ? e.error : named(e), ctx);
     },
     delivered(id: string) {
       if (answers.has(id)) {

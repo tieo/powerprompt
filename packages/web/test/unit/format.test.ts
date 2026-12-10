@@ -83,6 +83,15 @@ describe('layout', () => {
         if (steps >= 2) expect(L.thumb, `${w}x${h}, ${steps} steps`).toBeGreaterThan(0);
       }
   });
+  it('keeps the step strip inside the preview at every width', () => {
+    // A 390 px window drew three 106 px thumbnails and their arrows 418 px wide in a 358 px pane (layout check overflow).
+    for (let P = 200; P <= 3000; P += 7)
+      for (const steps of [2, 3, 5, 8]) {
+        const L = previewLayout(P, 800, steps, 12);
+        const strip = L.thumb ? steps * L.thumb + (steps - 1) * 10 + 2 * 30 + 2 * 10 : 0;
+        expect(strip, `${P} px, ${steps} steps`).toBeLessThanOrEqual(P);
+      }
+  });
   it('centres the neighbours on the current scene', () => {
     const o = ['a', 'b', 'c', 'd', 'e', 'f'];
     expect(neighbours(o, 'd', 2)).toEqual(['c', 'e']);
