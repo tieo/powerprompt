@@ -1,6 +1,7 @@
-// What a run costs and takes, estimated from the runs a talk has had per way and model. A model without runs of a
-// way has no estimate; the UI says so rather than guessing.
+// What a run costs and takes, estimated from the runs a talk has had per way and model, else from the measured seed
+// values in seed-estimates.json. A model with neither has no estimate; the UI says so rather than guessing.
 import { duration, money } from './format';
+import seed from './seed-estimates.json';
 
 export interface Run {
   scene: string;
@@ -16,9 +17,15 @@ export interface Estimate {
   ms: [number, number];
 }
 
+type Range2 = { usd: number[]; ms: number[] };
+const SEED = seed.perScene as Record<'patch' | 'redesign', Record<string, Range2 | undefined>>;
+
 export function estimate(runs: Run[], way: 'patch' | 'redesign', model: string): Estimate | null {
   const r = runs.filter((x) => x.way === way && x.model === model);
-  if (!r.length) return null;
+  if (!r.length) {
+    const m = SEED[way][model];
+    return m ? { n: 0, usd: [m.usd[0], m.usd[1]], ms: [m.ms[0], m.ms[1]] } : null;
+  }
   const usd = r.map((x) => x.costUsd).sort((a, b) => a - b);
   const ms = r.map((x) => x.ms).sort((a, b) => a - b);
   // The middle 80 % of runs: one runaway run would otherwise set the range.
@@ -26,12 +33,12 @@ export function estimate(runs: Run[], way: 'patch' | 'redesign', model: string):
   return { n: r.length, usd: [q(usd, 0.1), q(usd, 0.9)], ms: [q(ms, 0.1), q(ms, 0.9)] };
 }
 
-/** "~$0.003 · ~10 s" for a tight range, "$0.17 to $0.30 · 2.5 to 6 min" for a wide one; `times` scales to n scenes. */
+/** "~$0.003 · ~10 s" for a range within 10 %, "$0.17 to $0.30 · 2.5 to 6 min" for a wide one; `times` scales to n scenes. */
 export function estimateText(e: Estimate, times = 1): string {
   const [ua, ub] = e.usd.map((v) => v * times);
   const [ma, mb] = e.ms;
-  const cost = ub <= ua * 1.5 ? money((ua + ub) / 2, true) : `${money(ua)} to ${money(ub)}`;
-  const time = mb <= ma * 1.5 ? `~${duration((ma + mb) / 2)}` : span(duration(ma), duration(mb));
+  const cost = ub <= ua * 1.1 ? money((ua + ub) / 2, true) : `${money(ua)} to ${money(ub)}`;
+  const time = mb <= ma * 1.1 ? `~${duration((ma + mb) / 2)}` : span(duration(ma), duration(mb));
   return `${cost} · ${time}`;
 }
 
@@ -39,4 +46,15 @@ export function estimateText(e: Estimate, times = 1): string {
 function span(a: string, b: string): string {
   const unit = (x: string) => x.split(' ')[1];
   return unit(a) === unit(b) ? `${a.split(' ')[0]} to ${b}` : `${a} to ${b}`;
+}
+
+/**
+ * A final generation of `scenes` scenes: the talk's own redesign runs scaled to its scene count, else the measured
+ * whole-talk cost scaled the same way; null without either.
+ */
+export function talkEstimate(runs: Run[], model: string, scenes: number): string | null {
+  const own = runs.filter((x) => x.way === 'redesign' && x.model === model);
+  if (own.length) return `${money((own.reduce((a, x) => a + x.costUsd, 0) / own.length) * scenes, true)} a talk`;
+  const usd = (seed.talk.usd as Record<string, number | undefined>)[model];
+  return usd == null ? null : `${money((usd * scenes) / seed.talk.scenes, true)} a talk`;
 }

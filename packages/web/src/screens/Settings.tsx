@@ -2,7 +2,7 @@ import { memo, useState } from 'react';
 import { Button, Dialog, Heading, Input, Label, ListBox, ListBoxItem, Modal, ModalOverlay, NumberField, Popover, Select, SelectValue, Switch, TextField } from 'react-aria-components';
 import { ChevronDown, X } from 'lucide-react';
 import { useApp, type Store } from '../app/store';
-import { estimate, estimateText } from '../model/estimates';
+import { estimate, estimateText, talkEstimate } from '../model/estimates';
 import { money, modelName } from '../model/format';
 import type { Action } from '../model/settings';
 import { CheckMark } from './FirstRun';
@@ -36,10 +36,11 @@ function SettingsBody({ store }: { store: Store }) {
   const [check, runCheck] = useEndpointCheck(s.endpointModels.length ? { state: 'ok', models: s.endpointModels } : { state: 'idle' });
   const models = check.state === 'ok' ? check.models : s.endpointModels;
   const choices = [...new Set([...models, ...Object.values(s.models).filter(Boolean)])];
+  const scenes = useApp(store, (x) => x.good.scenes.length);
   const est = (a: Action, m: string) => {
-    const e = estimate(runs, a === 'patch' ? 'patch' : 'redesign', m);
-    if (!e) return null;
-    return a === 'final' ? estimateText(e, store.get().good.scenes.length).replace(/ · .*/, '') + ' a talk' : estimateText(e);
+    if (a === 'final') return talkEstimate(runs, m, scenes);
+    const e = estimate(runs, a, m);
+    return e ? estimateText(e) : null;
   };
   const full = Math.min(1, spend.usd / Math.max(0.0001, s.dailyLimitUsd));
   return (

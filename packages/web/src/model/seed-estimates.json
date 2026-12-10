@@ -1,0 +1,18 @@
+{
+  "measured": "2026-12-10",
+  "source": "proto/pipeline/runs/clocks-v12/c-tools-all/<model>/: a scene redesign (agent plus critic) per scene on clocks gps, truetime and cesium",
+  "perScene": {
+    "redesign": {
+      "claude-haiku-5-5": { "usd": [0.11, 0.24], "ms": [120000, 300000] },
+      "claude-sonnet-5-5": { "usd": [0.26, 0.33], "ms": [90000, 138000] },
+      "claude-opus-5-5": { "usd": [1.06, 1.19], "ms": [240000, 282000] }
+    },
+    "patch": {
+      "claude-haiku-5-5": { "usd": [0.003, 0.003], "ms": [10000, 10000] }
+    }
+  },
+  "talk": {
+    "scenes": 13,
+    "usd": { "claude-haiku-5-5": 2.1, "claude-sonnet-5-5": 3.9, "claude-opus-5-5": 15 }
+  }
+}

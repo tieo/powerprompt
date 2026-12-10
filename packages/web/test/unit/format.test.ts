@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { duration, modelName, money } from '../../src/model/format';
-import { estimate, estimateText, type Run } from '../../src/model/estimates';
+import { estimate, estimateText, talkEstimate, type Run } from '../../src/model/estimates';
 import { keyOf, search } from '../../src/model/actions';
 import { editorWidth } from '../../src/model/settings';
 import { neighbours, previewLayout } from '../../src/model/layout';
@@ -27,6 +27,16 @@ describe('format', () => {
     expect(estimateText(e)).toBe('$0.17 to $0.30 · 2.5 to 6 min');
     expect(estimate(runs, 'redesign', 'other')).toBeNull();
     expect(estimate(runs, 'patch', 'h')).toBeNull();
+  });
+  it('falls back to the measured seed values until the talk has runs of its own', () => {
+    expect(estimateText(estimate([], 'redesign', 'claude-sonnet-5-5')!)).toBe('$0.26 to $0.33 · 1.5 to 2.3 min');
+    expect(estimateText(estimate([], 'redesign', 'claude-opus-5-5')!)).toBe('$1.06 to $1.19 · 4 to 4.7 min');
+    expect(estimateText(estimate([], 'patch', 'claude-haiku-5-5')!)).toBe('~$0.003 · ~10 s');
+    expect(estimate([], 'patch', 'claude-sonnet-5-5')).toBeNull();
+    expect(estimateText(estimate([], 'redesign', 'claude-haiku-5-5')!)).toBe('$0.11 to $0.24 · 2 to 5 min');
+    expect(talkEstimate([], 'claude-opus-5-5', 13)).toBe('~$15.00 a talk');
+    expect(talkEstimate([], 'claude-haiku-5-5', 13)).toBe('~$2.10 a talk');
+    expect(talkEstimate([], 'gpt-5.5', 13)).toBeNull();
     const p = estimate([{ scene: 'a', way: 'patch', model: 'h', costUsd: 0.003, ms: 10_000 }], 'patch', 'h')!;
     expect(estimateText(p)).toBe('~$0.003 · ~10 s');
   });

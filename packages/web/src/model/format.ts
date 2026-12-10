@@ -24,8 +24,8 @@ export function money(usd: number, approx = false): string {
 
 export function duration(ms: number): string {
   if (ms < 60_000) return `${Math.max(1, Math.round(ms / 1000))} s`;
-  const half = Math.round((ms / 60_000) * 2) / 2;
-  return Number.isInteger(half) ? `${half} min` : `${half.toFixed(1)} min`;
+  const m = Math.round(ms / 6_000) / 10;
+  return Number.isInteger(m) ? `${m} min` : `${m.toFixed(1)} min`;
 }
 
 /** A talk's name from its file name. */
