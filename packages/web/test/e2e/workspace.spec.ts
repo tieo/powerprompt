@@ -345,3 +345,12 @@ test('select text in editor: the selection shows, on the active line and on the 
   const z = await page.evaluate(() => getComputedStyle(document.querySelector('.cm-selectionLayer')!).zIndex);
   expect(Number(z)).toBeGreaterThan(0);
 });
+
+test('phone width: the top bar buttons keep their names with their labels hidden', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  // The limit fixture: automatic updates stopped, so the Update button shows beside Present.
+  await open(page, { fixture: 'limit' });
+  await expect(page.getByRole('button', { name: 'Present' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Update \d+ scenes?/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});

@@ -35,7 +35,7 @@ export const TopBar = forwardRef<HTMLButtonElement, { store: Store; talks?: Talk
       <FolderLink store={store} talks={talks} />
       {present && (
         <Tip text="Presents from this step (Ctrl Enter)">
-          <Button className="btn pri" isDisabled={!hasScenes} onPress={() => store.show('present')}>
+          <Button className="btn pri" aria-label="Present" isDisabled={!hasScenes} onPress={() => store.show('present')}>
             <Play size={14} aria-hidden />
             <span className="lbl">Present</span>
           </Button>
