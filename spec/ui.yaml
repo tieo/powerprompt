@@ -258,3 +258,45 @@ reporting:
       layout model's own result, and the scene and step on stage
   replay: node test/browser.mjs run test/replay.mjs <event.json> opens the client with the event's state at its
     viewport, dpr and zoom and saves a screenshot beside the file
+
+# The VS Code extension (packages/vscode). VS Code's own text editor holds the source; the preview is a custom
+# editor on the same TextDocument, so undo, git, dirty state and save are VS Code's. The preview is the web client's
+# preview side in a webview, talking to the extension through the host interface (packages/web/src/host).
+vscode:
+  open:
+    Open Preview to the Side (editor title button on a .typ, command palette): the preview opens in the column
+      beside the text editor; focus stays in the text editor; on a talk whose preview is open, that preview shows
+    Reopen Editor With…: lists the powerprompt preview beside the text editor; the text editor stays the default,
+      so text and preview are one click apart
+  layout: >
+    the workspace's preview column over the whole webview (top bar, scene toolbar, stage, steps, neighbouring
+    scenes); the editor column is empty and is where the UI editor goes once its direction is picked
+  states:
+    loading: the webview's script is starting; a spinner where the stage goes
+    load-failed: the webview's script did not start within 10 s or threw while starting; the error's own message and
+      Reload in the webview, the same message in the extension's output channel
+    models-listing: VS Code is asked for its chat models; a spinner in the model state's place, words preview without
+      a model
+    no-model: VS Code offers no chat model (Copilot not installed or not signed in); "No language model in VS Code"
+      with VS Code's reason where it gave one, and Retry; words still preview, scenes that need a model stay stale
+    models-listed: the models as the choices per action (patch, redesign, final generation) in Settings; a model
+      per action is picked where none is: Haiku, Sonnet and Opus by family where offered, else the first
+    failed: as the workspace's failed state, with VS Code's own message (no permission, blocked, not found, off
+      quota, the user declined the consent dialog)
+  costs: a model from VS Code costs "included" (a seat has no per-call price) on every estimate, run, version and
+    in Spend; the daily limit does not apply and does not show
+  storage: results and runs in .powerprompt/ beside the .typ, written through VS Code's file system (local or remote)
+    when a run finishes; settings in VS Code's global state; the .typ itself is only ever saved by VS Code
+  remote: the extension runs where the workspace is (a Remote SSH host) or locally; the webview loads the client
+    and the player's frame from the extension's own files; nothing loads from the network
+  inputs:
+    type in the text editor: as typing on the web (words on the stage within 100 ms, model changes stale at once)
+    move cursor or selection in the text editor: the stage shows the scene and step under the cursor, the
+      selection's start
+    undo, redo, git checkout or any other change to the document: as an edit
+    click step thumbnail or neighbouring scene: the text editor's cursor moves to its line and reveals it
+    Ctrl+S, Ctrl+Z, Ctrl+Shift+Z in the preview: VS Code's own save, undo and redo of the document
+    close the text editor: the preview stays on the scene it shows; cursor moves follow again once a text editor
+      on the talk is open
+    change VS Code's color theme: the preview follows it
+    Retry in no-model: VS Code is asked again; a model that appears later (Copilot signs in) shows without Retry
