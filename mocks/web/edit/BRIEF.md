@@ -122,6 +122,12 @@ Each needs a screen state:
 - "and no info about anything like model and price etc" (2026-12-10)
 - "y ok but what about the unused space" (2026-12-10): about a stage centred with empty bands around it
 - "i dislike text heavy ui. i prefer using proper ui for stuff", "nobody reads text"
+- "i think the ui in none of them is clear enough and maybe you should put together slides and the text or sth?"
+  (2026-12-10, after a first round of four editor designs): the user could not see at a glance what is what. Pair
+  each slide with the text that makes it, so the talk reads as one sequence where every step's words sit beside the
+  picture they produce, and an edit on either side shows on the other. How the pairing looks (rows, a script with
+  pictures in its margin, pages, something else) is the designer's call; the pairing itself and its clarity are the
+  point. Every part of the screen must make obvious what it is and what clicking it does, without reading.
 
 ## Fixed for every design
 
@@ -173,3 +179,15 @@ neutral canvas, each screen in its own frame with a short caption under it:
 9. VS Code webview 720 x 900, dark: the preview side, where VS Code's own editor holds the source text.
 
 Small JS components render the real data, so the states are real.
+
+## Round 3: quick layout mocks (2026-12-11)
+
+The user's words: "i also want ones that can be used in vs code and where the they are a text/edit area that can be
+switchable without the images etc also do the mocks with sonnet and make htem mainly visual or wahtever you ca do so
+they're fast we need to gquickly iterate over layouts".
+
+- Every layout works inside the VS Code webview (720 x 900) as well as the web page (1440 x 900).
+- The words are an edit area. One switch hides the pictures, leaving only the text to edit, and brings them back. The
+  layout with the pictures off reads like a plain document.
+- These mocks are for comparing layouts fast: real words from `../data.json`, slide pictures as simple static drawings
+  (the scene's title words on a coloured 16:9 card), no generated scene code.

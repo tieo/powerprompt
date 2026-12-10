@@ -1,5 +1,6 @@
 # Web client UI: screens, the state each is in, and what every input does there.
-# The decided look is mocks/web/direction-f.html (frame numbers below refer to it).
+# The decided look is mocks/web/direction-f.html (frame numbers below refer to it); the script
+# (the UI way to edit) follows mocks/web/edit/pair-b.html.
 # Each input lists its expected result, "nothing, on purpose" included; the probe in
 # packages/web/test fires every input listed here in the real client and fails where the
 # result differs.
@@ -87,6 +88,59 @@ screens:
       drop a .typ file on the window: opens it as a new talk; with unsaved changes, asks first
       browser back: nothing, on purpose (the app is one page)
       window resize: the layout recomputes once per frame; no size read from content feeds back
+
+  script:
+    what: the UI way to edit the talk; the workspace's left part switches between Text (the source editor) and UI
+      (the script); the right side always shows the result
+    layout: >
+      top bar as in the workspace, with a Text / UI switch over the left part and a Pictures switch; an outline on
+      the far left (chapters, scenes with their number, steps as dots, status per scene, + Scene at its end); the
+      script: one block per scene in talk order, a header (number, name, the scene's look, model, cost, Versions,
+      Regenerate), then one row per step: the step's look over its words on the left (each piece of words one line
+      field: heading, list item, code, span with its look), the step's picture on the right; the step being edited
+      shows its picture as the live stage, large, the others as small stills; under the steps + Step and the notes;
+      between two scenes the transition (Cut, or Morph with the labels both scenes share)
+    states:
+      at-rest: a scene and step are current (from the last cursor); they are outlined in the script and the outline,
+        the current scene is scrolled into view
+      empty-talk: a new talk; one scene with one step, its first word field focused with the caret, an empty paper
+        stage beside it; + Step and + Scene show; the talk's look shows as an empty Look chip
+      empty-step: a step with no words; one empty word field with the caret on click; its picture is the scene's
+        stage without that step's words
+      no-result: the scene was never designed; its pictures show the words on plain paper, a waiting mark with the
+        estimate of its first design; with no model connected, the model state of the workspace (Setup) shows once
+        in the top bar, never per scene
+      updating: the scene's pictures keep the last result and carry the running mark (model, elapsed); its rows
+        stay editable
+      failed: the last good pictures stay, the scene header shows the failure with the endpoint's own message and
+        Retry
+      problem: a mark on the picture where the problem is, a wavy underline on the word field it belongs to, a dot in
+        the outline
+      parse-error: the source (changed in Text or outside) does not parse; the script shows the last good talk
+        read-only, the Text switch carries the error count and a click on it opens the source at the error
+      pictures-off: the right side is gone; rows are only their words and read as one document; the current step
+        stays outlined
+      long-talk: 60 scenes; the outline scrolls and keeps the current scene in view; pictures are drawn only for
+        rows near the viewport, the others hold their paper size
+    inputs:
+      click Text / UI: switches the left part; the cursor's scene and step stay current; kept per browser
+      click Pictures: hides or shows the pictures; kept per browser
+      type in a word field: the words change in the source at once (free swap, on the picture within 100 ms)
+      Enter in a word field: a new word line after it in the same step, caret in it
+      Backspace in an empty word field: removes the line, caret to the end of the line before
+      click a word field or a row: that step becomes current; the large stage moves to it
+      click a picture: that step becomes current
+      click a look chip: edits the look in place; Enter or blur keeps it; Esc restores it; the price of the change
+        shows beside it while it is edited (patch or redesign, model, estimate, basis)
+      click + Step: a new empty step after the last, its word field focused
+      click + Scene (outline or after a scene): a new scene with one empty step after the current scene, focused
+      drag a scene in the outline: moves the scene; the script follows
+      remove a step or scene (row menu, Delete with the row focused): removed; Ctrl+Z brings it back
+      select words in a field, then Look: wraps them in a span with that look
+      click a scene in the outline: scrolls to it and makes its first step current
+      click the transition between scenes: Cut or Morph, and per shared label whether it carries over
+      Ctrl+Z / Ctrl+Shift+Z: undo and redo of the source, the script follows
+      Esc in a word field: leaves the field, nothing else
 
   menu:
     frames: [3, 4]
@@ -275,8 +329,9 @@ vscode:
     Reopen Editor With…: lists the powerprompt preview beside the text editor; the text editor stays the default,
       so text and preview are one click apart
   layout: >
-    the workspace's preview column over the whole webview (top bar, scene toolbar, stage, steps, neighbouring
-    scenes); the editor column is empty and is where the UI editor goes once its direction is picked
+    the custom editor shows the script (UI) with the result on the right; the Text / UI switch reopens the talk in
+    VS Code's own text editor with the preview beside it (Text), and the editor title button on a .typ reopens it in
+    the script (UI); the preview opened to the side shows the workspace's preview column over the whole webview
   states:
     loading: the webview's script is starting; a spinner where the stage goes
     load-failed: the webview's script did not start within 10 s or threw while starting; the error's own message and
