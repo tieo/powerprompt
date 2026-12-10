@@ -61,7 +61,9 @@
           src = pkgs.lib.fileset.toSource {
             root = ./.;
             # A flake's source holds only tracked files, so node_modules, dist and .syntax stay out.
-            fileset = pkgs.lib.fileset.unions [
+            # Tests, docs and mock material change nothing in what is built, so they leave the source and never force
+            # a rebuild.
+            fileset = pkgs.lib.fileset.difference (pkgs.lib.fileset.unions [
               ./package.json
               ./pnpm-lock.yaml
               ./pnpm-workspace.yaml
@@ -72,7 +74,13 @@
               ./packages/vscode/package.json
               # The generator reads the pipeline's prompts as text.
               ./proto/pipeline/prompts
-            ];
+            ]) (pkgs.lib.fileset.unions [
+              (pkgs.lib.fileset.maybeMissing ./packages/web/test)
+              (pkgs.lib.fileset.maybeMissing ./packages/player/test)
+              (pkgs.lib.fileset.maybeMissing ./packages/vscode/test)
+              (pkgs.lib.fileset.maybeMissing ./packages/web/README.md)
+              (pkgs.lib.fileset.maybeMissing ./packages/player/README.md)
+            ]);
           };
           nativeBuildInputs = [
             pkgs.nodejs
@@ -106,7 +114,9 @@
           version = "0.1.0";
           src = pkgs.lib.fileset.toSource {
             root = ./.;
-            fileset = pkgs.lib.fileset.unions [
+            # Tests, docs and mock material change nothing in what is built, so they leave the source and never force
+            # a rebuild.
+            fileset = pkgs.lib.fileset.difference (pkgs.lib.fileset.unions [
               ./package.json
               ./pnpm-lock.yaml
               ./pnpm-workspace.yaml
@@ -116,7 +126,13 @@
               ./packages/web
               ./packages/vscode
               ./proto/pipeline/prompts
-            ];
+            ]) (pkgs.lib.fileset.unions [
+              (pkgs.lib.fileset.maybeMissing ./packages/web/test)
+              (pkgs.lib.fileset.maybeMissing ./packages/player/test)
+              (pkgs.lib.fileset.maybeMissing ./packages/vscode/test)
+              (pkgs.lib.fileset.maybeMissing ./packages/web/README.md)
+              (pkgs.lib.fileset.maybeMissing ./packages/player/README.md)
+            ]);
           };
           nativeBuildInputs = [
             pkgs.nodejs
