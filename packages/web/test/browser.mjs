@@ -3,6 +3,7 @@
 //   node test/browser.mjs layout                    the layout check at 390, 1100 and 1680 wide, light and dark
 //   node test/browser.mjs shots <out> [name=query]  screenshots beside the mock's frames
 //   node test/browser.mjs trace [out.json]          where a cursor move's time goes, from a Chromium trace
+//   node test/browser.mjs run <script> [args]       any script of this package with Playwright on NODE_PATH
 //   node test/browser.mjs all [playwright args]     builds the player and the client first, then e2e
 //   node test/browser.mjs <job> --build ...         any job after building first
 // Each other job needs `pnpm build` first; NODE_PATH and PLAYWRIGHT_BROWSERS_PATH already set are kept.
@@ -52,7 +53,8 @@ if (job === 'layout') run([join(here, 'layout-check.mjs'), join(here, 'layout.co
 else if (job === 'selftest') run([join(here, 'layout-check.mjs'), '--selftest', args[0] ?? 'layout-out/selftest']);
 else if (job === 'shots') run([join(here, 'shots.mjs'), ...args]);
 else if (job === 'trace') run([join(here, 'trace-move.mjs'), ...args]);
+else if (job === 'run') run([join(here, '..', args[0]), ...args.slice(1)]);
 else {
-  console.error('usage: node test/browser.mjs e2e|layout|selftest|shots [args]');
+  console.error('usage: node test/browser.mjs e2e|layout|selftest|shots|trace|run [args]');
   process.exit(2);
 }
