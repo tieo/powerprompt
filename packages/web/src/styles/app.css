@@ -101,7 +101,10 @@ button { font: inherit; color: inherit; }
 .ed-host .cm-lineNumbers .cm-gutterElement { min-width: 28px; padding: 0 6px 0 0; text-align: right; font-variant-numeric: tabular-nums; }
 .ed-host .cm-activeLineGutter { background: transparent; color: var(--text); }
 .ed-host .cm-activeLine { background: var(--hover); }
-.ed-host .cm-selectionBackground, .ed-host .cm-focused .cm-selectionBackground { background: rgba(60, 195, 210, .28) !important; }
+/* The selection is drawn above the lines: the active line, the step and the problem backgrounds sit on the lines and
+   would otherwise cover it. It is translucent, so the text shows through. */
+.ed-host .cm-selectionLayer { z-index: 1 !important; pointer-events: none; }
+.ed-host .cm-selectionBackground, .ed-host .cm-focused .cm-selectionBackground { background: rgba(60, 195, 210, .32) !important; }
 .ed-host .cm-line.pp-st { background-image: linear-gradient(var(--acc-soft), var(--acc-soft)); }
 .ed-host .cm-line.pp-lit { background: var(--warn-soft); }
 .pp-rail .cm-gutterElement { padding: 0; }

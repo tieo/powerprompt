@@ -328,3 +328,20 @@ test('browser back: nothing, on purpose (no screen adds a history entry); window
   await page.setViewportSize({ width: 1100, height: 800 });
   await expect.poll(async () => (await page.getByTestId('stage').boundingBox())!.width).toBeLessThan(w1);
 });
+
+test('select text in editor: the selection shows, on the active line and on the lines of the step under the cursor', async ({ page }) => {
+  await open(page, { fixture: '', line: '11' });
+  await cursorTo(page, 11, 60);
+  const line = page.locator('.cm-line', { hasText: 'the four scenes of this chapter' });
+  const b = (await line.boundingBox())!;
+  // A strip of text left of the cursor, clear of the caret at either end of the selection.
+  const clip = { x: b.x + 40, y: b.y + 2, width: 160, height: 14 };
+  const before = await page.screenshot({ clip });
+  for (let i = 0; i < 40; i++) await page.keyboard.press('Shift+ArrowLeft');
+  await page.waitForTimeout(100);
+  const after = await page.screenshot({ clip });
+  expect(after.equals(before)).toBe(false);
+  // The selection is drawn above the line backgrounds, not under them.
+  const z = await page.evaluate(() => getComputedStyle(document.querySelector('.cm-selectionLayer')!).zIndex);
+  expect(Number(z)).toBeGreaterThan(0);
+});

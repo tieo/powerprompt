@@ -110,6 +110,8 @@ Each needs a screen state:
 ## The user's words, verbatim
 
 - "I think we should edit with a ui not the text" (2026-12-10)
+- "states and scenes should be visible at the same time" (2026-12-10): the steps of the scene being edited and the
+  other scenes are both on screen at once, in every screen of the deliverable
 - "KISS on the surface, but you can still do EVERYTHING you might wanna do, and still don't make it hard to find stuff
   (like Word or that shit)" (2026-12-10)
 - "so we now have two menus that do the same shit" (2026-12-10): one way to each thing
