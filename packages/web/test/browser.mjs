@@ -2,7 +2,8 @@
 //   node test/browser.mjs e2e [playwright args]     the inputs of spec/ui.yaml (test/e2e)
 //   node test/browser.mjs layout                    the layout check at 390, 1100 and 1680 wide, light and dark
 //   node test/browser.mjs shots <out> [name=query]  screenshots beside the mock's frames
-// Each needs `pnpm build` first; NODE_PATH and PLAYWRIGHT_BROWSERS_PATH already set are kept.
+//   node test/browser.mjs all [playwright args]     builds the player and the client first, then e2e
+// Each other job needs `pnpm build` first; NODE_PATH and PLAYWRIGHT_BROWSERS_PATH already set are kept.
 import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -19,7 +20,16 @@ const env = {
   NODE_PATH: process.env.NODE_PATH || join(newest(/-playwright-test-[\d.]+$/), 'lib/node_modules'),
   PLAYWRIGHT_BROWSERS_PATH: process.env.PLAYWRIGHT_BROWSERS_PATH || newest(/-playwright-browsers$/),
 };
-const [job, ...args] = process.argv.slice(2);
+let [job, ...args] = process.argv.slice(2);
+if (job === 'all') {
+  const pnpm = (cwd, ...a) => {
+    const r = spawnSync('pnpm', a, { stdio: 'inherit', env, cwd });
+    if (r.status !== 0) process.exit(r.status ?? 1);
+  };
+  pnpm(join(here, '../../player'), 'build');
+  pnpm(join(here, '..'), 'build');
+  job = 'e2e';
+}
 const run = (cmd, cwd = join(here, '..')) => process.exit(spawnSync(process.execPath, cmd, { stdio: 'inherit', env, cwd }).status ?? 1);
 // Timed tests run alone after the rest, so other workers do not load the host while they measure.
 if (job === 'e2e') {
