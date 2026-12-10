@@ -172,6 +172,19 @@ test('click the scene name: the scene list, filterable, Enter jumps', async ({ p
   await expect.poll(() => spot(page)).toEqual({ scene: 'leap-end', step: 0 });
 });
 
+test('first run on a host that answers at v1/: its models are taken without asking, one per action', async ({ page }) => {
+  await page.route('**/v1/models', (r) =>
+    r.fulfill({ json: { data: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'gpt-6-sol'].map((id) => ({ id })) } }),
+  );
+  await page.goto('./?fixture=fresh');
+  await expect(page.getByRole('heading', { name: 'Connect a model' })).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => (window as any).pp.get().settings)).toMatchObject({
+    endpoint: 'v1',
+    models: { patch: 'claude-haiku-5-5', redesign: 'claude-sonnet-5-5', final: 'claude-opus-5-5' },
+  });
+  await expect(page.getByTestId('setup')).toHaveCount(0);
+});
+
 test('without an endpoint Regenerate and its model menu stay off', async ({ page }) => {
   await page.goto('./?fixture=fresh');
   await expect(page.getByTestId('setup')).toBeVisible();

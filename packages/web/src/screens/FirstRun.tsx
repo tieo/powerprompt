@@ -1,27 +1,60 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Form, Input, Label, RadioGroup, TextField } from 'react-aria-components';
 import { Choice } from '../ui/Choice';
 import { KeyRound, Plug } from 'lucide-react';
 import type { Store } from '../app/store';
 import { modelName } from '../model/format';
+import { listModels } from '../model/generate';
+import type { Action } from '../model/settings';
 import { CircleCheck, CircleX, LoaderCircle, Logo } from '../ui/icons';
 import { useEndpointCheck, type Check } from './endpoint';
 
-/** No endpoint saved yet: where models come from, and which one is the default. */
+/** The model each action starts with where the endpoint lists it: patches are small and cheap, the final generation
+ *  is the best the user can get (spec/requirements.md S100). */
+const PREFERRED: Record<Action, string> = { patch: 'claude-haiku-5-5', redesign: 'claude-sonnet-5-5', final: 'claude-opus-5-5' };
+
+export function defaultModels(models: string[], fallback: string): Record<Action, string> {
+  const pick = (a: Action) => (models.includes(PREFERRED[a]) ? PREFERRED[a] : fallback);
+  return { patch: pick('patch'), redesign: pick('redesign'), final: pick('final') };
+}
+
+/** The page's own relative v1/, which a deployment that forwards a model endpoint there provides. */
+const HOSTED = 'v1';
+
+/** No endpoint saved yet: where models come from, and which one is the default. Where the page's host answers at
+ *  v1/, that endpoint is taken without asking, since whoever deployed the page set it up for its users. */
 export function Setup({ store, compact }: { store: Store; compact?: boolean }) {
+  const [probing, setProbing] = useState(true);
+  useEffect(() => {
+    const ac = new AbortController();
+    listModels(HOSTED, '', ac.signal)
+      .then((models) => {
+        if (models.length) store.setSettings({ endpoint: HOSTED, apiKey: '', endpointModels: models, models: defaultModels(models, models[0]) });
+        else setProbing(false);
+      })
+      // A host without v1/ is the plain static deployment: the form asks for an endpoint, which is the expected path.
+      .catch(() => !ac.signal.aborted && setProbing(false));
+    return () => ac.abort();
+  }, [store]);
   const [endpoint, setEndpoint] = useState('');
   const [key, setKey] = useState('');
   const [model, setModel] = useState<string | null>(null);
   const [check, runCheck] = useEndpointCheck();
   const models = check.state === 'ok' ? check.models : [];
   const pick = model && models.includes(model) ? model : (models[0] ?? null);
+  if (probing)
+    return (
+      <div className={`setup${compact ? ' compact' : ''}`} data-testid="setup" aria-busy>
+        <LoaderCircle size={18} className="spin mute" aria-label="Connecting to the model endpoint" />
+      </div>
+    );
   return (
     <Form
       className={`setup${compact ? ' compact' : ''}`}
       onSubmit={(e) => {
         e.preventDefault();
         if (!pick) return;
-        store.setSettings({ endpoint: endpoint.trim(), apiKey: key, endpointModels: models, models: { patch: pick, redesign: pick, final: pick } });
+        store.setSettings({ endpoint: endpoint.trim(), apiKey: key, endpointModels: models, models: { ...defaultModels(models, pick), ...(model ? { patch: pick, redesign: pick, final: pick } : {}) } });
       }}
       data-testid="setup"
     >

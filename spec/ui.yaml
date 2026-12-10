@@ -143,3 +143,7 @@ screens:
     frames: [9]
     state: no endpoint saved; the stage area holds the endpoint form; the editor already works and
       word previews show without a model
+    on open: the page's own relative v1/ is asked for its models first, with a spinner in the form's place;
+      where it answers (a deployment that forwards a model endpoint), it is saved with a model per action
+      (patch Haiku 5.5, redesign Sonnet 5.5, final Opus 5.5 where listed, else the first listed) and the
+      form never shows; where it does not, the form shows empty
