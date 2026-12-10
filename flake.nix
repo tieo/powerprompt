@@ -53,6 +53,49 @@
             runHook postInstall
           '';
         };
+        # The web client as static files: serve the folder under any host and path, with the model endpoint's
+        # OpenAI-style API reachable at the relative path v1/ beside index.html.
+        web = pkgs.stdenv.mkDerivation (finalAttrs: {
+          pname = "powerprompt-web";
+          version = "0.1.0";
+          src = pkgs.lib.fileset.toSource {
+            root = ./.;
+            # A flake's source holds only tracked files, so node_modules, dist and .syntax stay out.
+            fileset = pkgs.lib.fileset.unions [
+              ./package.json
+              ./pnpm-lock.yaml
+              ./pnpm-workspace.yaml
+              ./crates/pp-syntax/js
+              ./packages/player
+              ./packages/web
+              # The generator reads the pipeline's prompts as text.
+              ./proto/pipeline/prompts
+            ];
+          };
+          nativeBuildInputs = [
+            pkgs.nodejs
+            pkgs.pnpm
+            pkgs.pnpmConfigHook
+          ];
+          pnpmDeps = pkgs.fetchPnpmDeps {
+            inherit (finalAttrs) pname version src;
+            pnpm = pkgs.pnpm;
+            fetcherVersion = 5;
+            hash = "sha256-jajt1oRWU0fp5vkWeR00d6CQMEUn5KJuBpbYQ5pfleU=";
+          };
+          buildPhase = ''
+            runHook preBuild
+            ln -s ${self.packages.${pkgs.stdenv.hostPlatform.system}.pp-syntax-wasm} packages/web/.syntax
+            pnpm --dir packages/player run build
+            pnpm --dir packages/web run build
+            runHook postBuild
+          '';
+          installPhase = ''
+            runHook preInstall
+            cp -r packages/web/dist $out
+            runHook postInstall
+          '';
+        });
         default = self.packages.${pkgs.stdenv.hostPlatform.system}.pp-syntax-wasm;
       });
 
