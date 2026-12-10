@@ -1,0 +1,728 @@
+{
+  "notes": {
+    "pdoom-black-monday-1": [
+      "Dow Jones Industrial Average, close of 16 October 1987: 2,246.74; close of 19 October 1987: 1,738.74, a fall of 508 points or 22.6 %, the largest one-day percentage fall in its history."
+    ],
+    "pdoom-black-monday-2": [
+      "After the 1987 crash the Brady Commission (Report of the Presidential Task Force on Market Mechanisms, 1988) recommended circuit breakers. Current market-wide levels (since 2013): 7 % and 13 % falls of the S&P 500 halt trading for 15 minutes if they happen before 3:25 pm Eastern; a 20 % fall halts trading for the rest of the day. Source: SEC, Investor Bulletin on market-wide circuit breakers."
+    ],
+    "pdoom-doppelspalt": [
+      "Tonomura, Endo, Matsuda, Kawasaki, Ezawa: Demonstration of single-electron buildup of an interference pattern. American Journal of Physics 57(2), 1989. Welcher-Weg-Messung und Verlust der Interferenz: Feynman Lectures on Physics, Band III, Kapitel 1."
+    ],
+    "pdoom-heartbeat-grid": [
+      "A resting heart rate of 60 to 100 beats per minute is normal for adults (American Heart Association); 70 is a typical value. 70 × 1,440 = 100,800 beats a day; 100,800 × 365.25 × 80 ≈ 2.95 billion."
+    ],
+    "pdoom-latenz-slam": [
+      "Dean, Barroso: The Tail at Scale. Communications of the ACM 56(2), 2013. Fragt eine Anfrage 100 Server, von denen jeder in 1 % der Fälle eine Sekunde braucht, trifft 1 − 0,99 hoch 100, also rund 63 % aller Anfragen, mindestens einen langsamen."
+    ],
+    "pdoom-tiefsee-fall": [
+      "Zone boundaries: NOAA Ocean Service, \"How far does light travel in the ocean?\" and NOAA Ocean Exploration, ocean zones (epipelagic to 200 m, mesopelagic to 1,000 m, bathypelagic to 4,000 m, abyssopelagic to 6,000 m, hadal below). Challenger Deep in the Mariana Trench is the deepest known point, close to 11,000 m."
+    ]
+  },
+  "structure": {
+    "scenes": [
+      {
+        "context": {
+          "chapterLook": null,
+          "lang": null,
+          "talkLook": null
+        },
+        "elements": [
+          {
+            "id": "pdoom-black-monday-1-e1",
+            "kind": "heading",
+            "letters": [
+              12
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "pdoom-black-monday-1-e2",
+            "kind": "text",
+            "letters": [
+              15
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "pdoom-black-monday-1-e3",
+            "kind": "text",
+            "letters": [
+              21
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 1
+          },
+          {
+            "id": "pdoom-black-monday-1-e4",
+            "kind": "text",
+            "letters": [
+              7
+            ],
+            "lines": 1,
+            "look": "giant, cracked",
+            "state": 2
+          },
+          {
+            "id": "pdoom-black-monday-1-e5",
+            "kind": "text",
+            "letters": [
+              31
+            ],
+            "lines": 1,
+            "look": "small mono under the number",
+            "state": 2
+          }
+        ],
+        "file": "../../../bench/scenes/pdoom-black-monday.typ",
+        "id": "pdoom-black-monday-1",
+        "look": "a hairline price chart on bone paper with a log price axis; one orange pen point draws the line from left to right and the text rides the line as type on a path, each word appearing as the pen reaches it",
+        "states": [
+          {
+            "index": 0,
+            "look": "the pen draws the calm autumn plateau, slightly nervous"
+          },
+          {
+            "index": 1,
+            "look": "the line plunges off a cliff; the camera falls with the pen out of the bottom of the chart; the words on the line tumble after it and their letters break apart"
+          },
+          {
+            "index": 2,
+            "look": "the fall stops dead; the number slams in cracked and shakes for 0.3 s, then holds still"
+          },
+          {
+            "index": 3,
+            "look": "everything drains away except the line, which flattens into one horizontal hairline across the exact middle of the frame; the next scene starts on this line"
+          }
+        ],
+        "tier": "full"
+      },
+      {
+        "context": {
+          "chapterLook": null,
+          "lang": null,
+          "talkLook": null
+        },
+        "elements": [
+          {
+            "id": "pdoom-black-monday-2-e1",
+            "kind": "heading",
+            "letters": [
+              16
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "pdoom-black-monday-2-e2",
+            "kind": "text",
+            "letters": [
+              40
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "pdoom-black-monday-2-e3",
+            "kind": "text",
+            "letters": [
+              23
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 1
+          },
+          {
+            "id": "pdoom-black-monday-2-e4",
+            "kind": "text",
+            "letters": [
+              30
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 2
+          },
+          {
+            "id": "pdoom-black-monday-2-e5",
+            "kind": "text",
+            "letters": [
+              37
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 3
+          }
+        ],
+        "file": "../../../bench/scenes/pdoom-black-monday.typ",
+        "id": "pdoom-black-monday-2",
+        "look": "starts on the exact hairline the previous scene ended on, which becomes the 0 % level of a fence diagram; three dashed fences lie below it at −7, −13 and −20 %, spaced to scale; a falling line enters from the left each time",
+        "states": [
+          {
+            "index": 0,
+            "look": null
+          },
+          {
+            "index": 1,
+            "look": "the line runs into the first fence, throws sparks, stops; the fence glows and its label stamps on"
+          },
+          {
+            "index": 2,
+            "look": "the same against the second fence, harder"
+          },
+          {
+            "index": 3,
+            "look": "the line breaks through nothing: the third fence slams shut like a gate and the whole diagram greys out"
+          }
+        ],
+        "tier": "full"
+      },
+      {
+        "context": {
+          "chapterLook": null,
+          "lang": null,
+          "talkLook": null
+        },
+        "elements": [
+          {
+            "id": "pdoom-doppelspalt-e1",
+            "kind": "heading",
+            "letters": [
+              12
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "pdoom-doppelspalt-e2",
+            "kind": "text",
+            "letters": [
+              11
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "pdoom-doppelspalt-e3",
+            "kind": "text",
+            "letters": [
+              35
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 1
+          },
+          {
+            "id": "pdoom-doppelspalt-e4",
+            "kind": "text",
+            "letters": [
+              43
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 2
+          },
+          {
+            "id": "pdoom-doppelspalt-e5",
+            "kind": "text",
+            "letters": [
+              58
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 3
+          }
+        ],
+        "file": "../../../bench/scenes/pdoom-doppelspalt.typ",
+        "id": "pdoom-doppelspalt",
+        "look": "the whole background is a live wave field computed per pixel from two point sources at the left edge, never an image or a video: concentric ripples overlap into bright and dark fringes that keep travelling right onto a vertical screen at the right edge; the type sits in the dark between fringes and is lit only where the field is bright, so its letters shimmer with the waves",
+        "states": [
+          {
+            "index": 0,
+            "look": null
+          },
+          {
+            "index": 1,
+            "look": "single electrons land on the screen as one bright dot each, first a few per second, then faster and faster, a small counter beside the screen counting them; the dots alone slowly draw the fringes"
+          },
+          {
+            "index": 2,
+            "look": "the dots have built five clear bands on the screen; the wave field dims to a faint ghost but the bands stay"
+          },
+          {
+            "index": 3,
+            "look": "a detector lights at the upper slit: its ripples collapse, and the five bands on the screen morph into two plain blobs behind the two slits"
+          }
+        ],
+        "tier": "full"
+      },
+      {
+        "context": {
+          "chapterLook": null,
+          "lang": null,
+          "talkLook": null
+        },
+        "elements": [
+          {
+            "id": "pdoom-heartbeat-grid-e1",
+            "kind": "heading",
+            "letters": [
+              19
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "pdoom-heartbeat-grid-e2",
+            "kind": "text",
+            "letters": [
+              22
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "pdoom-heartbeat-grid-e3",
+            "kind": "text",
+            "letters": [
+              7
+            ],
+            "lines": 1,
+            "look": "big tabular digits, counting from 0",
+            "state": 1
+          },
+          {
+            "id": "pdoom-heartbeat-grid-e4",
+            "kind": "text",
+            "letters": [
+              31
+            ],
+            "lines": 1,
+            "look": "small, under the number",
+            "state": 1
+          },
+          {
+            "id": "pdoom-heartbeat-grid-e5",
+            "kind": "text",
+            "letters": [
+              7
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 2
+          },
+          {
+            "id": "pdoom-heartbeat-grid-e6",
+            "kind": "text",
+            "letters": [
+              11
+            ],
+            "lines": 1,
+            "look": "big tabular digits",
+            "state": 3
+          },
+          {
+            "id": "pdoom-heartbeat-grid-e7",
+            "kind": "text",
+            "letters": [
+              17
+            ],
+            "lines": 1,
+            "look": "small, under the number",
+            "state": 3
+          }
+        ],
+        "file": "../../../bench/scenes/pdoom-heartbeat-grid.typ",
+        "id": "pdoom-heartbeat-grid",
+        "look": "a 60 by 24 grid of 1,440 cells, one per minute of a day, each row an hour; 14 px squares with 4 px gaps on near-black, the grid filling the left two thirds; the text sits in the right third",
+        "states": [
+          {
+            "index": 0,
+            "look": "the cells light one by one in reading order, a wave running down the rows in 1.5 s; each cell pulses once like a heartbeat as it lights and keeps a faint ember"
+          },
+          {
+            "index": 1,
+            "look": "every cell now beats on its own phase so the grid shimmers; a counter in the right third counts the day's beats while the wave of beats sweeps the rows"
+          },
+          {
+            "index": 2,
+            "look": "the number leaves the right third and is spelled by the grid itself: cells inside the digit shapes burn bright orange, the others dim; no font drawn over the grid"
+          },
+          {
+            "index": 3,
+            "look": "the camera pulls back: the day's grid shrinks to one tile of a year of 365 tiles, then one row of 80 years; the counter keeps counting to the lifetime total and stops dead"
+          }
+        ],
+        "tier": "full"
+      },
+      {
+        "context": {
+          "chapterLook": null,
+          "lang": null,
+          "talkLook": null
+        },
+        "elements": [
+          {
+            "id": "pdoom-latenz-slam-e1",
+            "kind": "text",
+            "letters": [
+              6
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "pdoom-latenz-slam-e2",
+            "kind": "text",
+            "letters": [
+              3
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 1
+          },
+          {
+            "id": "pdoom-latenz-slam-e3",
+            "kind": "text",
+            "letters": [
+              4
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 2
+          },
+          {
+            "id": "pdoom-latenz-slam-e4",
+            "kind": "text",
+            "letters": [
+              13
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 3
+          },
+          {
+            "id": "pdoom-latenz-slam-e5",
+            "kind": "text",
+            "letters": [
+              4
+            ],
+            "lines": 1,
+            "look": "giant, digits on rolling drums",
+            "state": 4
+          },
+          {
+            "id": "pdoom-latenz-slam-e6",
+            "kind": "text",
+            "letters": [
+              120
+            ],
+            "lines": 1,
+            "look": "small mono footnote under the number, left aligned to its first digit",
+            "state": 4
+          }
+        ],
+        "file": "../../../bench/scenes/pdoom-latenz-slam.typ",
+        "id": "pdoom-latenz-slam",
+        "look": "black field, heavy grotesk at weight 900; each state's word slams in at full frame width within 120 ms, with a two-frame inverted flash and a 12 px shake that dies in 200 ms; the word before it shrinks to 48 px and joins a running line top left",
+        "states": [
+          {
+            "index": 0,
+            "look": null
+          },
+          {
+            "index": 1,
+            "look": null
+          },
+          {
+            "index": 2,
+            "look": null
+          },
+          {
+            "index": 3,
+            "look": "the word is too wide for the frame: it condenses its letter width in three visible steps until it fits, letters straining against both edges"
+          },
+          {
+            "index": 4,
+            "look": "the running line drops to the bottom edge; the number rolls up from 1 % like mechanical drums in 0.8 s and lands huge in signal orange"
+          }
+        ],
+        "tier": "full"
+      },
+      {
+        "context": {
+          "chapterLook": null,
+          "lang": null,
+          "talkLook": null
+        },
+        "elements": [
+          {
+            "id": "pdoom-tiefsee-fall-e1",
+            "kind": "heading",
+            "letters": [
+              10
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "pdoom-tiefsee-fall-e2",
+            "kind": "text",
+            "letters": [
+              43
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 0
+          },
+          {
+            "id": "pdoom-tiefsee-fall-e3",
+            "kind": "heading",
+            "letters": [
+              11
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 1
+          },
+          {
+            "id": "pdoom-tiefsee-fall-e4",
+            "kind": "text",
+            "letters": [
+              45
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 1
+          },
+          {
+            "id": "pdoom-tiefsee-fall-e5",
+            "kind": "heading",
+            "letters": [
+              12
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 2
+          },
+          {
+            "id": "pdoom-tiefsee-fall-e6",
+            "kind": "text",
+            "letters": [
+              36
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 2
+          },
+          {
+            "id": "pdoom-tiefsee-fall-e7",
+            "kind": "heading",
+            "letters": [
+              13
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 3
+          },
+          {
+            "id": "pdoom-tiefsee-fall-e8",
+            "kind": "text",
+            "letters": [
+              50
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 3
+          },
+          {
+            "id": "pdoom-tiefsee-fall-e9",
+            "kind": "heading",
+            "letters": [
+              5
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 4
+          },
+          {
+            "id": "pdoom-tiefsee-fall-e10",
+            "kind": "text",
+            "letters": [
+              49
+            ],
+            "lines": 1,
+            "look": null,
+            "state": 4
+          }
+        ],
+        "file": "../../../bench/scenes/pdoom-tiefsee-fall.typ",
+        "id": "pdoom-tiefsee-fall",
+        "look": "one continuous 3D camera falling straight down through the ocean that never cuts; each zone is a translucent horizontal plane the camera passes through, its name engraved on the plane in perspective so it slides towards the lens and overhead; light dies with depth, blue to black by the third zone, after that only drifting bioluminescent specks; a depth gauge on the right edge counts metres in step with the fall, never ahead of the camera; particles drift upward past the lens for parallax",
+        "states": [
+          {
+            "index": 0,
+            "look": "start just below the surface, sun shafts swaying"
+          },
+          {
+            "index": 1,
+            "look": null
+          },
+          {
+            "index": 2,
+            "look": null
+          },
+          {
+            "index": 3,
+            "look": null
+          },
+          {
+            "index": 4,
+            "look": "the fall brakes and lands on the trench floor, raising a slow silt cloud; the gauge stops on the last number; the camera tilts up and the whole column above shows as thin stacked planes"
+          }
+        ],
+        "tier": "full"
+      }
+    ]
+  },
+  "words": {
+    "pdoom-black-monday-1": {
+      "pdoom-black-monday-1-e1": [
+        "Black Monday"
+      ],
+      "pdoom-black-monday-1-e2": [
+        "19 October 1987"
+      ],
+      "pdoom-black-monday-1-e3": [
+        "508 points in one day"
+      ],
+      "pdoom-black-monday-1-e4": [
+        "−22.6 %"
+      ],
+      "pdoom-black-monday-1-e5": [
+        "Dow Jones, 2,246.74 to 1,738.74"
+      ]
+    },
+    "pdoom-black-monday-2": {
+      "pdoom-black-monday-2-e1": [
+        "Circuit breakers"
+      ],
+      "pdoom-black-monday-2-e2": [
+        "US trading pauses when the S&P 500 falls"
+      ],
+      "pdoom-black-monday-2-e3": [
+        "−7 %: a 15-minute pause"
+      ],
+      "pdoom-black-monday-2-e4": [
+        "−13 %: another 15-minute pause"
+      ],
+      "pdoom-black-monday-2-e5": [
+        "−20 %: closed for the rest of the day"
+      ]
+    },
+    "pdoom-doppelspalt": {
+      "pdoom-doppelspalt-e1": [
+        "Ein Elektron"
+      ],
+      "pdoom-doppelspalt-e2": [
+        "Zwei Spalte"
+      ],
+      "pdoom-doppelspalt-e3": [
+        "Jedes trifft an genau einer Stelle."
+      ],
+      "pdoom-doppelspalt-e4": [
+        "Zusammen ergeben sie ein Interferenzmuster."
+      ],
+      "pdoom-doppelspalt-e5": [
+        "Wer misst, durch welchen Spalt es geht, löscht das Muster."
+      ]
+    },
+    "pdoom-heartbeat-grid": {
+      "pdoom-heartbeat-grid-e1": [
+        "One cell per minute"
+      ],
+      "pdoom-heartbeat-grid-e2": [
+        "1,440 minutes in a day"
+      ],
+      "pdoom-heartbeat-grid-e3": [
+        "100,800"
+      ],
+      "pdoom-heartbeat-grid-e4": [
+        "beats in a day at 70 per minute"
+      ],
+      "pdoom-heartbeat-grid-e5": [
+        "100,800"
+      ],
+      "pdoom-heartbeat-grid-e6": [
+        "2.9 billion"
+      ],
+      "pdoom-heartbeat-grid-e7": [
+        "beats in 80 years"
+      ]
+    },
+    "pdoom-latenz-slam": {
+      "pdoom-latenz-slam-e1": [
+        "Latenz"
+      ],
+      "pdoom-latenz-slam-e2": [
+        "ist"
+      ],
+      "pdoom-latenz-slam-e3": [
+        "kein"
+      ],
+      "pdoom-latenz-slam-e4": [
+        "Durchschnitt."
+      ],
+      "pdoom-latenz-slam-e5": [
+        "63 %"
+      ],
+      "pdoom-latenz-slam-e6": [
+        "der Anfragen warten auf mindestens einen langsamen Server, wenn sie 100 Server fragen und jeder in 1 % der Fälle trödelt"
+      ]
+    },
+    "pdoom-tiefsee-fall": {
+      "pdoom-tiefsee-fall-e1": [
+        "Epipelagic"
+      ],
+      "pdoom-tiefsee-fall-e10": [
+        "6,000 m to nearly 11,000 m in the Challenger Deep"
+      ],
+      "pdoom-tiefsee-fall-e2": [
+        "0 to 200 m: enough light for photosynthesis"
+      ],
+      "pdoom-tiefsee-fall-e3": [
+        "Mesopelagic"
+      ],
+      "pdoom-tiefsee-fall-e4": [
+        "200 to 1,000 m: twilight, too dark for plants"
+      ],
+      "pdoom-tiefsee-fall-e5": [
+        "Bathypelagic"
+      ],
+      "pdoom-tiefsee-fall-e6": [
+        "1,000 to 4,000 m: no sunlight at all"
+      ],
+      "pdoom-tiefsee-fall-e7": [
+        "Abyssopelagic"
+      ],
+      "pdoom-tiefsee-fall-e8": [
+        "4,000 to 6,000 m: near freezing, crushing pressure"
+      ],
+      "pdoom-tiefsee-fall-e9": [
+        "Hadal"
+      ]
+    }
+  }
+}

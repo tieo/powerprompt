@@ -153,12 +153,16 @@ await import(${JSON.stringify(relative(work, join(root, 'measure/agent-render.mj
   return run;
 }
 
-// A usage limit ends the loop: every scene after it would only record the same refusal.
+// A usage limit or a missing sign-in ends the loop: every scene after it would only record the same refusal,
+// and the exit code says so, since a run file with a cli error is no result.
+let failed = 0;
 outer: for (let k = 1; k <= RUNS; k++)
   for (const scene of SCENES.filter((s) => !only.length || only.includes(s.id))) {
     const run = await one(scene, k);
-    if (/hit your .*limit/i.test(run.parseError || '')) {
+    if (run.parseError?.startsWith('cli error')) failed++;
+    if (/hit your .*limit|not logged in/i.test(run.parseError || '')) {
       console.error(`stopped: ${run.parseError}`);
       break outer;
     }
   }
+if (failed) process.exitCode = 1;
