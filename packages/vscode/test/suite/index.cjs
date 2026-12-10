@@ -149,6 +149,29 @@ exports.run = async function run() {
       },
     ],
     [
+      'move cursor to another scene: the client times each move by its own cursor move',
+      async () => {
+        const doc = textEditor().document;
+        const f = await preview();
+        const truetime = lineOf(doc, 'a single horizontal interval bar') + 1;
+        const ntp = lineOf(doc, 'a hierarchy builds top down') - 3;
+        await cursorTo(truetime);
+        await until(async () => /^Scene truetime/.test(await label()), 'stage on truetime');
+        await f.evaluate(() => (window.pp.metrics.moveMs.length = 0));
+        const wall = [];
+        for (let i = 0; i < 6; i++) {
+          const t0 = Date.now();
+          await cursorTo(i % 2 ? truetime : ntp);
+          await until(async () => (await f.evaluate(() => window.pp.metrics.moveMs.length)) > i, 'the player stood on the other scene', 10_000);
+          wall.push(Date.now() - t0);
+        }
+        const ms = (await f.evaluate(() => window.pp.metrics.moveMs)).map(Math.round);
+        // The client's own measure of each move fits inside the time this test waited for it.
+        ms.forEach((m, i) => assert.ok(m <= wall[i] + 20, `move ${i}: the client measured ${m} ms, the test waited ${wall[i]} ms`));
+        log(`    scene changes by cursor: ${ms.join(' ')} ms (the test waited ${wall.join(' ')} ms)`);
+      },
+    ],
+    [
       'select text: the stage follows the selection start, either direction',
       async () => {
         const doc = textEditor().document;

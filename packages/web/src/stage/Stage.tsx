@@ -9,6 +9,7 @@ import { duration, modelName } from '../model/format';
 import type { SceneUpdate } from '../model/updates';
 import { CircleDashed, CircleX, LoaderCircle, TriangleAlert } from '../ui/icons';
 import { usePlayer } from './PlayerFrame';
+import { sameSpot } from '../model/locate';
 import { StageSync } from './sync';
 
 const W = 1280;
@@ -92,15 +93,19 @@ export function useLive(store: Store) {
         if (ms > 100) console.warn(`words reached the stage after ${Math.round(ms)} ms`);
       }
       // The cursor may have moved while the model went in; the spot to show is the one wanted now.
-      const moved = !docChanged && !resultsChanged && store.moveAt > 0;
-      const asked = moved && askedAt.current >= store.moveAt ? askedAt.current : performance.now();
-      await s.show(store.get().spot);
-      if (moved) {
+      // This move's own time, taken now: show() resolves once the player stands on the spot wanted last, which a
+      // later move's effect awaits as well.
+      const movedAt = !docChanged && !resultsChanged ? store.moveAt : 0;
+      if (movedAt > 0) store.moveAt = 0;
+      const want = store.get().spot;
+      const asked = movedAt > 0 && askedAt.current >= movedAt ? askedAt.current : performance.now();
+      await s.show(want);
+      // A move a later one overtook has no time of its own to report.
+      if (movedAt > 0 && sameSpot(s.spot, want)) {
         // From the cursor move to the player standing on the new step, split at the moment the stage asked the player.
         const end = performance.now();
-        const ms = end - store.moveAt;
-        store.metrics.moveSplit.push({ render: asked - store.moveAt, player: end - asked });
-        store.moveAt = 0;
+        const ms = end - movedAt;
+        store.metrics.moveSplit.push({ render: asked - movedAt, player: end - asked });
         store.metrics.moveMs.push(ms);
         if (ms > 100) console.warn(`the stage reached the cursor after ${Math.round(ms)} ms`);
       }
