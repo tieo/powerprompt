@@ -558,3 +558,16 @@ input.inp:focus { outline: none; border-color: var(--acc); }
 
 .dd > [role="dialog"], .pop > [role="dialog"], .menu > [role="dialog"], .dlg [role="dialog"] { outline: none; }
 .dd:focus-visible, .pop:focus-visible { outline: none; }
+
+/* ---- Report a problem ---- */
+.report .rp-state { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 14px; }
+.report .rp-state > svg { flex: none; }
+.report .rp-state .ok { color: var(--ok); }
+.report .rp-state .err { color: var(--err); }
+.report .rp-state .acc { color: var(--acc); }
+.report .rp-state code { font: 600 13px var(--mono); }
+.report .rp-state .msg { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.report .rp-note { display: flex; align-items: center; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.report .rp-note .inp { flex: 1; min-width: 180px; }
+.report .rp-note.sent { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.report .rp-note .msg.err { flex-basis: 100%; color: var(--err); font-size: 12px; }

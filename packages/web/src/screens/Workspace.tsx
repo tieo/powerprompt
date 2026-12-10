@@ -45,6 +45,9 @@ function useSettled<T>(v: T, ms: number): T {
   return s;
 }
 
+/** The preview's layout from the pane's own box, less its padding (16 px each side, 16 px below). */
+export const paneLayout = (box: { width: number; height: number }, steps: number, others: number) => previewLayout(box.width - 32, box.height - 16, steps, others);
+
 export const Workspace = memo(function Workspace({ store }: { store: Store }) {
   const [bodyRef, body] = useBox<HTMLDivElement>();
   const chosen = useApp(store, (s) => s.settings.editorWidth);
@@ -99,8 +102,7 @@ function Preview({ store }: { store: Store }) {
   const thumbsDoc = useSettled(good, 300);
   const thumbsResults = useSettled(results, 300);
   const scene = good.scenes.find((s) => s.id === spot?.scene);
-  const padded = { width: box.width - 32, height: box.height - 16 };
-  const L = previewLayout(padded.width, padded.height, scene?.states ?? 0, good.scenes.length - 1);
+  const L = paneLayout(box, scene?.states ?? 0, good.scenes.length - 1);
   if (!endpoint && !good.scenes.length)
     return (
       <div className="pv center" ref={ref}>

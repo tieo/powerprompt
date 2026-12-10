@@ -8,7 +8,21 @@ import { fixtureLink } from './fixtures/link';
 import { fixtureOf } from './fixtures/states';
 import { createGenerator } from './generate';
 import { browserCompute, browserHost } from './generate/host';
+import { startChecks } from './report/checks';
+import { startReporting } from './report/report';
+import { replayStore } from './report/replay';
+import type { Snapshot } from './report/state';
+import { watch } from './report/watch';
 import './styles/app.css';
+
+// First, so an error while the page starts is reported too.
+void startReporting();
+
+/** Every event carries this store's state, its changes become steps, and the layout checks watch its screen. */
+function report(store: Store) {
+  watch(store);
+  startChecks(store);
+}
 
 // ?fixture=working,problem shows those states on the measured talk and leaves this browser's own talk and settings
 // alone; ?talk=example opens the measured talk; otherwise the talk last open comes back, and on a first visit the example talk.
@@ -36,6 +50,17 @@ function endpointGenerator(store: Store) {
 
 async function start() {
   const root = createRoot(document.getElementById('root')!);
+  // ?replay: the state of a report (test/replay.mjs puts it in window.__ppReplay before the page loads).
+  if (q.has('replay')) {
+    const snap = (window as unknown as { __ppReplay?: Snapshot }).__ppReplay;
+    if (!snap?.state) throw new Error('?replay without a report state in window.__ppReplay');
+    const { store, after } = replayStore(snap);
+    (window as unknown as { pp: Store }).pp = store;
+    report(store);
+    root.render(<App store={store} talks={null} />);
+    setTimeout(() => after(store), 300);
+    return;
+  }
   if (fixture != null) {
     const f = fixtureOf(fixture.split(','));
     // ?line=155 puts the cursor on that source line.
@@ -49,6 +74,7 @@ async function start() {
     const link = q.get('link');
     if (link) store.setLink(fixtureLink(link));
     (window as unknown as { pp: Store }).pp = store;
+    report(store);
     root.render(<App store={store} talks={null} />);
     // ?screen=overview|present, ?open=menu|palette|settings|scenes and ?problem=<id> open those once the stage is there.
     const screen = q.get('screen');
@@ -76,6 +102,7 @@ async function start() {
   }
   talks.watch();
   (window as unknown as { pp: Store }).pp = store;
+  report(store);
   root.render(<App store={store} talks={talks} />);
 }
 

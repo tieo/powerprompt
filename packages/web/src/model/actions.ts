@@ -9,7 +9,7 @@ export type ActionId =
   | 'present' | 'open-on-phone' | 'final-generation'
   | 'export-pdf' | 'export-pptx' | 'export-confluence' | 'export-docs'
   | 'endpoint' | 'models' | 'auto-updates' | 'spend'
-  | 'shortcuts' | 'help';
+  | 'shortcuts' | 'help' | 'report';
 
 export type Icon =
   | 'file-plus' | 'folder-open' | 'save' | 'pencil' | 'upload' | 'download'
@@ -17,7 +17,7 @@ export type Icon =
   | 'grid' | 'sun'
   | 'right' | 'left' | 'refresh' | 'sparkles' | 'history' | 'warn' | 'stop'
   | 'play' | 'qr' | 'file-down' | 'slides' | 'book' | 'file-text'
-  | 'plug' | 'layers' | 'timer' | 'coins' | 'keyboard' | 'help';
+  | 'plug' | 'layers' | 'timer' | 'coins' | 'keyboard' | 'help' | 'flag';
 
 export interface ActionDef {
   id: ActionId;
@@ -100,6 +100,7 @@ export const GROUPS: { name: string; actions: ActionDef[] }[] = [
     actions: [
       { id: 'shortcuts', icon: 'keyboard', label: 'Keyboard shortcuts', keys: 'Ctrl /' },
       { id: 'help', icon: 'help', label: 'Help', keys: 'F1' },
+      { id: 'report', icon: 'flag', label: 'Report a problem', keys: 'Ctrl Alt P' },
     ],
   },
 ];

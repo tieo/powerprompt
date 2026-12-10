@@ -4,6 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPlayer, type Player, type SceneResult, type StateEvent } from '@powerprompt/player';
 import type { Document } from '@powerprompt/syntax';
 import { LIBS } from './libs';
+import { reporter } from '../report/report';
+
+/** Every player on the page by its host element, so Report a problem can picture the one on stage. */
+export const players = new Map<HTMLElement, Player>();
 
 /** The player's frame, served beside the page (vite.config.ts), relative so any base path works. */
 export const FRAME_URL = './player-frame.html';
@@ -26,7 +30,8 @@ export function usePlayer(
   useEffect(() => {
     const f = first.current;
     if (!f.doc.scenes.length) return;
-    const p = createPlayer(host.current!, {
+    const el = host.current!;
+    const p = createPlayer(el, {
       doc: f.doc,
       results: f.results,
       libs: libsFor(f.results),
@@ -37,11 +42,24 @@ export function usePlayer(
     });
     p.frame.tabIndex = -1;
     const off = p.on('state', (e) => onState.current?.(e));
-    const offFault = p.on('fault', (e) => console.warn('scene code failed', e.scene, e.phase, e.message));
+    const offFault = p.on('fault', (e) => {
+      console.warn('scene code failed', e.scene, e.phase, e.message);
+      // Every player on the page runs the same scene code: one event per fault, not one per thumbnail.
+      reporter.once(`fault:${e.scene}:${e.phase}:${e.message}`, {
+        kind: 'player',
+        message: `scene code failed: ${e.message}`.slice(0, 300),
+        fingerprint: ['player', 'fault', e.scene, e.phase],
+        tags: { fault: e.phase, scene: e.scene },
+        data: { fault: { scene: e.scene, phase: e.phase, message: e.message } },
+      });
+    });
     let alive = true;
-    p.ready.then(() => alive && setPlayer(p)).catch((e) => console.error('player did not start', e));
+    players.set(el, p);
+    // A player destroyed before it started (its element went first) was not meant to start.
+    p.ready.then(() => alive && setPlayer(p)).catch((e) => alive && console.error('player did not start', e));
     return () => {
       alive = false;
+      players.delete(el);
       off();
       offFault();
       p.destroy();

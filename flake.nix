@@ -81,11 +81,13 @@
             inherit (finalAttrs) pname version src;
             pnpm = pkgs.pnpm;
             fetcherVersion = 5;
-            hash = "sha256-jajt1oRWU0fp5vkWeR00d6CQMEUn5KJuBpbYQ5pfleU=";
+            hash = "sha256-FAfeypYuewwLvehHU4VhW2ZU9QyDUY/e40Jc4uczpfQ=";
           };
           buildPhase = ''
             runHook preBuild
             ln -s ${self.packages.${pkgs.stdenv.hostPlatform.system}.pp-syntax-wasm} packages/web/.syntax
+            # The commit every error report names (src/report).
+            export PP_BUILD=${self.rev or self.dirtyRev or "unknown"}
             pnpm --dir packages/player run build
             pnpm --dir packages/web run build
             runHook postBuild

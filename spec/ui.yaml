@@ -206,3 +206,55 @@ screens:
       where it answers (a deployment that forwards a model endpoint), it is saved with a model per action
       (patch Haiku 5.5, redesign Sonnet 5.5, final Opus 5.5 where listed, else the first listed) and the
       form never shows; where it does not, the form shows empty
+
+  report-problem:
+    where: a small dialog from Report a problem (menu, Help group, Ctrl+Alt+P); the menu row shows "off" and is
+      disabled where the deployment has no reporting (no report.json)
+    states:
+      sending: a spinner and "Sending"; the report left at the click, before the dialog drew
+      sent: a check and "Sent · <first 8 characters of the report's id>", a Copy button beside it that copies the whole
+        id; the note field under it
+      failed: an error icon and the transport's own message, Try again
+      note sent: the note field gives way to the note as sent, with a check
+    inputs:
+      Report a problem, Ctrl+Alt+P: sends the report at once (state, the last 100 steps, the stage's picture, the
+        layout's boxes) and opens the dialog in sending, then sent or failed
+      type in the note field: the note only
+      Enter in the note field, Send note: sends the note as feedback on that report; note sent
+      click Copy: the whole id on the clipboard; the button shows a check for 2 s
+      click Try again: sends the same report again; sending
+      Esc, Close, click outside: closes; a note not sent is dropped, the report stays sent
+
+reporting:
+  where to: the Sentry browser SDK sends to the DSN in report.json beside index.html ({"dsn": "..."}); without the
+    file (or without a dsn in it) nothing is sent, nothing is thrown, the console says once that reporting is off
+  sent: uncaught errors, unhandled rejections, every console.error, the player frame's faults (scene code failed,
+    player did not start), the layout checks below, and Report a problem
+  every event:
+    tags: build (git sha at build), screen, overlay, viewport (WxH), dpr, zoom (visualViewport.scale), browser
+    state: contexts.state.state.value; the store's state (name, source, cursor, spot, results as id, hash and
+      length, updates, problems, settings without the API key, spend, screen, overlay, link) beside the measured
+      boxes (window, visual viewport, top bar, body, editor, preview pane, stage, strip, rail, the editor's
+      lines in view with their line number, height and text length); GlitchTip keeps no attachments, so it rides in
+      the event
+    steps: the last 100 breadcrumbs, the app's own (an edit as its length and line, cursor moves with scene and
+      step, screen and overlay changes, update rounds, stage moves, layout readings on resize and zoom, folder sync
+      states) merged with the SDK's (clicks, console, fetch) by time
+  layout checks:
+    when: once layout has settled after load, on window resize, on zoom (visualViewport resize), and every 5 s idle
+    once: each kind reports once per page load
+    kinds:
+      editor-line-tall: a drawn .cm-line more than 6 line heights tall with under 200 characters; carries its line
+        number, height, line height, text length, and the line's computed padding-left, text-indent and width
+      editor-gap: a .cm-gap (lines CodeMirror has not drawn) inside the editor's visible box
+      editor-blank: the editor's visible box holds source text but no drawn line with text
+      overflow: the stage, the step strip or the scene row reaching beyond the preview pane, or the page wider than
+        the window (scrolling sideways)
+      missing-strip: no step strip while the layout model gives it a width (a scene of two or more steps)
+      missing-rail: no scene row while the layout model gives it tiles
+      growing: a box of the app growing in 8 or more rounds in a row within 2 s while the window keeps its size
+        (a size read from content feeding back)
+    numbers: every layout event carries the pane, stage, strip, rail and editor boxes, settings.editorWidth, the
+      layout model's own result, and the scene and step on stage
+  replay: node test/browser.mjs run test/replay.mjs <event.json> opens the client with the event's state at its
+    viewport, dpr and zoom and saves a screenshot beside the file

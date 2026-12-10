@@ -18,11 +18,18 @@ through a relative `v1` endpoint (OpenAI compatible) unless the settings name an
 | `src/storage` | a talk as files (`<name>.typ` and `.powerprompt/`), on disk through the File System Access API, in IndexedDB, as a zip |
 | `src/fixtures` | the measured talk from `mocks/web/data.json` and the states generation and checks will produce later |
 | `src/playground` | every component in every state (`playground.html`) |
+| `src/report` | error reporting to GlitchTip with the Sentry SDK, the layout checks, the app's steps as breadcrumbs, Report a problem, and the replay of a report's state |
 
 A talk opened from a folder or saved to one stays synced with it where the browser has folder access (Chromium):
 `src/app/talk.ts` writes the changed files about 1 s after the last change and takes `<name>.typ` changed outside
 into the editor (`FileSystemObserver` where the browser has it, else a check every 2 s while the tab shows); what a
 read of the file means is `reconcile` in `src/model/sync.ts`. Elsewhere the talk stays in IndexedDB with zips.
+
+Errors and wrong layouts report themselves (spec/ui.yaml, reporting) to the DSN in an optional `report.json` beside
+`index.html` (`{"dsn": "https://<key>@<glitchtip host>/<project>"}`); without one nothing is sent and the Sentry SDK is
+never fetched. Each event carries the app's state in Sentry's state context (`contexts.state.state.value`), and
+`node test/browser.mjs run test/replay.mjs <event.json>` opens the built client in that state at the reported window
+size and saves a screenshot beside the file. The build names its commit from `PP_BUILD` or git.
 
 Generation plugs in through `Generator` in `src/model/generate.ts`: `store.generator` runs a scene's patch or
 redesign and answers with its result, cost and time. Without one, scenes that need a model stay out of date.

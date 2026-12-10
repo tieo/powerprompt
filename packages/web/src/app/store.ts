@@ -15,7 +15,7 @@ import { currentResults, type StoredTalk, type Version } from '../storage/files'
 import type { FolderLink } from '../model/sync';
 
 export type Screen = 'workspace' | 'overview' | 'present' | 'versions';
-export type Overlay = null | 'link' | 'menu' | 'palette' | 'settings' | 'scenes' | 'rename' | 'replace' | 'regenerate' | 'updates' | 'spend' | 'final';
+export type Overlay = null | 'link' | 'menu' | 'palette' | 'settings' | 'scenes' | 'rename' | 'replace' | 'regenerate' | 'updates' | 'spend' | 'final' | 'report';
 
 export interface EditorApi {
   moveCursor(offset: number): void;
@@ -476,7 +476,7 @@ export class Store {
   }
 }
 
-function shiftTimes(u: Updates, by: number): Updates {
+export function shiftTimes(u: Updates, by: number): Updates {
   if (!by) return u;
   const scenes: Updates['scenes'] = {};
   for (const [id, x] of Object.entries(u.scenes))

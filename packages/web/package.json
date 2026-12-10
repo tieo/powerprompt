@@ -23,6 +23,7 @@
     "@lezer/highlight": "^1.2.5",
     "@powerprompt/player": "workspace:*",
     "@powerprompt/syntax": "workspace:*",
+    "@sentry/browser": "^11.23.0",
     "codemirror-lang-typst": "^0.6.0",
     "fflate": "^0.8.3",
     "flubber": "^0.4.2",

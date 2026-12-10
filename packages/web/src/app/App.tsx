@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { X } from 'lucide-react';
 import { Button, Dialog, Form, Heading, Input, Label, Modal, ModalOverlay, TextField } from 'react-aria-components';
 import { Menu, type Actions } from '../chrome/Menu';
+import { Report } from '../chrome/Report';
+import { reportProblem } from '../report/problem';
+import { reporter } from '../report/report';
 import { TopBar } from '../chrome/TopBar';
 import { byKeys, keyOf, type ActionId } from '../model/actions';
 import { modelName, money } from '../model/format';
@@ -30,6 +33,7 @@ export function useActions(store: Store, talks: Talks | null): Actions {
   const screen = useApp(store, (x) => x.screen);
   const versions = useApp(store, (x) => x.versions);
   const runs = useApp(store, (x) => x.runs);
+  const reporting = useSyncExternalStore(reporter.subscribe, () => reporter.status);
   return useMemo(() => {
     const s = { good, spot, updates, problems, settings, spend, screen, versions };
     const has = s.good.scenes.length > 0;
@@ -70,12 +74,20 @@ export function useActions(store: Store, talks: Talks | null): Actions {
       spend: () => store.open('spend'),
       shortcuts: () => store.open('menu'),
       help: null,
+      report:
+        reporting === 'on'
+          ? () => {
+              void reportProblem(store);
+              store.open('report');
+            }
+          : null,
     };
     const value = (id: ActionId): string | null => {
       if (id === 'theme') return shownTheme(s.settings.theme, matchMedia('(prefers-color-scheme: dark)').matches) === 'dark' ? 'Dark' : 'Light';
       if (id === 'endpoint') return s.settings.endpoint || 'none';
       if (id === 'auto-updates') return s.settings.auto ? `${money(s.settings.dailyLimitUsd)} a day` : 'off';
       if (id === 'spend') return money(s.spend.usd);
+      if (id === 'report' && reporting === 'off') return 'off';
       // What a run would use and cost, from the talk's own runs or the measured seed values.
       const m = s.settings.models;
       if (id === 'regenerate' && m.redesign) {
@@ -90,7 +102,7 @@ export function useActions(store: Store, talks: Talks | null): Actions {
       return null;
     };
     return { run: (id) => run[id]?.(), enabled: (id) => !!run[id], value };
-  }, [good, spot, updates, problems, settings, spend, screen, versions, runs, store, talks]);
+  }, [good, spot, updates, problems, settings, spend, screen, versions, runs, reporting, store, talks]);
 }
 
 export function App({ store, talks }: { store: Store; talks: Talks | null }) {
@@ -170,6 +182,7 @@ export function App({ store, talks }: { store: Store; talks: Talks | null }) {
       <Spend store={store} />
       <FinalGeneration store={store} />
       <Rename store={store} />
+      <Report store={store} />
       <Replace store={store} talks={talks} />
       <StorageError store={store} />
       {dropping && <div className="dropzone" aria-hidden />}

@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -9,10 +10,12 @@ import {
   CircleStop,
   CircleX,
   Coins,
+  Copy,
   Download,
   FileDown,
   FilePlus,
   FileText,
+  Flag,
   FolderOpen,
   History,
   Keyboard,
@@ -71,9 +74,10 @@ export const ACTION_ICON: Record<Icon, LucideIcon> = {
   coins: Coins,
   keyboard: Keyboard,
   help: CircleHelp,
+  flag: Flag,
 };
 
-export { ChevronDown, CircleCheck, CircleDashed, CircleX, LoaderCircle, TriangleAlert };
+export { Check, ChevronDown, CircleCheck, CircleDashed, CircleX, Copy, LoaderCircle, TriangleAlert };
 
 /** The app icon (assets/icon/icon.svg). */
 export function Logo({ size = 20 }: { size?: number }) {

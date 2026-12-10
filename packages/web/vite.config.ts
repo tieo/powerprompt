@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { frameHtml } from '@powerprompt/player';
 
@@ -22,12 +23,26 @@ function playerFrame(): Plugin {
   };
 }
 
+/** The commit the client is built from, for every error report: PP_BUILD where the build sets it (the Nix build has no
+ *  .git), else git's own, marked dirty when the tree has changes. */
+function buildId(): string {
+  if (process.env.PP_BUILD) return process.env.PP_BUILD;
+  const git = (...a: string[]) => execFileSync('git', a, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  try {
+    const sha = git('rev-parse', 'HEAD');
+    return git('status', '--porcelain', '--', '.', '../player').length ? `${sha}-dirty` : sha;
+  } catch {
+    return 'dev';
+  }
+}
+
 const syntax = fileURLToPath(new URL('./.syntax/', import.meta.url));
 
 export default defineConfig(({ mode }) => ({
   // Relative URLs only, so the build runs under any host name and base path.
   base: './',
   plugins: [react(), playerFrame()],
+  define: { __BUILD__: JSON.stringify(buildId()) },
   resolve: {
     // The parser's wasm build (scripts/syntax.mjs); Node reads the wasm from disk, browsers fetch it next to the module.
     alias: { '@powerprompt/syntax': syntax + (mode === 'test' ? 'node.js' : 'index.js') },
