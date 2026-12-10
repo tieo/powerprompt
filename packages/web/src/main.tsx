@@ -58,7 +58,8 @@ async function start() {
   }
   // A first visit opens the example talk with its finished scenes, so the app shows what it makes before anything is
   // written; the talk last open replaces it, and New talk in the menu starts an empty one.
-  const store = new Store({ talk: EXAMPLE, storage });
+  // The example's leading // lines tag it for the measurement runs (tier, sources, tags); a reader has no use for them.
+  const store = new Store({ talk: { ...EXAMPLE, source: EXAMPLE.source.replace(/^(\/\/[^\n]*\n([ \t]+[^\n]*\n)*)+\n*/, '') }, storage });
   store.generator = endpointGenerator(store);
   const talks = new Talks(store);
   if (q.get('talk') !== 'example') await talks.restore();
