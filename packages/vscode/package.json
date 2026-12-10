@@ -19,6 +19,12 @@
         "displayName": "powerprompt Preview",
         "selector": [{ "filenamePattern": "*.typ" }],
         "priority": "option"
+      },
+      {
+        "viewType": "powerprompt.script",
+        "displayName": "powerprompt Script (UI)",
+        "selector": [{ "filenamePattern": "*.typ" }],
+        "priority": "option"
       }
     ],
     "commands": [
@@ -27,6 +33,18 @@
         "title": "Open Preview to the Side",
         "category": "powerprompt",
         "icon": "$(open-preview)"
+      },
+      {
+        "command": "powerprompt.editAsUi",
+        "title": "Edit in the Script (UI)",
+        "category": "powerprompt",
+        "icon": "$(layers)"
+      },
+      {
+        "command": "powerprompt.editAsText",
+        "title": "Edit as Text",
+        "category": "powerprompt",
+        "icon": "$(code)"
       }
     ],
     "menus": {
@@ -34,6 +52,11 @@
         {
           "command": "powerprompt.openPreview",
           "when": "resourceExtname == .typ && activeCustomEditorId != powerprompt.preview",
+          "group": "navigation"
+        },
+        {
+          "command": "powerprompt.editAsUi",
+          "when": "resourceExtname == .typ && activeCustomEditorId != powerprompt.script",
           "group": "navigation"
         }
       ],

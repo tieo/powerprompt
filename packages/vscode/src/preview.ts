@@ -7,6 +7,8 @@ import type { FromWebview, ToWebview } from '../../web/src/host/protocol';
 import { chat, messageOf, type Models } from './lm';
 
 export const VIEW_TYPE = 'powerprompt.preview';
+/** The talk edited in the script (UI) beside its preview, in place of VS Code's text editor. */
+export const SCRIPT_TYPE = 'powerprompt.script';
 /** Settings keys the client keeps are stored in VS Code's global state under this prefix. */
 const SETTING = 'client:';
 /** How long the webview's script may take to answer before the preview shows that it did not start. */
@@ -20,6 +22,8 @@ export class PreviewProvider implements vscode.CustomTextEditorProvider {
     private context: vscode.ExtensionContext,
     private models: Models,
     private log: vscode.LogOutputChannel,
+    /** `script`: the script beside the preview; `preview`: the preview alone. */
+    private layout: 'script' | 'preview' = 'preview',
   ) {}
 
   resolveCustomTextEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel): void {
@@ -73,6 +77,7 @@ export class PreviewProvider implements vscode.CustomTextEditorProvider {
               settings: this.settings(),
               // A frame's navigation never reaches the webview's resource loader, so the frame is srcdoc.
               frameUrl: null,
+              layout: this.layout,
             });
             post({ type: 'models', models: this.models.state });
             return;
@@ -95,6 +100,24 @@ export class PreviewProvider implements vscode.CustomTextEditorProvider {
               return void vscode.commands.executeCommand('actions.find');
             }
             return void vscode.commands.executeCommand(m.command);
+          case 'edit': {
+            if (m.source === document.getText()) return;
+            // One edit over the part that changed, so VS Code's undo steps and the text editor's cursor stay sensible.
+            const old = document.getText();
+            let a = 0;
+            while (a < old.length && a < m.source.length && old[a] === m.source[a]) a++;
+            let b = 0;
+            while (b < old.length - a && b < m.source.length - a && old[old.length - 1 - b] === m.source[m.source.length - 1 - b]) b++;
+            const edit = new vscode.WorkspaceEdit();
+            edit.replace(document.uri, new vscode.Range(document.positionAt(a), document.positionAt(old.length - b)), m.source.slice(a, m.source.length - b));
+            if (!(await vscode.workspace.applyEdit(edit))) {
+              this.log.error(`${document.uri.fsPath}: the script's edit was not applied`);
+              post({ type: 'source', source: document.getText(), cursor: cursor(), dirty: document.isDirty });
+            }
+            return;
+          }
+          case 'edit-as-text':
+            return void vscode.commands.executeCommand('powerprompt.editAsText', document.uri);
           case 'store':
             try {
               await writeTalkFiles(document.uri, m.files);

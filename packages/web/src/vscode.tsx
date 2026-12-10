@@ -36,7 +36,6 @@ window.addEventListener('unhandledrejection', (e) => failed(e.reason));
 /** VS Code's color theme, read off the classes it puts on the body. */
 const vscodeTheme = (): 'dark' | 'light' => (document.body.classList.contains('vscode-light') || document.body.classList.contains('vscode-high-contrast-light') ? 'light' : 'dark');
 
-const HOST: AppHost = { side: null, keys: ['save', 'undo', 'redo'], rename: false, theme: false };
 
 async function start() {
   const init = await bridge.next('init', { type: 'ready' });
@@ -51,6 +50,9 @@ async function start() {
   new MutationObserver(() => store.setSettings({ theme: vscodeTheme() })).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
   store.editor = bridge.editor();
+  store.editAsText = () => bridge.post({ type: 'edit-as-text' });
+  // The script beside the preview where the talk was opened to edit; the preview alone beside VS Code's text editor.
+  const host: AppHost = { side: init.layout === 'script' ? undefined : null, keys: ['save', 'undo', 'redo'], rename: false, theme: false };
   store.generator = createGenerator({
     source: (() => {
       const s = bridge.source(() => store.get().access ?? access);
@@ -94,7 +96,7 @@ async function start() {
 
   (window as unknown as { pp: Store }).pp = store;
   root.dataset.started = '1';
-  createRoot(root).render(<App store={store} talks={null} host={HOST} />);
+  createRoot(root).render(<App store={store} talks={null} host={host} />);
 }
 
 start().catch(failed);

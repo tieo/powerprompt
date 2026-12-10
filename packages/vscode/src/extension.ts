@@ -3,16 +3,39 @@
 // a Remote SSH host included, or locally.
 import * as vscode from 'vscode';
 import { Models } from './lm';
-import { PreviewProvider, VIEW_TYPE } from './preview';
+import { PreviewProvider, SCRIPT_TYPE, VIEW_TYPE } from './preview';
 
 export function activate(context: vscode.ExtensionContext) {
   const log = vscode.window.createOutputChannel('powerprompt', { log: true });
   const models = new Models();
   const provider = new PreviewProvider(context, models, log);
+  const script = new PreviewProvider(context, models, log, 'script');
+  const target = (uri?: vscode.Uri) => uri ?? vscode.window.activeTextEditor?.document.uri ?? activeCustomUri();
   context.subscriptions.push(
     log,
     models,
     vscode.window.registerCustomEditorProvider(VIEW_TYPE, provider, { webviewOptions: { retainContextWhenHidden: true } }),
+    vscode.window.registerCustomEditorProvider(SCRIPT_TYPE, script, { webviewOptions: { retainContextWhenHidden: true } }),
+    // UI: the talk in the script beside its preview, in the column it is in.
+    vscode.commands.registerCommand('powerprompt.editAsUi', async (uri?: vscode.Uri) => {
+      const t = target(uri);
+      if (!t) return void vscode.window.showWarningMessage('Open a .typ talk first.');
+      const col = vscode.window.activeTextEditor?.viewColumn ?? vscode.ViewColumn.Active;
+      // The preview beside it shows the same as the script's own right side, so it closes.
+      const side = provider.panels.get(t.toString());
+      side?.dispose();
+      await vscode.commands.executeCommand('vscode.openWith', t, SCRIPT_TYPE, { viewColumn: col });
+    }),
+    // Text: VS Code's own text editor on the talk, with the preview beside it.
+    vscode.commands.registerCommand('powerprompt.editAsText', async (uri?: vscode.Uri) => {
+      const t = target(uri);
+      if (!t) return;
+      const panel = script.panels.get(t.toString());
+      const col = panel?.viewColumn ?? vscode.ViewColumn.Active;
+      await vscode.commands.executeCommand('vscode.openWith', t, 'default', { viewColumn: col });
+      panel?.dispose();
+      await vscode.commands.executeCommand('vscode.openWith', t, VIEW_TYPE, { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true });
+    }),
     vscode.commands.registerCommand('powerprompt.openPreview', async (uri?: vscode.Uri) => {
       const target = uri ?? vscode.window.activeTextEditor?.document.uri;
       if (!target) return void vscode.window.showWarningMessage('Open a .typ talk first.');
@@ -23,7 +46,13 @@ export function activate(context: vscode.ExtensionContext) {
   );
   void models.refresh();
   // What the end-to-end tests read; nothing else uses it.
-  return { provider, models };
+  return { provider, script, models };
 }
 
 export function deactivate() {}
+
+/** The talk of the custom editor in front, where no text editor is active. */
+function activeCustomUri(): vscode.Uri | undefined {
+  const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+  return input instanceof vscode.TabInputCustom ? input.uri : undefined;
+}

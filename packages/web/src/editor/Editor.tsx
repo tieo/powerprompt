@@ -45,9 +45,9 @@ export function Editor({ store }: { store: Store }) {
       },
       // A new talk starts with its own undo history.
       setText: (text) => v.setState(EditorState.create({ doc: text, extensions })),
-      replace: (text) => {
+      replace: (text, typing) => {
         const c = replacement(v.state.doc.toString(), text);
-        if (c) v.dispatch({ changes: c, userEvent: 'input.replace' });
+        if (c) v.dispatch({ changes: c, userEvent: typing ? 'input.type' : 'input.replace' });
       },
       undo: () => void undo(v),
       redo: () => void redo(v),

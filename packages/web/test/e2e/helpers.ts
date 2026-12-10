@@ -1,9 +1,17 @@
 import { expect, type Page } from '@playwright/test';
 
 /** Opens the client on a fixture (or the stored talk with `{ talk: 'example' }`) and waits for the stage. */
-export async function open(page: Page, query: Record<string, string> = { fixture: '' }) {
+export async function open(page: Page, query: Record<string, string> = { fixture: '' }, edit: 'text' | 'ui' = 'text') {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
+  // The tests of the source editor edit as Text; the script's own tests open in UI.
+  await page.addInitScript((m) => {
+    // Init scripts run in every frame; the player's frames are sandboxed without storage.
+    if (window.top !== window) return;
+    const k = 'powerprompt.settings';
+    const v = JSON.parse(localStorage.getItem(k) ?? '{}');
+    localStorage.setItem(k, JSON.stringify({ ...v, editMode: m }));
+  }, edit);
   await page.goto('./?' + new URLSearchParams(query).toString());
   await expect(page.getByTestId('stage')).toBeVisible();
   // The stage's player has started; until then a move waits for it, which the timing checks are not about.

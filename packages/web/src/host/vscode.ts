@@ -100,9 +100,9 @@ export class Bridge {
   editor(): EditorApi {
     return {
       moveCursor: (offset) => this.post({ type: 'move', offset }),
-      // The preview never replaces the document's text; a talk opened in VS Code is a file VS Code opened.
+      // A new talk is a file VS Code opens; the script's edits go to the document as edits.
       setText: () => {},
-      replace: () => {},
+      replace: (source) => this.post({ type: 'edit', source }),
       undo: () => this.post({ type: 'command', command: 'undo' }),
       redo: () => this.post({ type: 'command', command: 'redo' }),
       find: () => this.post({ type: 'command', command: 'find' }),

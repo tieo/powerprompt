@@ -22,6 +22,8 @@ export type ToWebview =
       settings: Record<string, string>;
       /** The player's frame as a URL; null: the frame is srcdoc, the only way a webview's frame can load it. */
       frameUrl: string | null;
+      /** `script`: the talk edited in the UI beside the preview; `preview`: only the preview, beside VS Code's text editor. */
+      layout?: 'script' | 'preview';
     }
   /** The document changed (typing, undo, a git checkout); `cursor` where a text editor on it has one. */
   | { type: 'source'; source: string; cursor: number | null; dirty: boolean }
@@ -42,6 +44,10 @@ export type FromWebview =
   /** Move the text editor's cursor to the offset and reveal it. */
   | { type: 'move'; offset: number }
   | { type: 'command'; command: 'undo' | 'redo' | 'save' | 'find' }
+  /** The script changed the talk: the document's whole new text, applied as one edit. */
+  | { type: 'edit'; source: string }
+  /** Text in the script's Text / UI switch: the talk reopens in VS Code's text editor with the preview beside it. */
+  | { type: 'edit-as-text' }
   | { type: 'store'; files: TalkFiles }
   | { type: 'setting'; key: string; value: string }
   | { type: 'models-refresh' }

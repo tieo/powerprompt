@@ -31,6 +31,7 @@ const lineOf = (doc, text) => {
   return doc.positionAt(i).line;
 };
 const textEditor = () => vscode.window.visibleTextEditors.find((e) => e.document.uri.fsPath === TALK.fsPath);
+const scriptTabs = () => vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === 'powerprompt.script'));
 const previewTabs = () => vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType === 'powerprompt.preview'));
 const versions = (scene) => {
   const dir = path.join(DIR, '.powerprompt/scenes', scene);
@@ -328,6 +329,36 @@ exports.run = async function run() {
         await f.locator('[data-testid=stage]').press('Control+s');
         await until(() => !doc.isDirty, 'the document saved');
         assert.match(fs.readFileSync(TALK.fsPath, 'utf8'), /the bar shrinks slowly/);
+      },
+    ],
+    [
+      'Edit in the Script (UI): the script with the preview in the text editor’s column; typing in it edits the document',
+      async () => {
+        await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(TALK), vscode.ViewColumn.One);
+        await vscode.commands.executeCommand('powerprompt.editAsUi', TALK);
+        await until(() => scriptTabs().length === 1, 'a script tab');
+        await until(() => previewTabs().length === 0, 'the preview beside it closed');
+        const f = await until(async () => {
+          for (const fr of page.frames()) if (await fr.locator('.sc-script').count().catch(() => 0)) return fr;
+        }, 'the script shows');
+        await f.evaluate(() => window.pp.goTo({ scene: 'truetime', step: 1 }));
+        const field = f.locator('.sc-row.cur textarea').last();
+        await field.click();
+        await field.press('End');
+        await field.pressSequentially(' Really.');
+        const doc = (await vscode.workspace.openTextDocument(TALK));
+        await until(() => doc.getText().includes('then commit. Really.'), 'the document holds the typing');
+        await shot('script');
+      },
+    ],
+    [
+      'Text in the script’s switch: VS Code’s text editor on the talk with the preview beside it',
+      async () => {
+        const f = await until(async () => {
+          for (const fr of page.frames()) if (await fr.locator('.sc-script').count().catch(() => 0)) return fr;
+        }, 'the script shows');
+        await f.getByRole('radio', { name: 'Text' }).click();
+        await until(() => scriptTabs().length === 0 && !!textEditor() && previewTabs().length === 1, 'text editor and preview');
       },
     ],
     [

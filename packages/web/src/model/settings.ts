@@ -17,6 +17,10 @@ export interface Settings {
   theme: Theme;
   /** Editor width in px; null: the default share of the window. */
   editorWidth: number | null;
+  /** How the left part edits the talk: the source text, or the script of steps and their words. */
+  editMode: 'text' | 'ui';
+  /** Whether the script shows each step's picture beside its words. */
+  pictures: boolean;
 }
 
 /** What was spent today in this browser, against the daily limit. */
@@ -34,6 +38,8 @@ export const DEFAULTS: Settings = {
   dailyLimitUsd: 0.5,
   theme: 'system',
   editorWidth: null,
+  editMode: 'ui',
+  pictures: true,
 };
 
 const KEY = 'powerprompt.settings';
@@ -82,9 +88,10 @@ export function saveSpend(store: Pick<Storage, 'setItem'> | null, s: Spend) {
 export const underLimit = (s: Settings, spend: Spend) => spend.usd < s.dailyLimitUsd;
 
 /** Editor share of the window: 35 %, at least 440 and at most 720 px, and never more than the window leaves. */
-export function editorWidth(windowWidth: number, chosen: number | null): number {
-  const w = chosen ?? Math.round(Math.min(720, Math.max(440, windowWidth * 0.35)));
-  return Math.round(Math.max(280, Math.min(w, windowWidth - 360)));
+export function editorWidth(windowWidth: number, chosen: number | null, pictures = false): number {
+  // Words with a picture beside them need the wider default.
+  const w = chosen ?? (pictures ? Math.round(Math.min(860, Math.max(560, windowWidth * 0.45))) : Math.round(Math.min(720, Math.max(440, windowWidth * 0.35))));
+  return Math.round(Math.max(280, Math.min(w, windowWidth - (pictures && chosen == null ? 480 : 360))));
 }
 
 /** The scheme on screen: the chosen one, else the system's. */

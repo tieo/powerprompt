@@ -26,15 +26,15 @@ export function Toolbar({ store }: { store: Store }) {
       {spot && <SceneList store={store} label={spot.scene} index={k + 1} total={order.length} />}
       <div className="spacer" />
       <Tip text="Shows every result of this scene (Alt V)">
-        <Button className="btn ghost" isDisabled={!versions} onPress={() => store.show('versions')}>
+        <Button className="btn ghost" aria-label="Versions" isDisabled={!versions} onPress={() => store.show('versions')}>
           <History size={15} aria-hidden />
-          Versions
+          <span className="lbl">Versions</span>
         </Button>
       </Tip>
       <span className="split">
-        <Button className="btn" isDisabled={!canRun || !spot} onPress={() => spot && store.updateNow([spot.scene], 'redesign')}>
+        <Button className="btn" aria-label="Regenerate" isDisabled={!canRun || !spot} onPress={() => spot && store.updateNow([spot.scene], 'redesign')}>
           <RefreshCw size={14} aria-hidden />
-          Regenerate
+          <span className="lbl">Regenerate</span>
         </Button>
         <Button ref={chevron} className={`btn${regen ? ' on' : ''}`} isDisabled={!canRun || !spot} aria-label="Regenerate with a choice of scope, way and model" onPress={() => store.open(regen ? null : 'regenerate')}>
           {model ? modelName(model) : 'Model'}

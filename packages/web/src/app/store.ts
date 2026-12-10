@@ -21,8 +21,9 @@ export type Overlay = null | 'link' | 'menu' | 'palette' | 'settings' | 'scenes'
 export interface EditorApi {
   moveCursor(offset: number): void;
   setText(text: string): void;
-  /** Replaces the text as one edit: the cursor keeps its place, undo brings the text before back. */
-  replace(text: string): void;
+  /** Replaces the text as one edit: the cursor keeps its place, undo brings the text before back. `typing` joins it
+   *  with the edits just before it into one undo step, as keystrokes are. */
+  replace(text: string, typing?: boolean): void;
   undo(): void;
   redo(): void;
   find(): void;
@@ -78,6 +79,8 @@ export class Store {
   private state: AppState;
   private listeners = new Set<() => void>();
   editor: EditorApi | null = null;
+  /** Where Text in the edit pane's switch goes when the host keeps the text itself (VS Code); null on the web. */
+  editAsText: (() => void) | null = null;
   generator: Generator | null = null;
   /** Asks the host for its models again (Retry in the models' state); null where the endpoint in settings serves. */
   refreshModels: (() => void) | null = null;
