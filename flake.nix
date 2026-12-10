@@ -68,6 +68,8 @@
               ./crates/pp-syntax/js
               ./packages/player
               ./packages/web
+              # The lockfile lists the extension's dependencies too; pnpm installs only with every workspace package.
+              ./packages/vscode/package.json
               # The generator reads the pipeline's prompts as text.
               ./proto/pipeline/prompts
             ];
@@ -81,7 +83,7 @@
             inherit (finalAttrs) pname version src;
             pnpm = pkgs.pnpm;
             fetcherVersion = 5;
-            hash = "sha256-FAfeypYuewwLvehHU4VhW2ZU9QyDUY/e40Jc4uczpfQ=";
+            hash = "sha256-yJU/UoWarnlijrLTMh1IJBH7HLhoh7ggsnM9KiMNG20=";
           };
           buildPhase = ''
             runHook preBuild
@@ -95,6 +97,45 @@
           installPhase = ''
             runHook preInstall
             cp -r packages/web/dist $out
+            runHook postInstall
+          '';
+        });
+        # The VS Code extension as a .vsix (powerprompt.vsix in the output): install it with "Install from VSIX…".
+        vscode-extension = pkgs.stdenv.mkDerivation (finalAttrs: {
+          pname = "powerprompt-vscode";
+          version = "0.1.0";
+          src = pkgs.lib.fileset.toSource {
+            root = ./.;
+            fileset = pkgs.lib.fileset.unions [
+              ./package.json
+              ./pnpm-lock.yaml
+              ./pnpm-workspace.yaml
+              ./LICENSE
+              ./crates/pp-syntax/js
+              ./packages/player
+              ./packages/web
+              ./packages/vscode
+              ./proto/pipeline/prompts
+            ];
+          };
+          nativeBuildInputs = [
+            pkgs.nodejs
+            pkgs.pnpm
+            pkgs.pnpmConfigHook
+            pkgs.vsce
+          ];
+          inherit (self.packages.${pkgs.stdenv.hostPlatform.system}.web) pnpmDeps;
+          buildPhase = ''
+            runHook preBuild
+            ln -s ${self.packages.${pkgs.stdenv.hostPlatform.system}.pp-syntax-wasm} packages/web/.syntax
+            pnpm --dir packages/player run build
+            pnpm --dir packages/vscode run build
+            (cd packages/vscode && vsce package --no-dependencies --out powerprompt.vsix)
+            runHook postBuild
+          '';
+          installPhase = ''
+            runHook preInstall
+            install -Dm644 packages/vscode/powerprompt.vsix $out/powerprompt.vsix
             runHook postInstall
           '';
         });

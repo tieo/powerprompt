@@ -1,0 +1,13 @@
+{
+  "name": "powerprompt-stub-lm",
+  "displayName": "Stub language models for powerprompt's tests",
+  "version": "0.0.0",
+  "publisher": "tieo",
+  "private": true,
+  "engines": { "vscode": "^1.106.0" },
+  "main": "./extension.cjs",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "languageModelChatProviders": [{ "vendor": "stub", "displayName": "Stub" }]
+  }
+}

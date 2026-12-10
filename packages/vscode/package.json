@@ -1,0 +1,58 @@
+{
+  "name": "powerprompt",
+  "displayName": "powerprompt",
+  "description": "Presentations written as source: the live preview of a .typ talk beside VS Code's editor, generated through the models VS Code offers",
+  "version": "0.1.0",
+  "publisher": "tieo",
+  "license": "MIT",
+  "private": true,
+  "repository": { "type": "git", "url": "https://github.com/tieo/powerprompt" },
+  "engines": { "vscode": "^1.106.0" },
+  "categories": ["Visualization", "Other"],
+  "extensionKind": ["workspace", "ui"],
+  "main": "./dist/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "powerprompt.preview",
+        "displayName": "powerprompt Preview",
+        "selector": [{ "filenamePattern": "*.typ" }],
+        "priority": "option"
+      }
+    ],
+    "commands": [
+      {
+        "command": "powerprompt.openPreview",
+        "title": "Open Preview to the Side",
+        "category": "powerprompt",
+        "icon": "$(open-preview)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "powerprompt.openPreview",
+          "when": "resourceExtname == .typ && activeCustomEditorId != powerprompt.preview",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        { "command": "powerprompt.openPreview", "when": "resourceExtname == .typ" }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "node test/run.mjs",
+    "package": "node scripts/build.mjs && vsce package --no-dependencies --out powerprompt.vsix"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/vscode": "~1.106.0",
+    "@vscode/test-electron": "^2.5.2",
+    "esbuild": "^0.27.0",
+    "typescript": "5.9.3"
+  }
+}
