@@ -124,6 +124,7 @@ kbd{font:500 11px/1 "JetBrains Mono","DejaVu Sans Mono",monospace;color:var(--mu
 .scn{position:relative;overflow:hidden;background:#F4F1EA}
 .scn iframe{position:absolute;left:0;top:0;width:1280px;height:720px;border:0;transform-origin:0 0;pointer-events:none;background:#F4F1EA}
 .ov{position:absolute;pointer-events:none}
+.ov.mk{visibility:hidden;left:0;top:0}
 .ov.box{border:2px dashed var(--prob);border-radius:4px}
 .ov.box.cut{border-right:0;border-radius:4px 0 0 4px}
 .ov.edge{width:4px;background:var(--prob)}
@@ -456,10 +457,42 @@ const scn = (id, step, w, fx = "", restyle = "") => `<div class="scn" data-id="$
 function mountScenes(root) {
   root.querySelectorAll(".scn").forEach((el) => {
     const w = +el.dataset.w; const f = document.createElement("iframe");
-    f.setAttribute("sandbox", ""); f.setAttribute("tabindex", "-1"); f.setAttribute("title", el.dataset.id);
+    // same origin, no scripts: the mock reads the boxes the scene draws to place its problem marks
+    f.setAttribute("sandbox", "allow-same-origin"); f.setAttribute("tabindex", "-1"); f.setAttribute("title", el.dataset.id);
     f.style.transform = `scale(${w / 1280})`;
+    f.addEventListener("load", () => {
+      const d = f.contentDocument; if (!d) return;
+      // the static result is each animation's end state, so the marks and the drawing agree
+      d.getAnimations().forEach((a) => { try { a.finish(); } catch (e) { a.pause(); } });
+      placeMarks(el, d);
+    });
     f.srcdoc = sceneDoc(el.dataset.id, +el.dataset.step, el.dataset.fx, el.dataset.rs);
     el.append(f);
+  });
+}
+
+function placeMarks(scnEl, d) {
+  const wrap = scnEl.parentElement, k = +scnEl.dataset.w / 1280;
+  if (!wrap.querySelector(".mk")) return;
+  const px = (v) => (v * k).toFixed(1) + "px";
+  const byText = (t) => [...d.querySelectorAll("text,tspan,div,span")].find((e) => e.textContent.trim() === t && ![...e.children].some((c) => c.textContent.trim() === t));
+  wrap.querySelectorAll("[data-ring]").forEach((ring) => {
+    const lab = byText(ring.dataset.ring); if (!lab) return;
+    const r = lab.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, rad = Math.max(r.width, r.height) / 2 + 12;
+    Object.assign(ring.style, { left: px(cx - rad), top: px(cy - rad), width: px(rad * 2), height: px(rad * 2), visibility: "visible" });
+    const chip = wrap.querySelector(`[data-ringchip="${ring.dataset.ring}"]`);
+    // the chip sits left of the ring, where the ruler carries no label
+    if (chip) Object.assign(chip.style, { left: (cx - rad) * k - chip.offsetWidth - 6 + "px", top: cy * k - chip.offsetHeight / 2 + "px", visibility: "visible" });
+  });
+  wrap.querySelectorAll("[data-cut]").forEach((box) => {
+    const e = d.getElementById(box.dataset.cut); if (!e) return;
+    const r = e.getBoundingClientRect(), x = r.left - 6, y = r.top - 6, h = r.height + 12;
+    Object.assign(box.style, { left: px(x), top: px(y), width: px(1280 - x), height: px(h), visibility: "visible" });
+    const edge = wrap.querySelector(`[data-edge="${box.dataset.cut}"]`);
+    if (edge) Object.assign(edge.style, { left: "auto", right: "0px", top: px(y - 8), height: px(h + 16), visibility: "visible" });
+    const chip = wrap.querySelector(`[data-cutchip="${box.dataset.cut}"]`);
+    if (chip) Object.assign(chip.style, { left: "auto", right: px(10), visibility: "visible" });
+    if (chip) chip.style.top = (y + h) * k + 6 + "px";
   });
 }
 
@@ -586,12 +619,11 @@ function stageOverlays(scene, W, fx) {
   const k = W / 1280; let ov = "";
   if (fx.gen && fx.gen[scene] != null) ov += `<div class="ov state"><span class="tag">${ring(fx.gen[scene])}updating</span></div>`;
   if (fx.prob && fx.prob[scene]) {
-    const P = (x) => (x * k).toFixed(1) + "px";
-    ov += `<div class="ov box cut" style="left:${P(996)};top:${P(320)};width:${P(284)};height:${P(42)}"></div>`;
-    ov += `<div class="ov edge" style="right:0;top:${P(312)};height:${P(58)}"></div>`;
-    ov += `<div class="ov tagw" style="right:${P(10)};top:${P(372)}"><span class="tag solid">${ic("scissors")}cut off</span></div>`;
-    ov += `<div class="ov circ" style="left:${P(462)};top:${P(658)};width:${P(56)};height:${P(56)}"></div>`;
-    ov += `<div class="ov tagw" style="left:${P(530)};top:${P(668)}"><span class="tag solid">${ic("alert")}not in source</span></div>`;
+    // placed by placeMarks from the boxes the scene actually draws
+    ov += `<div class="ov box cut mk" data-cut="clocks-gps-e4"></div><div class="ov edge mk" data-edge="clocks-gps-e4"></div>`;
+    ov += `<div class="ov tagw mk" data-cutchip="clocks-gps-e4"><span class="tag solid">${ic("scissors")}cut off</span></div>`;
+    ov += `<div class="ov circ mk" data-ring="-7"></div>`;
+    ov += `<div class="ov tagw mk" data-ringchip="-7"><span class="tag solid">${ic("alert")}not in source</span></div>`;
   }
   return ov;
 }
