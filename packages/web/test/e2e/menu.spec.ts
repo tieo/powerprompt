@@ -62,8 +62,9 @@ test('hover a row: highlights it, no tooltip', async ({ page }) => {
   await expect(page.getByRole('tooltip')).toHaveCount(0);
 });
 
-test('actions that need generation are listed but off', async ({ page }) => {
+test('actions not built yet are listed but off; generation actions are on', async ({ page }) => {
   await open(page, { fixture: '', line: '155' });
   await page.keyboard.press('Control+K');
-  for (const name of ['Export to PDF', 'Versions', 'Final generation']) await expect(page.getByRole('menuitem', { name: new RegExp(name) })).toHaveAttribute('aria-disabled', 'true');
+  for (const name of ['Export to PDF', 'Open on phone']) await expect(page.getByRole('menuitem', { name: new RegExp(name) })).toHaveAttribute('aria-disabled', 'true');
+  for (const name of ['Versions', 'Final generation', 'Spend', 'Regenerate with model']) await expect(page.getByRole('menuitem', { name: new RegExp(name) })).not.toHaveAttribute('aria-disabled', 'true');
 });

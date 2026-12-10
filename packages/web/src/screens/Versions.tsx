@@ -144,7 +144,7 @@ function Column({ title, v, doc, scene, step, results, action }: { title: string
         <div className="spacer" />
         {action}
       </div>
-      <span className="stg big">
+      <span className="stg cmpframe">
         <Still doc={doc} results={results} scene={scene} step={step} width={496} />
       </span>
       <dl className="facts">

@@ -97,7 +97,7 @@ export const FIXTURES: Record<string, Fixture> = {
     cursorLine: 149,
     updates: {
       cause: 'Scene look',
-      scenes: { truetime: { phase: 'stale', due: null }, gps: { phase: 'stale', due: null } },
+      scenes: { truetime: { phase: 'stale', due: null, why: 'scene look' }, gps: { phase: 'stale', due: null, why: 'element look' } },
     },
   },
   fresh: { fresh: true },
@@ -137,7 +137,7 @@ export function fixtureOf(names: string[]): Fixture {
 
 // Versions of gps: two earlier patches from the measured edit history and runs of other models. The other models'
 // results are the measured Haiku result restyled, with made-up scores and costs, to show the comparison.
-const at = (d: number) => new Date(Date.UTC(2026, 11, d, 10)).toISOString();
+const at = (d: number) => new Date(Date.UTC(2026, 10, d, 10)).toISOString();
 const restyle = (css: string): Version['result'] => ({ ...gps, css: gps.css + '\n' + css });
 FIXTURES.versions = {
   cursorLine: 42,

@@ -17,6 +17,11 @@ export default {
     `${full}&screen=present`,
     '?fixture=fresh',
     '?fixture=limit',
+    '?fixture=limit&open=updates',
+    `${full}&line=42&open=regenerate`,
+    `${full}&open=spend`,
+    `${full}&open=final`,
+    '?fixture=versions&screen=versions',
   ],
   waitFor: '.app',
   before: async (page) => {
@@ -30,7 +35,7 @@ export default {
     ['.pres .cur', '.pres .side'],
     ['.pres .stg.big', '.pres .side'],
   ],
-  siblings: ['.pv > *', '.rail .row > *', '.strip > *', '.cards > *', '.top > *', '.sh > *', '.menu .cols > *'],
-  cutAllowed: '.mbtn .nm, .ssel .nm, .tn .nm, .card .nm, .cst, .menu .it .lbl, .menu .it .val, .stchip .msg, .stchip .est, .rad .id, .chl .l, .pres .sn, .slist .nm, .cm-line',
+  siblings: ['.vside > *', '.cmp > *', '.vmain > *', '.pv > *', '.rail .row > *', '.strip > *', '.cards > *', '.top > *', '.sh > *', '.menu .cols > *'],
+  cutAllowed: '.br .nm, .rw .k, .rw .n, .vit .t, .mbtn .nm, .ssel .nm, .tn .nm, .card .nm, .cst, .menu .it .lbl, .menu .it .val, .stchip .msg, .stchip .est, .rad .id, .chl .l, .pres .sn, .slist .nm, .cm-line',
   hold: `${full}&line=42`,
 };

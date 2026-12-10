@@ -172,10 +172,13 @@ test('click the scene name: the scene list, filterable, Enter jumps', async ({ p
   await expect.poll(() => spot(page)).toEqual({ scene: 'leap-end', step: 0 });
 });
 
-test('Versions and the regenerate model menu wait for generation; Regenerate without an endpoint stays off', async ({ page }) => {
-  await open(page, { fixture: '', line: '150' });
-  await expect(page.getByRole('button', { name: 'Versions' })).toBeDisabled();
+test('without an endpoint Regenerate and its model menu stay off', async ({ page }) => {
+  await page.goto('./?fixture=fresh');
+  await expect(page.getByTestId('setup')).toBeVisible();
+  await page.evaluate(() => (window as any).pp.edit('#scene[\n  #state[One]\n]', 0));
+  await expect(page.getByTestId('stage')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Regenerate', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Regenerate with a choice of scope, way and model' })).toBeDisabled();
 });
 
 test('click Regenerate: redesigns the scene', async ({ page }) => {
