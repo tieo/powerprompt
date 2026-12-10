@@ -1,0 +1,843 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>powerprompt web client, direction E</title>
+<style>
+/* ---------- mock shell ---------- */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#1d1f23;color:#d5d8dd;font:14px/1.4 "IBM Plex Sans","Segoe UI",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+#view{position:fixed;inset:0;overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;
+  background-color:#1d1f23;background-image:radial-gradient(#2c2f35 1px,transparent 1px);background-size:24px 24px}
+#view.drag{cursor:grabbing}
+#canvas{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+#canvas.anim{transition:transform .32s cubic-bezier(.3,.7,.2,1)}
+.frame{position:absolute;pointer-events:none}
+.frame>.app{box-shadow:0 0 0 1px #34373d,0 24px 60px rgba(0,0,0,.45)}
+.cap{position:absolute;left:0;top:calc(100% + 22px);width:100%;font-size:26px;line-height:1.3;color:#aeb3ba}
+.cap b{color:#eef0f2;font-weight:600;margin-right:10px}
+#bar{position:fixed;left:12px;right:12px;top:12px;display:flex;gap:10px;align-items:center;z-index:5;pointer-events:none}
+#chips{display:flex;gap:6px;flex-wrap:wrap;pointer-events:auto}
+.chip{border:1px solid #3a3e45;background:#26292e;color:#c9cdd3;border-radius:999px;padding:5px 11px;font:500 12.5px/1 "IBM Plex Sans",system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.chip:hover{border-color:#5a606a}
+.chip.on{background:#e8eaed;color:#15171a;border-color:#e8eaed}
+.chip i{font-style:normal;color:#9da2aa;margin-right:5px}
+.chip.on i{color:#4a4e55}
+#zoom{margin-left:auto;display:flex;gap:4px;align-items:center;pointer-events:auto;background:#26292e;border:1px solid #3a3e45;border-radius:10px;padding:3px}
+#zoom button{width:30px;height:30px;border:0;background:transparent;color:#c9cdd3;border-radius:7px;display:grid;place-items:center;cursor:pointer}
+#zoom button:hover{background:#33373d}
+#zoom span{font:500 12px/1 "JetBrains Mono","DejaVu Sans Mono",monospace;color:#9aa0a8;min-width:44px;text-align:center}
+#mcap{display:none}
+@media (max-width:699px){
+  #bar{top:8px;left:0;right:0}
+  #chips{flex-wrap:nowrap;overflow-x:auto;padding:0 8px;scrollbar-width:none}
+  #chips::-webkit-scrollbar{display:none}
+  #zoom{display:none}
+  .cap{display:none}
+  #mcap{display:block;position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:#1d1f23;border-top:1px solid #30333a;font-size:13px;color:#aeb3ba;z-index:5}
+  #mcap b{color:#eef0f2;margin-right:6px}
+}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ---------- app chrome ---------- */
+.app{position:relative;overflow:hidden;font:13px/1.45 "IBM Plex Sans","Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+.dark{--bg:#0f1114;--panel:#15181c;--raised:#1b1f24;--hover:#22272d;--line:#252a30;--line2:#353b44;--fg:#e3e6ea;--mut:#a3aab3;--faint:#858c96;
+  --acc:#35b6c4;--acc-ink:#062428;--acc-soft:rgba(53,182,196,.14);--prob:#ff6f7d;--prob-solid:#c8243a;--prob-soft:rgba(255,97,112,.13);--ok:#56c48d;
+  --k:#86b4ff;--s:#a3d39c;--l:#d2a8ff;--c:#8a919b;--p:#e2bb6f;--shadow:0 18px 50px rgba(0,0,0,.55),0 0 0 1px #2c3138}
+.light{--bg:#eef0f3;--panel:#ffffff;--raised:#ffffff;--hover:#f1f3f5;--line:#e2e5e9;--line2:#c9ced5;--fg:#15181c;--mut:#555d69;--faint:#6c7480;
+  --acc:#0a6c78;--acc-ink:#ffffff;--acc-soft:rgba(10,108,120,.1);--prob:#c41f36;--prob-solid:#c41f36;--prob-soft:rgba(212,41,63,.09);--ok:#16733f;
+  --k:#2456c4;--s:#2e7a36;--l:#8238c9;--c:#6c7480;--p:#956400;--shadow:0 18px 50px rgba(20,30,40,.18),0 0 0 1px #d9dde2}
+.mono{font-family:"JetBrains Mono","DejaVu Sans Mono",ui-monospace,monospace}
+.btn{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--mut);font:500 13px/1 "IBM Plex Sans",system-ui,sans-serif;white-space:nowrap}
+.btn.line{border-color:var(--line2);color:var(--fg)}
+.btn.pri{background:var(--acc);color:var(--acc-ink);font-weight:600}
+.btn.pri[disabled]{background:var(--line);color:var(--faint)}
+.btn.sm{height:26px;padding:0 9px;font-size:12px;gap:5px}
+.btn.icon{width:32px;padding:0;justify-content:center}
+.btn svg.i{width:15px;height:15px}
+kbd{font:500 11px/1 "JetBrains Mono","DejaVu Sans Mono",monospace;color:var(--mut);border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;padding:2px 5px;background:transparent;white-space:nowrap}
+.split{display:inline-flex;border:1px solid var(--line2);border-radius:7px}
+.split .btn{height:30px;border-radius:0;color:var(--fg)}
+.split .btn+.btn{border-left:1px solid var(--line2);color:var(--mut)}
+
+.top{height:48px;display:flex;align-items:center;gap:6px;padding:0 10px 0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.top .logo{width:22px;height:22px;margin-right:6px}
+.top .talk{font-weight:600;font-size:13.5px;color:var(--fg);margin-left:8px}
+.top .saved{color:var(--faint);display:inline-flex}
+.top .grow{flex:1}
+.menubtn{color:var(--fg)}
+.menubtn.open{background:var(--hover)}
+
+.ws{display:grid;height:calc(100% - 48px)}
+.ed{background:var(--panel);border-right:1px solid var(--line);overflow:hidden;padding:8px 12px 12px 8px;font:13px/21px "JetBrains Mono","DejaVu Sans Mono",monospace}
+.edin{height:100%;overflow:hidden}
+.ln{display:grid;grid-template-columns:18px 34px 1fr;min-height:21px;position:relative}
+.ln .gm{display:flex;justify-content:center;padding-top:3px;position:relative}
+.ln.ins .gm::before{content:"";position:absolute;left:1px;top:0;bottom:0;width:2px;background:var(--acc);opacity:.55}
+.ln.ins.first .gm::before{top:5px}.ln.ins.last .gm::before{bottom:5px}
+.ln .no{color:var(--faint);text-align:right;padding-right:14px;font-size:12px}
+.ln .tx{white-space:pre-wrap;word-break:break-word;padding-right:18px;color:var(--fg)}
+.ln.cur::after{content:"";position:absolute;left:-8px;right:0;top:0;bottom:0;background:var(--hover);z-index:0}
+.ln>span{position:relative;z-index:1}
+.ln.cur .no{color:var(--fg)}
+.ln.edited .tx{box-shadow:inset 2px 0 0 var(--acc)}
+.t-k{color:var(--k)}.t-s{color:var(--s)}.t-l{color:var(--l)}.t-c{color:var(--c)}.t-p{color:var(--p)}.t-b{color:var(--mut)}.t-h{color:var(--fg);font-weight:700}
+.wavy{text-decoration:underline wavy var(--prob);text-underline-offset:4px;text-decoration-thickness:1.5px}
+.caret{display:inline-block;width:2px;height:16px;background:var(--acc);vertical-align:-3px;margin-left:1px}
+.gm .dot{width:8px;height:8px;border-radius:50%;background:var(--prob);margin-top:3px}
+.gm svg.i{width:14px;height:14px}
+.ring{width:14px;height:14px;flex:none}
+.ring circle{fill:none;stroke-width:3}
+.ring .bg{stroke:var(--line2)}.ring .fg{stroke:var(--acc);stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%}
+.tag{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 7px;border-radius:5px;font:600 11.5px/1 "IBM Plex Sans",system-ui,sans-serif;vertical-align:1px;margin-left:10px;white-space:nowrap}
+.tag svg.i{width:12px;height:12px}
+.tag.prob{background:var(--prob-soft);color:var(--prob)}
+.tag.solid{background:var(--prob-solid);color:#fff}
+.tag.work{background:var(--acc-soft);color:var(--acc)}
+.tag.ok{color:var(--ok)}
+
+.pv{display:flex;flex-direction:column;padding:0 24px;min-width:0}
+.pv-mid{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0}
+.tbar{height:52px;flex:none;display:flex;align-items:center;gap:12px}
+.tbar .grow{flex:1}
+.region{flex:none;display:flex;gap:12px;margin-top:14px}
+.region.col{flex-direction:column;gap:14px}
+.region .trow{display:flex;gap:12px}
+.region{overflow:hidden;padding:2px}
+.region.col .stnotes{padding:0;flex:1}
+.stt{flex:none;display:flex;flex-direction:column;min-height:0}
+.stt.on b{color:var(--acc)}
+.stt .scn{border-radius:4px;box-shadow:0 0 0 1px var(--line)}
+.stt.on .scn{box-shadow:0 0 0 2px var(--acc)}
+.stl{display:grid;grid-template-columns:22px 1fr;gap:8px;margin-top:8px;min-height:0}
+.stl .no{width:22px;height:22px;border-radius:5px;display:grid;place-items:center;font:600 12px/1 "JetBrains Mono","DejaVu Sans Mono",monospace;color:var(--mut);box-shadow:inset 0 0 0 1px var(--line2)}
+.stt.on .stl .no{background:var(--acc);color:var(--acc-ink);box-shadow:none}
+.stl b{display:block;font-weight:600;font-size:12.5px;line-height:18px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stl .lk{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;line-height:17px;color:var(--mut)}
+.stl .lk svg.i{width:12px;height:12px;vertical-align:-2px;margin-right:4px;color:var(--faint)}
+.stl .tag{margin:6px 6px 0 0}
+.stnotes{flex:1;min-width:0;padding:0 0 0 8px;display:flex;flex-direction:column;min-height:0}
+.stnotes .h{display:flex;align-items:center;gap:6px;font-weight:600;font-size:12.5px;color:var(--mut);margin-bottom:6px}
+.stnotes p{margin:0;font-size:13px;line-height:20px;color:var(--fg);display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+.stagewrap{position:relative;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.scn{position:relative;overflow:hidden;background:#F4F1EA}
+.scn iframe{position:absolute;left:0;top:0;width:1280px;height:720px;border:0;transform-origin:0 0;pointer-events:none;background:#F4F1EA}
+.ov{position:absolute;pointer-events:none}
+.ov.box{border:2px dashed var(--prob);border-radius:4px}
+.ov.box.cut{border-right:0;border-radius:4px 0 0 4px}
+.ov.edge{width:4px;background:var(--prob)}
+.ov.circ{border:2px solid var(--prob);border-radius:50%}
+.ov.tagw{display:flex}
+.ov.tagw .tag{margin:0}
+.ov.state{right:10px;top:10px}
+.ov.state .tag{background:rgba(15,17,20,.82);color:#e3e6ea;margin:0;height:24px;padding:0 9px;font-size:12px}
+.sbar{display:flex;align-items:center;gap:12px;margin-top:12px;min-height:32px}
+.sname{font:500 13px/1 "JetBrains Mono","DejaVu Sans Mono",monospace;color:var(--fg)}
+.steps{display:flex;align-items:center;gap:4px}
+.steps .st{width:22px;height:6px;border-radius:3px;background:var(--line2)}
+.steps .st.past{background:var(--faint)}
+.steps .st.on{background:var(--acc)}
+.steps .n{font:500 12px/1 "JetBrains Mono","DejaVu Sans Mono",monospace;color:var(--mut);margin-left:6px}
+.sbar .grow{flex:1}
+.nav{display:inline-flex;align-items:center;gap:2px;color:var(--mut)}
+.nav .btn{width:26px;height:26px;padding:0;justify-content:center}
+
+.strip{height:58px;flex:none;display:flex;align-items:center;gap:14px;border-top:1px solid var(--line)}
+.segs{flex:1;display:flex;gap:10px;align-items:center}
+.segs .ch{display:flex;gap:3px;flex:var(--n)}
+.seg{flex:1;height:6px;border-radius:3px;background:var(--line2)}
+.seg.cur{background:var(--fg);height:10px}
+.seg.gen{background:linear-gradient(90deg,var(--acc) calc(var(--p) * 100%),var(--acc-soft) 0)}
+.seg.prob{box-shadow:0 0 0 2px var(--prob)}
+.seg.fail{background:var(--prob)}
+.seg.done{background:var(--ok)}
+.strip .pos{font:500 12px/1 "JetBrains Mono","DejaVu Sans Mono",monospace;color:var(--mut)}
+
+/* menu = palette */
+.menu{position:absolute;left:44px;top:52px;width:800px;background:var(--raised);border-radius:12px;box-shadow:var(--shadow);overflow:hidden;z-index:3}
+.menu .q{height:50px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line);font-size:15px;color:var(--fg)}
+.menu .q .ph{color:var(--faint)}
+.menu .q .grow{flex:1}
+.menu .cols{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;padding:10px 12px 12px}
+.menu h4{margin:10px 10px 4px;font:600 12px/1 "IBM Plex Sans",system-ui,sans-serif;color:var(--mut)}
+.mi{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;color:var(--fg);white-space:nowrap}
+.mi svg.i{color:var(--mut);width:15px;height:15px}
+.mi .v{margin-left:auto;color:var(--mut);font-size:12px}
+.mi .v+kbd{margin-left:8px}
+.mi kbd:first-of-type{margin-left:auto}
+.mi .v~kbd{margin-left:8px}
+.mi.focus{background:var(--acc-soft)}
+.mi mark{background:none;color:var(--acc);font-weight:700}
+.mi .grp{margin-left:auto;color:var(--mut);font-size:12px;margin-right:4px}
+.menu.res .cols{grid-template-columns:1fr}
+.menu.res .mi{display:grid;grid-template-columns:16px 1fr 70px 96px;gap:10px}
+.menu.res .mi .grp{margin:0}
+.menu.res .mi kbd{justify-self:end;margin:0}
+
+/* overview */
+.subbar{height:52px;display:flex;align-items:center;gap:10px;padding:0 20px 0 14px;border-bottom:1px solid var(--line)}
+.subbar .title{font-weight:600;font-size:15px}
+.subbar .grow{flex:1}
+.ovw{padding:6px 32px 20px;display:flex;flex-wrap:wrap;column-gap:48px}
+.chap{margin-top:16px}
+.chap .hd{display:flex;align-items:baseline;gap:10px;margin-bottom:8px;white-space:nowrap;overflow:hidden}
+.chap .hd b{font-size:13px;font-weight:600;color:var(--fg)}
+.chap .hd span{color:var(--faint);font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.tiles{display:grid;grid-auto-flow:column;grid-auto-columns:216px;gap:16px}
+.chap .hd span{max-width:1200px}
+.tile .th{position:relative;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.tile.cur .th{box-shadow:0 0 0 2px var(--fg)}
+.tile.prob .th{box-shadow:0 0 0 2px var(--prob)}
+.tile .lb{display:flex;align-items:center;gap:8px;height:28px}
+.tile .lb .nm{font:500 12.5px/1 "JetBrains Mono","DejaVu Sans Mono",monospace;color:var(--fg)}
+.tile .lb .dots{display:flex;gap:3px;margin-left:auto}
+.tile .lb .dots i{width:5px;height:5px;border-radius:50%;background:var(--line2)}
+.tile .gen{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--acc-soft)}
+.tile .gen i{display:block;height:100%;background:var(--acc)}
+.tile .corner{position:absolute;right:6px;top:6px}
+.tile .corner .tag{margin:0;background:rgba(15,17,20,.82);color:#e3e6ea}
+.tile .corner .tag.okc{color:#56c48d}
+.tile .probs{display:flex;gap:6px;flex-wrap:wrap}
+.tile .probs .tag{margin:0}
+.failbox{height:121.5px;padding:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:var(--raised);color:var(--prob)}
+.failbox .code{font:600 13px/1 "JetBrains Mono","DejaVu Sans Mono",monospace}
+.failbox .msg{font-size:12px;color:var(--fg)}
+
+/* versions */
+.vers{display:grid;grid-template-columns:1fr 452px;height:calc(100% - 100px)}
+.vleft{padding:24px 28px;display:flex;flex-direction:column;min-width:0}
+.wipe{position:relative;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.wipe .r{position:absolute;inset:0;clip-path:inset(0 0 0 50%)}
+.wipe .div{position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.wipe .knob{position:absolute;top:50%;left:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.wipe .knob svg.i{width:14px;height:14px}
+.wipe .lab{position:absolute;top:10px;padding:5px 9px;border-radius:5px;background:rgba(15,17,20,.82);color:#e3e6ea;font:600 12px/1 "IBM Plex Sans",system-ui,sans-serif}
+.cmp{width:900px;margin-top:22px;border-collapse:collapse;font-size:13px}
+.cmp th{text-align:left;font-weight:600;color:var(--mut);font-size:12px;padding:0 0 8px}
+.cmp td{padding:9px 0;border-top:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+.cmp td:first-child{color:var(--mut);width:140px}
+.cmp td .score{display:inline-block;margin-right:10px;vertical-align:middle}
+.cmp td .tag{margin:0 6px 0 0}
+.cmp td.mono{color:var(--fg)}
+.vright{border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;gap:4px;padding:4px 16px 0;box-shadow:inset 0 -1px 0 var(--line)}
+.tabs span{display:flex;align-items:center;padding:12px 10px;color:var(--mut);font-weight:500;border-bottom:2px solid transparent}
+.tabs span.on{color:var(--fg);border-color:var(--fg)}
+.vlist{padding:6px 10px;overflow:hidden}
+.vlist h4{margin:14px 8px 6px;font:600 12px/1 "IBM Plex Sans",system-ui,sans-serif;color:var(--mut)}
+.vr{display:grid;grid-template-columns:112px 1fr;gap:12px;padding:8px;border-radius:8px}
+.vr.sel{background:var(--acc-soft);box-shadow:inset 0 0 0 1px var(--acc)}
+.vr .t1{display:flex;align-items:center;gap:6px;font-weight:600;white-space:nowrap;overflow:hidden}
+.vr .t1 .x{overflow:hidden;text-overflow:ellipsis}
+.vr .t1 .pill{font:600 11px/1 "IBM Plex Sans",system-ui,sans-serif;color:var(--mut);border:1px solid var(--line2);border-radius:4px;padding:3px 5px;flex:none}
+.vr .t1 .pill.cur{color:var(--acc);border-color:var(--acc)}
+.vr .t2{display:flex;align-items:center;gap:8px;margin-top:6px}
+.score{position:relative;width:110px;height:6px;border-radius:3px;background:var(--line2)}
+.score i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--fg)}
+.score b{position:absolute;top:-3px;width:2px;height:12px;background:var(--acc)}
+.vr .sv{font:600 12px/1 "JetBrains Mono","DejaVu Sans Mono",monospace;color:var(--fg);width:26px}
+.vr .meta{font:500 12px/1 "JetBrains Mono","DejaVu Sans Mono",monospace;color:var(--mut);white-space:nowrap}
+.vr .t3{margin-top:7px;display:flex;gap:6px}
+.vr .t3 .tag{margin:0}
+
+/* present */
+.pres{background:#000;color:#e9ebee}
+.pres .ptop{height:56px;display:flex;align-items:center;gap:16px;padding:0 24px;color:#9aa1aa}
+.pres .timer{font:600 22px/1 "JetBrains Mono","DejaVu Sans Mono",monospace;color:#fff}
+.pres .clock{font:500 14px/1 "JetBrains Mono","DejaVu Sans Mono",monospace}
+.pres .grow{flex:1}
+.pres .pbody{display:grid;grid-template-columns:980px 1fr;gap:32px;padding:8px 32px 0}
+.pres .nx{font-size:13px;color:#9aa1aa;margin:0 0 8px;display:flex;gap:8px;align-items:center}
+.pres .notes{font-size:19px;line-height:1.5;color:#eef0f2;margin-top:24px}
+.pres .pbot{position:absolute;left:0;right:0;bottom:0;height:84px;display:flex;align-items:center;gap:12px;padding:0 32px;border-top:1px solid #1d2126}
+.pres .btn{color:#c4c9d0}
+.pres .btn.pri{color:var(--acc-ink)}
+.pres .btn.line{border-color:#2f343b;color:#e9ebee}
+.pres .big{height:44px;padding:0 18px;font-size:14px}
+.pres .segs .seg{background:#2a2f36}.pres .segs .seg.past{background:#59606a}.pres .segs .seg.cur{background:#fff}
+
+/* phone */
+.phone .ptop{height:52px;display:flex;align-items:center;padding:0 8px 0 4px;gap:4px}
+.phone .ptop .ttl{flex:1;text-align:center;font:600 14px/1 "IBM Plex Sans",system-ui,sans-serif}
+.phone .ptop .ttl small{display:block;font:500 12px/1 "JetBrains Mono","DejaVu Sans Mono",monospace;color:var(--mut);margin-top:5px}
+.phone .notes{padding:18px 18px 0;font-size:16px;line-height:1.55;color:var(--fg)}
+.phone .nextup{display:flex;align-items:center;gap:12px;margin:22px 18px 0;padding-top:16px;border-top:1px solid var(--line)}
+.phone .nextup .lbl{color:var(--mut);font-size:13px;width:34px}
+.phone .nextup .scn{border-radius:4px}
+.phone{padding-top:8px}
+.phone .pbot{position:absolute;left:0;right:0;bottom:8px;padding:12px 14px 22px;border-top:1px solid var(--line);background:var(--panel)}
+.phone .pbtns{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:12px}
+.phone .pbtns .btn{height:56px;justify-content:center;font-size:15px;border-radius:10px}
+
+/* vscode */
+.vsc{padding:6px 0 8px}
+.vsc .vtabs{background:#252526;display:flex;align-items:stretch}
+.vsc .vtab{display:flex;align-items:center;gap:8px;padding:10px 14px;line-height:15px;background:#1e1e1e;color:#e7e7e7;font:13px/1 "Segoe UI",system-ui,sans-serif;border-top:1px solid #35b6c4}
+.vsc .vtab small{color:#a0a0a0}
+.vsc .vtab.off{background:transparent;color:#a0a0a0;border-top-color:transparent}
+.vsc .vbar{height:48px;display:flex;align-items:center;gap:10px;padding:0 10px 0 16px}
+.vsc .vbar .grow{flex:1}
+.vsc .vgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px 10px;padding:0 16px}
+
+/* first run */
+.setup{width:540px;background:var(--panel);border-radius:12px;box-shadow:var(--shadow);padding:28px}
+.setup .hd{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+.setup .hd h2{margin:0;font:600 18px/1.2 "IBM Plex Sans",system-ui,sans-serif}
+.fld{margin-bottom:16px}
+.fld label{display:block;font-weight:600;font-size:12.5px;margin-bottom:6px}
+.inp{height:38px;display:flex;align-items:center;gap:8px;border:1px solid var(--line2);border-radius:8px;padding:0 12px;font:13px/1 "JetBrains Mono","DejaVu Sans Mono",monospace;color:var(--fg);background:var(--panel)}
+.inp.focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}
+.inp .grow{flex:1}
+.inp .tag{margin:0}
+.models{border:1px solid var(--line2);border-radius:8px;overflow:hidden}
+.mrow{display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border-top:1px solid var(--line)}
+.mrow:first-child{border-top:0}
+.mrow .rad{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line2);flex:none}
+.mrow.on{background:var(--acc-soft)}
+.mrow.on .rad{border:5px solid var(--acc)}
+.mrow .nm{font-weight:600}
+.mrow .id{font:12px/1 "JetBrains Mono","DejaVu Sans Mono",monospace;color:var(--mut)}
+.mrow .avg{margin-left:auto;display:flex;align-items:center;gap:8px;font:600 12px/1 "JetBrains Mono","DejaVu Sans Mono",monospace;color:var(--mut)}
+.mrow .avg .score{width:70px}
+.setup .ft{display:flex;justify-content:flex-end;gap:8px;margin-top:22px}
+.empty-stage{border-radius:6px;box-shadow:0 0 0 1px var(--line);background:var(--panel);display:grid;place-items:center;color:var(--faint)}
+</style>
+</head>
+<body>
+<div id="view"><div id="canvas"></div></div>
+<div id="bar"><div id="chips"></div>
+  <div id="zoom">
+    <button id="zout" title="Zoom out (-)"></button><span id="zpct">100%</span><button id="zin" title="Zoom in (+)"></button>
+    <button id="zfit" title="Show all frames (0)"></button><button id="zfs" title="Full screen (F)"></button>
+  </div>
+</div>
+<div id="mcap"></div>
+<script>
+const DATA = {"talk": "clocks.typ", "version": 12, "source": "// tier: complex\n// from: E32 E34 E22\n// tags: topic=engineering,science content=statement,headline,numbers,diagram,timeline,code,list,quote,illustration anim=reveal,build,morph-shape,morph-scenes,counting,camera,typo-motion,distortion lang=en amount=one-word,normal,dense look=vague,exact,hard\n\n#talk(\n  look: \"flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9\",\n  lang: \"en\",\n)\n\n#chapter(\n  look: \"the four scenes of this chapter are one continuous horizontal canvas: a ruler of time from 10⁻¹⁰ s at the left to 10⁹ s at the right, logarithmic; the camera slides along the ruler between scenes and never cuts\",\n)[\n  #scene(look: \"almost nothing on screen; the ruler is a single hairline at 70 % height\")[\n    #span(look: \"the ruler, carried through the chapter\")[now] <ruler>\n    Every clock lies.\n    #notes[Opening. A talk about how computers keep time and where it goes wrong.]\n  ] <title>\n\n  #scene(look: \"camera at 10⁻¹⁰ s on the ruler\")[\n    #state[\n      = What is a second?\n      Since 1967, a count\n    ]\n    #state(look: \"the number counts up from 0 in 2 s, digits in groups of three\")[\n      #span(look: \"huge number\")[9,192,631,770] <cesium-count>\n      periods of the radiation of a caesium-133 atom\n    ]\n    #notes[SI second defined in 1967 by the 13th CGPM as 9,192,631,770 periods of the radiation of the caesium-133 hyperfine transition.]\n  ] <cesium>\n\n  #scene(\n    look: \"camera slides to 10⁻⁵ s on the ruler; a GPS satellite drawn as a line icon in orbit above a circle for Earth\",\n  )[\n    #state(\n      look: \"two arrows build at the satellite clock: one up labelled gravity, one down labelled speed\",\n    )[\n      #span(look: \"arrow up\")[+45 µs a day, weaker gravity]\n      #span(look: \"arrow down\")[−7 µs a day, orbital speed]\n    ]\n    #state(look: \"the arrows morph into one net arrow\")[\n      #span(look: \"net arrow, twice as thick, accent colour, pulses once when it lands\")[+38 µs a day]\n      Uncorrected, GPS would drift about 10 km a day.\n    ]\n    #notes[Relativistic corrections of GPS satellite clocks: about +45 µs/day from general relativity, about −7 µs/day from special relativity, net about +38 µs/day; uncorrected, ranging errors would grow by roughly 10 km per day (Ashby, Living Reviews in Relativity, 2003).]\n  ] <gps>\n\n]\n\n#chapter(\n  look: \"a warm gradient sky behind everything, sunrise orange to violet; a counter of Unix time sits top right in every scene of this chapter and ticks every second\",\n)[\n  #scene[\n    #state[\n      = Unix time\n      Seconds since 1 January 1970, 00:00:00 UTC\n    ]\n    #state(look: \"the counter starts at 0 and runs fast forward to today\")[\n      #span(look: \"the Unix counter\")[0] <counter>\n    ]\n    #state(look: \"code panel left\")[\n      ```c\n      time_t now = time(NULL);\n      ```\n    ]\n    #notes[POSIX time counts seconds since the epoch 1970-01-01T00:00:00Z and ignores leap seconds.]\n  ] <unix>\n\n  #scene(look: \"everything still except the Unix counter, which ticks every second\")[\n    #state[\n      #span(look: \"the Unix counter\")[2,147,483,647] <counter>\n      19 January 2038, 03:14:07 UTC\n    ]\n    #state(\n      look: \"the counter wraps: every digit flips at once to the negative number, the screen tears horizontally for 200 ms\",\n    )[\n      #span(look: \"the Unix counter\")[−2,147,483,648] <counter>\n      13 December 1901, 20:45:52 UTC\n    ]\n    #notes[A signed 32-bit time_t overflows after 2,147,483,647 seconds, at 2038-01-19T03:14:07Z, and wraps to 1901-12-13T20:45:52Z.]\n  ] <y2038>\n\n  #scene[\n    #state(\n      look: \"a digital clock face, the seconds go 58, 59, then 60, and the 60 wobbles as if it should not exist\",\n    )[\n      #span(look: \"clock\")[23:59:60] <leap-clock>\n    ]\n    #state(look: \"a timeline from 1972 to 2016 builds, one tick per leap second\")[\n      #span(look: \"the Unix counter\")[27 leap seconds] <counter>\n      1972 to 2016\n    ]\n    #notes[27 positive leap seconds were inserted between 1972 and 31 December 2016 (IERS Bulletin C).]\n  ] <leap>\n\n  #scene(look: \"the 23:59:60 clock face stretches into a 24 hour band\")[\n    = Leap smear\n    Google spreads the leap second over 24 hours, noon to noon\n    #notes[Google public NTP smears a leap second linearly over 24 hours from noon to noon UTC (Google Public NTP documentation).]\n  ] <smear>\n\n  #scene[\n    #state[\n      = 1 January 2017, 00:00:00 UTC\n      Cloudflare DNS, a leap second later\n    ]\n    #state(look: \"code panel; the subtraction line is highlighted in the accent colour\")[\n      ```go\n      rtt := time.Now().Sub(start)\n      rand.Int63n(int64(rtt)) // panics when rtt < 0\n      ```\n    ]\n    #state(look: \"the counter from the chapter runs backwards one second\")[\n      #span(look: \"the Unix counter\")[the clock went backwards] <counter>\n    ]\n    #notes[Cloudflare's write-up, How and why the leap second affected Cloudflare DNS (January 2017): a duration computed from wall-clock time came out negative during the leap second, and passing it to rand.Int63n caused a panic.]\n  ] <cloudflare>\n\n  #scene(\n    look: \"a wall of text that fills the entire frame edge to edge, 15 lines, still readable at the back of the room; on each click one line is struck through in the accent colour\",\n  )[\n    #state[\n      - There are always 24 hours in a day.\n      - Months have either 30 or 31 days.\n      - Years have 365 days.\n      - February is always 28 days long.\n      - Any 24-hour period begins and ends on the same day.\n      - A week always begins and ends in the same month.\n      - The system clock is always set to the correct local time.\n      - The system clock is never set to a time in the distant past or future.\n      - Time has no beginning and no end.\n      - One minute on the system clock lasts exactly as long as one minute on any other clock.\n      - Time zones always differ by whole hours.\n      - The offsets between two time zones never change.\n      - It will be easy to calculate the duration of x number of hours and minutes from some point in time.\n      - The smallest unit of time is one second.\n      - Time only moves forward.\n    ]\n    #state[\n      All false.\n    ]\n    #notes[After Noah Sussman, Falsehoods programmers believe about time (2012), shortened. The last line is the lesson of the Cloudflare scene.]\n  ] <falsehoods>\n]\n\n#chapter(\n  look: \"diagrams only, ink lines on paper like the rest of the talk\",\n)[\n\n  #scene(look: \"a single horizontal interval bar that widens and narrows; words inside it\")[\n    #state[\n      #span(look: \"interval bar\")[earliest · latest] <interval>\n      Google Spanner does not ask what time it is. It asks how wrong it might be.\n    ]\n    #state(look: \"the bar shrinks to its typical width, a number counts down from 7 to 1\")[\n      #span(look: \"interval bar\")[1 to 7 ms] <interval>\n      Wait out the uncertainty, then commit.\n    ]\n    #state(look: \"a commit marker waits at the right edge of the interval bar until the bar has passed it\")[\n      Commit wait: about twice the uncertainty.\n    ]\n    #notes[TrueTime in Spanner (Corbett et al., OSDI 2012) returns an interval; the uncertainty epsilon was typically 1 to 7 ms, and commits wait until it has passed.]\n  ] <truetime>\n\n  #scene[\n    #state[\n      = Agreeing on time\n      NTP, the Network Time Protocol, since 1985\n    ]\n    #state(look: \"a hierarchy builds top down, one stratum per beat\")[\n      - Stratum 0: atomic clocks, GPS receivers\n      - Stratum 1: servers wired to them\n      - Stratum 2: servers asking stratum 1\n      - Stratum 3: your laptop\n    ]\n    #notes[NTP by David L. Mills, first specified in RFC 958 (1985); current version RFC 5905 (2010).]\n  ] <ntp>\n\n\n  #scene[\n    #state[\n      = 2035\n      The last leap second, at the latest\n    ]\n    #state(look: \"the 23:59:60 clock from the leap scene returns and its 60 dissolves\")[\n      #span(look: \"clock\")[23:59:60] <leap-clock>\n    ]\n    #notes[Resolution 4 of the 27th CGPM, November 2022: the tolerance between UT1 and UTC is to be increased by or before 2035, ending leap seconds as they are inserted today.]\n  ] <leap-end>\n]\n\n#scene(look: \"almost empty; one word in the middle\")[\n  #span(\n    look: \"gold foil, embossed, a shimmering metallic gradient, the only gradient in the whole talk\",\n  )[UTC.] <last-word>\n  #notes[Store instants in UTC, convert at the edges with the tz database.]\n] <end>\n", "scenes": [{"context": {"chapterLook": "the four scenes of this chapter are one continuous horizontal canvas: a ruler of time from 10⁻¹⁰ s at the left to 10⁹ s at the right, logarithmic; the camera slides along the ruler between scenes and never cuts", "lang": "en", "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"}, "elements": [{"carried": true, "id": "ruler", "kind": "text", "letters": [3], "lines": 1, "look": "the ruler, carried through the chapter", "state": null}, {"id": "clocks-title-e2", "kind": "text", "letters": [17], "lines": 1, "look": null, "state": null}], "file": "../data/clocks/v12/clocks.typ", "id": "clocks-title", "look": "almost nothing on screen; the ruler is a single hairline at 70 % height", "states": [], "tier": "complex", "words": {"clocks-title-e2": ["Every clock lies."], "ruler": ["now"]}, "notes": ["Opening. A talk about how computers keep time and where it goes wrong."], "generated": {"model": "claude-haiku-5-5", "html": "<div id='clocks-title-e2' class='ct-title'><\/div><div class='ct-line'><\/div><div class='ct-tick'><\/div><div id='ruler' class='ct-ruler'><\/div>", "css": "#clocks-title { background: #F4F1EA; color: #111111; overflow: hidden; }\n#clocks-title .ct-line { position: absolute; left: -200px; width: 1680px; top: 504px; height: 1px; background: #111111; transform-origin: 0 50%; animation: ct-draw 1.6s cubic-bezier(.6,0,.2,1) both; }\n#clocks-title .ct-tick { position: absolute; left: 96px; top: 490px; width: 2px; height: 14px; background: #E4002B; transform-origin: 50% 100%; animation: ct-grow .5s 1.4s cubic-bezier(.2,.7,.1,1) both; }\n#clocks-title .ct-title { position: absolute; left: 96px; top: 384px; width: 760px; height: 84px; font-family: Inter, system-ui, 'DejaVu Sans', sans-serif; font-weight: 500; font-size: 60px; line-height: 1.2; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; padding-bottom: 0.25em; margin-bottom: -0.25em; }\n#clocks-title .ct-ruler { position: absolute; left: 96px; top: 520px; font-family: 'JetBrains Mono', 'DejaVu Sans Mono', monospace; font-size: 20px; line-height: 1.2; letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; padding-bottom: 0.25em; margin-bottom: -0.25em; }\n#clocks-title .pp-ch { display: inline-block; transform: translateY(110%); animation: ct-rise 0.9s cubic-bezier(.2,.7,.1,1) forwards; animation-delay: calc(var(--i) * 45ms + 0.3s); }\n#clocks-title .ct-ruler .pp-ch { animation-delay: calc(var(--i) * 60ms + 1.8s); }\n@keyframes ct-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }\n@keyframes ct-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }\n@keyframes ct-rise { from { transform: translateY(110%); } to { transform: translateY(0); } }", "js": "", "libs": [], "wallMs": 59711, "costUsd": 0.084, "renders": 2, "turns": 11, "criticScores": [6, 6.6]}}, {"context": {"chapterLook": "the four scenes of this chapter are one continuous horizontal canvas: a ruler of time from 10⁻¹⁰ s at the left to 10⁹ s at the right, logarithmic; the camera slides along the ruler between scenes and never cuts", "lang": "en", "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"}, "elements": [{"id": "clocks-cesium-e1", "kind": "heading", "letters": [17], "lines": 1, "look": null, "state": 0}, {"id": "clocks-cesium-e2", "kind": "text", "letters": [19], "lines": 1, "look": null, "state": 0}, {"carried": true, "id": "cesium-count", "kind": "text", "letters": [13], "lines": 1, "look": "huge number", "state": 1}, {"id": "clocks-cesium-e4", "kind": "text", "letters": [46], "lines": 1, "look": null, "state": 1}], "file": "../data/clocks/v12/clocks.typ", "id": "clocks-cesium", "look": "camera at 10⁻¹⁰ s on the ruler", "states": [{"index": 0, "look": null}, {"index": 1, "look": "the number counts up from 0 in 2 s, digits in groups of three"}], "tier": "complex", "words": {"cesium-count": ["9,192,631,770"], "clocks-cesium-e1": ["What is a second?"], "clocks-cesium-e2": ["Since 1967, a count"], "clocks-cesium-e4": ["periods of the radiation of a caesium-133 atom"]}, "notes": ["SI second defined in 1967 by the 13th CGPM as 9,192,631,770 periods of the radiation of the caesium-133 hyperfine transition."], "generated": {"model": "claude-haiku-5-5", "html": "<svg id=\"cs-ruler\" viewBox=\"0 0 1280 720\" xmlns=\"http://www.w3.org/2000/svg\"><line x1=\"100\" y1=\"600\" x2=\"1240\" y2=\"600\" stroke=\"#111111\" stroke-width=\"2\"/><\/svg>\n<div id=\"clocks-cesium-e1\" class=\"cs-h\"><\/div>\n<div id=\"clocks-cesium-e2\" class=\"cs-sub\"><\/div>\n<div id=\"cesium-count\"><\/div>\n<div id=\"clocks-cesium-e4\" class=\"cs-note\"><\/div>\n<div class=\"cs-label\">10⁻¹⁰ s<\/div>", "css": "\n#clocks-cesium{position:relative;width:1280px;height:720px;overflow:hidden;background:#F4F1EA;color:#111111;font-family:Inter,system-ui,\"DejaVu Sans\",sans-serif;}\n#clocks-cesium svg#cs-ruler{position:absolute;left:0;top:0;width:1280px;height:720px;overflow:visible;}\n#clocks-cesium .cs-label{position:absolute;left:96px;top:618px;font-family:\"JetBrains Mono\",\"DejaVu Sans Mono\",monospace;font-size:22px;color:#E4002B;white-space:nowrap;}\n#clocks-cesium-e1{position:absolute;left:88px;top:56px;font-size:64px;font-weight:700;line-height:1.1;letter-spacing:-0.02em;white-space:nowrap;}\n#clocks-cesium-e2{position:absolute;left:88px;top:138px;font-size:34px;font-weight:400;line-height:1.2;white-space:nowrap;}\n#cesium-count{position:absolute;left:76px;top:232px;font-family:\"JetBrains Mono\",\"DejaVu Sans Mono\",monospace;font-size:148px;font-weight:500;line-height:1;letter-spacing:0;white-space:nowrap;font-variant-numeric:tabular-nums;}\n#clocks-cesium-e4{position:absolute;left:88px;top:428px;font-size:28px;font-weight:400;line-height:1.3;white-space:nowrap;}\n#clocks-cesium[data-step=\"0\"] #cesium-count,\n#clocks-cesium[data-step=\"0\"] #clocks-cesium-e4{visibility:hidden;transform:translateY(48px);}\n#clocks-cesium[data-step=\"1\"] #cesium-count,\n#clocks-cesium[data-step=\"1\"] #clocks-cesium-e4{visibility:visible;transform:none;transition:transform .9s cubic-bezier(.2,.7,.1,1),visibility 0s;}\n", "js": "\nvar cnt = root.querySelector('#cesium-count');\nvar orig = cnt.innerHTML;\nvar raf = 0;\nvar svg = root.querySelector('#cs-ruler');\nvar NS = 'http://www.w3.org/2000/svg';\nfor (var n = -10; n <= 9; n++) {\n  for (var k = 1; k <= 9; k++) {\n    if (n === 9 && k > 1) break;\n    var x = 100 + (n + 10) * 60 + Math.log10(k) * 60;\n    var first = (n === -10 && k === 1);\n    var major = (k === 1);\n    var h = first ? 120 : (major ? 36 : 14);\n    var l = root.ownerDocument.createElementNS(NS, 'line');\n    l.setAttribute('x1', x.toFixed(2)); l.setAttribute('x2', x.toFixed(2));\n    l.setAttribute('y1', 600 - h); l.setAttribute('y2', 600);\n    l.setAttribute('stroke', first ? '#E4002B' : '#111111');\n    l.setAttribute('stroke-width', first ? 4 : (major ? 2 : 1.2));\n    svg.appendChild(l);\n  }\n}\nfunction fmt(v) { return String(v).replace(/\\B(?=(\\d{3})+(?!\\d))/g, ' '); }\nfunction runCount() {\n  cancelAnimationFrame(raf);\n  var target = Number(orig.replace(/<[^>]*>/g, '').replace(/D/g, '')) || 0;\n  var t0 = performance.now();\n  function frame() {\n    var p = Math.min(1, (performance.now() - t0) / 2000);\n    cnt.textContent = fmt(Math.round(target * p));\n    if (p < 1) raf = requestAnimationFrame(frame);\n    else cnt.innerHTML = orig;\n  }\n  cnt.textContent = '0';\n  frame();\n}\nfunction show(step) {\n  if (step === 1) runCount();\n  else { cancelAnimationFrame(raf); cnt.innerHTML = orig; }\n}\npp.on('step', function (e) { show(e.step); });\npp.on('patch', function () {\n  cancelAnimationFrame(raf);\n  orig = cnt.innerHTML;\n  show(Number(root.getAttribute('data-step') || 0));\n});\nshow(Number(root.getAttribute('data-step') || 0));\n", "libs": [], "wallMs": 126349, "costUsd": 0.112, "renders": 2, "turns": 17, "criticScores": [4.5, 4.5]}}, {"context": {"chapterLook": "the four scenes of this chapter are one continuous horizontal canvas: a ruler of time from 10⁻¹⁰ s at the left to 10⁹ s at the right, logarithmic; the camera slides along the ruler between scenes and never cuts", "lang": "en", "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"}, "elements": [{"id": "clocks-gps-e1", "kind": "text", "letters": [28], "lines": 1, "look": "arrow up", "state": 0}, {"id": "clocks-gps-e2", "kind": "text", "letters": [26], "lines": 1, "look": "arrow down", "state": 0}, {"id": "clocks-gps-e3", "kind": "text", "letters": [12], "lines": 1, "look": "net arrow, twice as thick, accent colour, pulses once when it lands", "state": 1}, {"id": "clocks-gps-e4", "kind": "text", "letters": [47], "lines": 1, "look": null, "state": 1}], "file": "../data/clocks/v12/clocks.typ", "id": "clocks-gps", "look": "camera slides to 10⁻⁵ s on the ruler; a GPS satellite drawn as a line icon in orbit above a circle for Earth", "states": [{"index": 0, "look": "two arrows build at the satellite clock: one up labelled gravity, one down labelled speed"}, {"index": 1, "look": "the arrows morph into one net arrow"}], "tier": "complex", "words": {"clocks-gps-e1": ["+45 µs a day, weaker gravity"], "clocks-gps-e2": ["−7 µs a day, orbital speed"], "clocks-gps-e3": ["+38 µs a day"], "clocks-gps-e4": ["Uncorrected, GPS would drift about 10 km a day."]}, "notes": ["Relativistic corrections of GPS satellite clocks: about +45 µs/day from general relativity, about −7 µs/day from special relativity, net about +38 µs/day; uncorrected, ranging errors would grow by roughly 10 km per day (Ashby, Living Reviews in Relativity, 2003)."], "generated": {"model": "claude-haiku-5-5", "html": "\n<svg class=\"art\" viewBox=\"0 0 1280 720\" width=\"1280\" height=\"720\" aria-hidden=\"true\">\n  <g id=\"ruler\">\n    <line x1=\"-300\" y1=\"650\" x2=\"1580\" y2=\"650\" stroke=\"#111111\" stroke-width=\"2\"/>\n    <line x1=\"-110\" y1=\"650\" x2=\"-110\" y2=\"630\" stroke=\"#111111\" stroke-width=\"2\"/>\n    <line x1=\"40\" y1=\"650\" x2=\"40\" y2=\"630\" stroke=\"#111111\" stroke-width=\"2\"/>\n    <line x1=\"190\" y1=\"650\" x2=\"190\" y2=\"630\" stroke=\"#111111\" stroke-width=\"2\"/>\n    <line x1=\"340\" y1=\"650\" x2=\"340\" y2=\"630\" stroke=\"#111111\" stroke-width=\"2\"/>\n    <line x1=\"490\" y1=\"650\" x2=\"490\" y2=\"630\" stroke=\"#111111\" stroke-width=\"2\"/>\n    <line x1=\"790\" y1=\"650\" x2=\"790\" y2=\"630\" stroke=\"#111111\" stroke-width=\"2\"/>\n    <line x1=\"940\" y1=\"650\" x2=\"940\" y2=\"630\" stroke=\"#111111\" stroke-width=\"2\"/>\n    <line x1=\"1090\" y1=\"650\" x2=\"1090\" y2=\"630\" stroke=\"#111111\" stroke-width=\"2\"/>\n    <line x1=\"1240\" y1=\"650\" x2=\"1240\" y2=\"630\" stroke=\"#111111\" stroke-width=\"2\"/>\n    <line x1=\"1390\" y1=\"650\" x2=\"1390\" y2=\"630\" stroke=\"#111111\" stroke-width=\"2\"/>\n    <line x1=\"640\" y1=\"650\" x2=\"640\" y2=\"606\" stroke=\"#E4002B\" stroke-width=\"5\"/>\n    <polygon points=\"624,566 656,566 640,592\" fill=\"#E4002B\"/>\n    <text x=\"640\" y=\"690\" text-anchor=\"middle\" class=\"num acc\">10⁻⁵ s<\/text>\n  <\/g>\n  <circle cx=\"330\" cy=\"400\" r=\"220\" fill=\"none\" stroke=\"#111111\" stroke-width=\"2\" stroke-dasharray=\"4 9\"/>\n  <circle cx=\"330\" cy=\"400\" r=\"120\" fill=\"#F4F1EA\" stroke=\"#111111\" stroke-width=\"3\"/>\n  <ellipse cx=\"330\" cy=\"400\" rx=\"120\" ry=\"35\" fill=\"none\" stroke=\"#111111\" stroke-width=\"2\"/>\n  <ellipse cx=\"330\" cy=\"400\" rx=\"56\" ry=\"120\" fill=\"none\" stroke=\"#111111\" stroke-width=\"2\"/>\n  <g transform=\"translate(498 259) scale(1.3)\" fill=\"#F4F1EA\" stroke=\"#111111\" stroke-width=\"3\" stroke-linecap=\"round\">\n    <rect x=\"-62\" y=\"-10\" width=\"44\" height=\"20\"/>\n    <rect x=\"18\" y=\"-10\" width=\"44\" height=\"20\"/>\n    <line x1=\"-18\" y1=\"0\" x2=\"-14\" y2=\"0\"/>\n    <line x1=\"14\" y1=\"0\" x2=\"18\" y2=\"0\"/>\n    <rect x=\"-14\" y=\"-14\" width=\"28\" height=\"28\"/>\n    <circle cx=\"0\" cy=\"0\" r=\"7\" stroke-width=\"2\"/>\n    <line x1=\"0\" y1=\"0\" x2=\"0\" y2=\"-4\" stroke-width=\"2\"/>\n    <line x1=\"0\" y1=\"0\" x2=\"3\" y2=\"0\" stroke-width=\"2\"/>\n  <\/g>\n  <path id=\"arrowUp\" fill=\"#111111\" d=\"M491 231L491 131L478 131L498 111L518 131L505 131L505 231Z\"/>\n  <path id=\"arrowDown\" fill=\"#111111\" d=\"M491 287L491 382L478 382L498 402L518 382L505 382L505 287Z\"/>\n<\/svg>\n<div id=\"clocks-gps-e1\" class=\"lbl\"><\/div>\n<div id=\"clocks-gps-e2\" class=\"lbl\"><\/div>\n<div id=\"clocks-gps-e3\" class=\"lbl\"><\/div>\n<div id=\"clocks-gps-e4\" class=\"lbl\"><\/div>\n", "css": "\n#clocks-gps { position: relative; width: 1280px; height: 720px; overflow: hidden; background: #F4F1EA; color: #111111; font-family: Inter, system-ui, \"DejaVu Sans\", sans-serif; }\n#clocks-gps .art { position: absolute; left: 0; top: 0; overflow: visible; }\n#clocks-gps #ruler { animation: camSlide 1.6s cubic-bezier(.65,0,.25,1) both; }\n@keyframes camSlide { from { transform: translateX(240px); } to { transform: translateX(0); } }\n#clocks-gps .num { font-family: \"JetBrains Mono\", \"DejaVu Sans Mono\", monospace; font-size: 18px; fill: #111111; }\n#clocks-gps .num.acc { fill: #E4002B; font-weight: 700; }\n#clocks-gps .lbl { position: absolute; white-space: nowrap; line-height: 1.2; }\n#clocks-gps-e1 { left: 566px; top: 113px; font-size: 30px; font-weight: 600; }\n#clocks-gps-e2 { left: 566px; top: 364px; font-size: 30px; font-weight: 600; }\n#clocks-gps-e3 { left: 580px; top: 108px; font-size: 56px; font-weight: 700; color: #E4002B; visibility: hidden; }\n#clocks-gps-e4 { left: 600px; top: 330px; font-size: 22px; font-weight: 500; visibility: hidden; }\n#clocks-gps .pp-ch.mono { font-family: \"JetBrains Mono\", \"DejaVu Sans Mono\", monospace; }\n", "js": "\nvar cx = 498, tailUp = 231, tailDown = 287;\nfunction upP(tail, L, s, h, hh) {\n  var tip = tail - L, b = Math.min(hh, L * 0.45), y = tip + b;\n  return 'M' + (cx - s) + ' ' + tail + 'L' + (cx - s) + ' ' + y + 'L' + (cx - h) + ' ' + y + 'L' + cx + ' ' + tip +\n    'L' + (cx + h) + ' ' + y + 'L' + (cx + s) + ' ' + y + 'L' + (cx + s) + ' ' + tail + 'Z';\n}\nfunction dnP(tail, L, s, h, hh) {\n  var tip = tail + L, b = Math.min(hh, L * 0.45), y = tip - b;\n  return 'M' + (cx - s) + ' ' + tail + 'L' + (cx - s) + ' ' + y + 'L' + (cx - h) + ' ' + y + 'L' + cx + ' ' + tip +\n    'L' + (cx + h) + ' ' + y + 'L' + (cx + s) + ' ' + y + 'L' + (cx + s) + ' ' + tail + 'Z';\n}\nvar A = root.querySelector('#arrowUp'), B = root.querySelector('#arrowDown');\nvar e1 = root.querySelector('#clocks-gps-e1'), e2 = root.querySelector('#clocks-gps-e2');\nvar e3 = root.querySelector('#clocks-gps-e3'), e4 = root.querySelector('#clocks-gps-e4');\nvar upFull = upP(tailUp, 100, 7, 20, 28), dnFull = dnP(tailDown, 95, 7, 20, 28);\nvar upCol = upP(tailUp, 0.5, 0.7, 2, 0), dnCol = dnP(tailDown, 0.5, 0.7, 2, 0);\nvar netD = upP(tailUp, 105, 14, 36, 40);\nvar tl = null;\n\nfunction build() {\n  if (tl) { tl.kill(); tl = null; }\n  gsap.killTweensOf([e1, e2, e3, e4, A, B]);\n  gsap.set([A, B, e1, e2], { clearProps: 'all' });\n  gsap.set(e3, { clearProps: 'all', visibility: 'hidden' });\n  gsap.set(e4, { clearProps: 'all', visibility: 'hidden', clipPath: 'inset(0 100% 0 0)' });\n  A.style.display = ''; B.style.display = '';\n  A.setAttribute('d', upCol); B.setAttribute('d', dnCol);\n  var f1 = flubber.interpolate(upCol, upFull), f2 = flubber.interpolate(dnCol, dnFull), p = { t: 0 };\n  gsap.to(p, { t: 1, duration: 1, ease: 'power2.out', onUpdate: function () {\n    A.setAttribute('d', f1(p.t)); B.setAttribute('d', f2(p.t));\n  } });\n}\n\nfunction toNet() {\n  if (tl) { tl.kill(); }\n  var f1 = flubber.interpolate(upFull, netD), f2 = flubber.interpolate(dnFull, netD), p = { t: 0 };\n  B.style.display = '';\n  tl = gsap.timeline();\n  tl.to(e1, { x: -40, y: 146, scale: 0.05, transformOrigin: '0% 50%', duration: 0.7, ease: 'power2.in' }, 0)\n    .to(e2, { x: -40, y: -94, scale: 0.05, transformOrigin: '0% 50%', duration: 0.7, ease: 'power2.in' }, 0)\n    .to(p, { t: 1, duration: 1.1, ease: 'power2.inOut', onUpdate: function () {\n      A.setAttribute('d', f1(p.t)); B.setAttribute('d', f2(p.t));\n    } }, 0.35)\n    .set([e1, e2], { visibility: 'hidden' }, 1.3)\n    .set(B, { display: 'none' }, 1.45)\n    .to(A, { fill: '#E4002B', duration: 0.3 }, 1.45)\n    .set(e3, { visibility: 'visible' }, 1.45)\n    .fromTo(e3, { x: -50, scale: 0.5, transformOrigin: '0% 50%' }, { x: 0, scale: 1, duration: 0.6, ease: 'back.out(1.5)' }, 1.45)\n    .fromTo(e4, { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', visibility: 'visible', duration: 0.7, ease: 'power2.out' }, 1.9)\n    .to(A, { scale: 1.06, svgOrigin: '544 195', yoyo: true, repeat: 1, duration: 0.22, ease: 'power1.inOut' }, 2.05)\n    .to(e3, { scale: 1.08, transformOrigin: '0% 50%', yoyo: true, repeat: 1, duration: 0.22, ease: 'power1.inOut' }, 2.05);\n}\n\nfunction monoify() {\n  root.querySelectorAll('.pp-ch').forEach(function (c) {\n    if (/[0-9]/.test(c.textContent)) { c.classList.add('mono'); }\n  });\n}\n\npp.on('step', function (ev) {\n  if (ev.step === 1) { toNet(); } else { build(); }\n});\npp.on('patch', monoify);\nmonoify();\nbuild();\n", "libs": ["gsap", "flubber"], "wallMs": 292202, "costUsd": 0.241, "renders": 4, "turns": 30, "criticScores": [6, 6.17, 5.33, 6.17]}}, {"context": {"chapterLook": "a warm gradient sky behind everything, sunrise orange to violet; a counter of Unix time sits top right in every scene of this chapter and ticks every second", "lang": "en", "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"}, "elements": [{"id": "clocks-unix-e1", "kind": "heading", "letters": [9], "lines": 1, "look": null, "state": 0}, {"id": "clocks-unix-e2", "kind": "text", "letters": [42], "lines": 1, "look": null, "state": 0}, {"carried": true, "id": "counter", "kind": "text", "letters": [1], "lines": 1, "look": "the Unix counter", "state": 1}, {"id": "clocks-unix-e4", "kind": "code", "lang": "c", "letters": [24], "lines": 1, "look": null, "state": 2}], "file": "../data/clocks/v12/clocks.typ", "id": "clocks-unix", "look": null, "states": [{"index": 0, "look": null}, {"index": 1, "look": "the counter starts at 0 and runs fast forward to today"}, {"index": 2, "look": "code panel left"}], "tier": "complex", "words": {"clocks-unix-e1": ["Unix time"], "clocks-unix-e2": ["Seconds since 1 January 1970, 00:00:00 UTC"], "clocks-unix-e4": ["time_t now = time(NULL);"], "counter": ["0"]}, "notes": ["POSIX time counts seconds since the epoch 1970-01-01T00:00:00Z and ignores leap seconds."], "generated": {"model": "claude-haiku-5-5", "html": "<div class=\"sun\"><\/div><div class=\"ground\"><\/div><div id=\"clocks-unix-e1\" class=\"pp-el\"><\/div><div id=\"clocks-unix-e2\" class=\"pp-el\"><\/div><div id=\"clocks-unix-e4\" class=\"pp-el\"><\/div><div id=\"ux\"><span id=\"ux-num\">0000000000<\/span><div id=\"counter\" class=\"pp-el\"><\/div><\/div>", "css": "#clocks-unix{position:relative;width:1280px;height:720px;overflow:hidden;background:linear-gradient(180deg,#2E1A5C 0%,#5E2F73 28%,#A34F78 46%,#FF8A4C 60%,#FFB36B 100%);font-family:Inter,\"DejaVu Sans\",system-ui,sans-serif;color:#111111;}\n#clocks-unix .ground{position:absolute;left:0;top:440px;width:1280px;height:280px;background:#F4F1EA;z-index:2;}\n#clocks-unix .sun{position:absolute;left:700px;top:180px;width:520px;height:520px;border-radius:50%;background:#E4002B;z-index:1;animation:sunrise 2s cubic-bezier(.2,.7,.2,1) both;}\n@keyframes sunrise{from{transform:translateY(300px);}to{transform:none;}}\n#clocks-unix #clocks-unix-e1{position:absolute;left:70px;top:462px;font-size:150px;font-weight:800;line-height:1;letter-spacing:-0.03em;white-space:nowrap;z-index:3;transform-origin:0 0;transition:transform 1.1s cubic-bezier(.7,0,.2,1);}\n#clocks-unix #clocks-unix-e2{position:absolute;left:70px;top:648px;font-size:26px;font-weight:400;line-height:1.2;white-space:nowrap;z-index:3;transform-origin:0 0;transition:transform 1.1s cubic-bezier(.7,0,.2,1);}\n#clocks-unix #clocks-unix-e4{position:absolute;left:60px;top:470px;width:560px;height:170px;box-sizing:border-box;padding:0 36px;display:flex;align-items:center;background:#111111;color:#F4F1EA;font-family:\"JetBrains Mono\",\"DejaVu Sans Mono\",monospace;font-size:30px;line-height:1.2;white-space:pre;z-index:3;clip-path:inset(0 100% 0 0);transition:clip-path 1.1s cubic-bezier(.7,0,.2,1);}\n#clocks-unix[data-step=\"2\"] #clocks-unix-e1{transform:translate(630px,0) scale(0.62);}\n#clocks-unix[data-step=\"2\"] #clocks-unix-e2{transform:translate(630px,-58px) scale(0.75);}\n#clocks-unix[data-step=\"2\"] #clocks-unix-e4{clip-path:inset(0 0 0 0);}\n#clocks-unix #clocks-unix-e4 *,#clocks-unix #clocks-unix-e4 .pp-line{font-family:\"DejaVu Sans Mono\",monospace !important;white-space:pre;}\n#clocks-unix #ux,#clocks-unix #ux-num{font-family:\"DejaVu Sans Mono\",monospace !important;}\n#clocks-unix #ux{position:absolute;right:48px;top:30px;z-index:5;font-size:56px;line-height:1.1;color:#F4F1EA;font-variant-numeric:tabular-nums;white-space:nowrap;}\n#clocks-unix #counter{position:absolute;right:calc(100% + 18px);top:50%;transform:translateY(-50%);background:#E4002B;color:#F4F1EA;font-family:Inter,\"DejaVu Sans\",system-ui,sans-serif;font-size:24px;font-weight:700;line-height:1;padding:6px 12px;white-space:nowrap;clip-path:inset(0 0 0 100%);transition:clip-path 0.9s cubic-bezier(.7,0,.2,1);}\n#clocks-unix[data-step=\"1\"] #counter,#clocks-unix[data-step=\"2\"] #counter{clip-path:inset(0 0 0 0);}", "js": "const num = root.querySelector(\"#ux-num\");\nconst now = () => Math.floor(Date.now() / 1000);\nlet rushing = false;\nconst show = v => { num.textContent = String(v).padStart(10, \"0\"); };\nconst live = () => { if (!rushing) show(now()); };\nlive(); setInterval(live, 1000);\nfunction rush() {\n  const target = now(); const t0 = performance.now(); const dur = 2600; rushing = true; show(0);\n  const f = t => { const p = Math.min(1, (t - t0) / dur); const e = 1 - Math.pow(1 - p, 3);\n    show(Math.round(target * e));\n    if (p < 1) requestAnimationFrame(f); else { rushing = false; show(now()); } };\n  requestAnimationFrame(f);\n}\npp.on(\"step\", ({step}) => { if (step === 1) rush(); });", "libs": [], "wallMs": 179965, "costUsd": 0.193, "renders": 3, "turns": 21, "criticScores": [5, 5, 5.17]}}, {"context": {"chapterLook": "a warm gradient sky behind everything, sunrise orange to violet; a counter of Unix time sits top right in every scene of this chapter and ticks every second", "lang": "en", "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"}, "elements": [{"carried": true, "id": "counter", "kind": "text", "letters": {"0": [13], "1": [14]}, "lines": 1, "look": "the Unix counter", "state": 0, "states": [0, 1]}, {"id": "clocks-y2038-e2", "kind": "text", "letters": [29], "lines": 1, "look": null, "state": 0}, {"id": "clocks-y2038-e3", "kind": "text", "letters": [30], "lines": 1, "look": null, "state": 1}], "file": "../data/clocks/v12/clocks.typ", "id": "clocks-y2038", "look": "everything still except the Unix counter, which ticks every second", "states": [{"index": 0, "look": null}, {"index": 1, "look": "the counter wraps: every digit flips at once to the negative number, the screen tears horizontally for 200 ms"}], "tier": "complex", "words": {"clocks-y2038-e2": ["19 January 2038, 03:14:07 UTC"], "clocks-y2038-e3": ["13 December 1901, 20:45:52 UTC"], "counter": {"byState": {"0": ["2,147,483,647"], "1": ["−2,147,483,648"]}}}, "notes": ["A signed 32-bit time_t overflows after 2,147,483,647 seconds, at 2038-01-19T03:14:07Z, and wraps to 1901-12-13T20:45:52Z."], "generated": {"model": "claude-haiku-5-5", "html": "<div id=\"counter\" class=\"ctr\"><\/div><div id=\"clocks-y2038-e2\" class=\"txt e2\"><\/div><div id=\"clocks-y2038-e3\" class=\"txt e3\"><\/div>", "css": "#clocks-y2038.cy{position:relative;width:1280px;height:720px;overflow:hidden;background:linear-gradient(180deg,#FF9A4D 0%,#F0707A 50%,#5E2C8C 100%);}\n.cy .ctr{position:absolute;right:56px;top:44px;font-family:\"DejaVu Sans Mono\",monospace;font-variant-numeric:tabular-nums;font-weight:700;font-size:96px;line-height:1.1;letter-spacing:-0.02em;color:#111111;white-space:nowrap;perspective:700px;}\n.cy .ctr .pp-ch{display:inline-block;}\n.cy .ctr .fl{animation:flip 200ms ease-in-out;}\n.cy .ctr .tk{animation:tick 420ms ease-out;}\n@keyframes flip{from{transform:rotateX(90deg);}to{transform:rotateX(0deg);}}\n@keyframes tick{0%{transform:rotateX(-80deg);color:#E4002B;}100%{transform:rotateX(0deg);color:#111111;}}\n.cy .txt{position:absolute;left:80px;bottom:120px;font-family:Inter,system-ui,sans-serif;font-weight:700;font-size:56px;line-height:1.2;letter-spacing:-0.01em;color:#F4F1EA;white-space:nowrap;}\n.cy .e3{display:none;}\n.cy.s1 .e3{display:block;}\n.cy.s1 .e2{display:none;}\n.cy.s1 .ctr{color:#E4002B;}\n.cy .tear{position:absolute;left:0;top:0;width:1280px;height:720px;overflow:hidden;z-index:100;pointer-events:none;}\n.cy .band{position:absolute;left:0;width:1280px;height:72px;overflow:hidden;}\n.cy .band .clone{position:absolute;left:0;margin:0;width:1280px;height:720px;}\n", "js": "const ctr = root.querySelector('#counter');\nroot.classList.add('cy');\nroot.classList.add('s' + ((+root.dataset.step) || 0));\nlet busy = false;\nfunction restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }\nfunction lastDigit() {\n  const L = ctr ? ctr.querySelectorAll('.pp-ch') : [];\n  return L[L.length - 1];\n}\nsetInterval(() => {\n  if (busy) return;\n  const l = lastDigit();\n  if (l) restart(l, 'tk');\n}, 1000);\nfunction flipAll() {\n  busy = true;\n  if (ctr) ctr.querySelectorAll('.pp-ch').forEach(c => restart(c, 'fl'));\n  setTimeout(() => { busy = false; }, 200);\n}\nfunction tear() {\n  const N = 10, H = 72;\n  const offs = [0, 26, -18, 38, -10, 16, -34, 8, -22, 30];\n  const layer = document.createElement('div');\n  layer.className = 'tear';\n  for (let i = 0; i < N; i++) {\n    const band = document.createElement('div');\n    band.className = 'band';\n    band.style.top = (i * H) + 'px';\n    const c = root.cloneNode(true);\n    c.removeAttribute('id');\n    c.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));\n    c.querySelectorAll('.fl,.tk').forEach(e => e.classList.remove('fl', 'tk'));\n    c.classList.add('clone');\n    c.style.top = (-i * H) + 'px';\n    band.appendChild(c);\n    layer.appendChild(band);\n    band.animate([\n      { transform: 'translateX(0px)' },\n      { transform: 'translateX(' + offs[i] + 'px)', offset: 0.5 },\n      { transform: 'translateX(0px)' }\n    ], { duration: 200, easing: 'steps(2,end)' });\n  }\n  root.appendChild(layer);\n  setTimeout(() => layer.remove(), 220);\n}\npp.on('step', ({ step }) => {\n  root.classList.remove('s0', 's1');\n  root.classList.add('s' + step);\n  if (step === 1) {\n    tear();\n    flipAll();\n  }\n});\n", "libs": [], "wallMs": 143940, "costUsd": 0.179, "renders": 4, "turns": 19, "criticScores": [5.5, 5.5, 5.83, 6]}}, {"context": {"chapterLook": "a warm gradient sky behind everything, sunrise orange to violet; a counter of Unix time sits top right in every scene of this chapter and ticks every second", "lang": "en", "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"}, "elements": [{"carried": true, "id": "leap-clock", "kind": "text", "letters": [8], "lines": 1, "look": "clock", "state": 0}, {"carried": true, "id": "counter", "kind": "text", "letters": [15], "lines": 1, "look": "the Unix counter", "state": 1}, {"id": "clocks-leap-e3", "kind": "text", "letters": [12], "lines": 1, "look": null, "state": 1}], "file": "../data/clocks/v12/clocks.typ", "id": "clocks-leap", "look": null, "states": [{"index": 0, "look": "a digital clock face, the seconds go 58, 59, then 60, and the 60 wobbles as if it should not exist"}, {"index": 1, "look": "a timeline from 1972 to 2016 builds, one tick per leap second"}], "tier": "complex", "words": {"clocks-leap-e3": ["1972 to 2016"], "counter": ["27 leap seconds"], "leap-clock": ["23:59:60"]}, "notes": ["27 positive leap seconds were inserted between 1972 and 31 December 2016 (IERS Bulletin C)."], "generated": {"model": "claude-haiku-5-5", "html": "\n<div class=\"panel\"><\/div>\n<div class=\"axis\"><\/div>\n<div class=\"tick\" style=\"left:131.6px;--i:0\"><\/div>\n<div class=\"tick\" style=\"left:142.0px;--i:1\"><\/div>\n<div class=\"tick\" style=\"left:165.1px;--i:2\"><\/div>\n<div class=\"tick\" style=\"left:188.2px;--i:3\"><\/div>\n<div class=\"tick\" style=\"left:211.3px;--i:4\"><\/div>\n<div class=\"tick\" style=\"left:234.4px;--i:5\"><\/div>\n<div class=\"tick\" style=\"left:257.5px;--i:6\"><\/div>\n<div class=\"tick\" style=\"left:280.6px;--i:7\"><\/div>\n<div class=\"tick\" style=\"left:303.7px;--i:8\"><\/div>\n<div class=\"tick\" style=\"left:339.6px;--i:9\"><\/div>\n<div class=\"tick\" style=\"left:362.7px;--i:10\"><\/div>\n<div class=\"tick\" style=\"left:385.8px;--i:11\"><\/div>\n<div class=\"tick\" style=\"left:432.0px;--i:12\"><\/div>\n<div class=\"tick\" style=\"left:488.6px;--i:13\"><\/div>\n<div class=\"tick\" style=\"left:534.8px;--i:14\"><\/div>\n<div class=\"tick\" style=\"left:558.0px;--i:15\"><\/div>\n<div class=\"tick\" style=\"left:593.8px;--i:16\"><\/div>\n<div class=\"tick\" style=\"left:616.9px;--i:17\"><\/div>\n<div class=\"tick\" style=\"left:640.0px;--i:18\"><\/div>\n<div class=\"tick\" style=\"left:673.5px;--i:19\"><\/div>\n<div class=\"tick\" style=\"left:709.3px;--i:20\"><\/div>\n<div class=\"tick\" style=\"left:742.8px;--i:21\"><\/div>\n<div class=\"tick\" style=\"left:904.6px;--i:22\"><\/div>\n<div class=\"tick\" style=\"left:974.0px;--i:23\"><\/div>\n<div class=\"tick\" style=\"left:1056.0px;--i:24\"><\/div>\n<div class=\"tick\" style=\"left:1125.3px;--i:25\"><\/div>\n<div class=\"tick\" style=\"left:1158.8px;--i:26\"><\/div>\n<div class=\"yr y1\">1972<\/div>\n<div class=\"yr y2\">2016<\/div>\n<div class=\"face\" id=\"face\">\n  <div id=\"leap-clock\"><\/div>\n  <div class=\"reel\"><div class=\"reel-col\">\n    <div class=\"r\">58<\/div>\n    <div class=\"r\">59<\/div>\n    <div class=\"r r3\"><span class=\"w6\">6<\/span><span class=\"w0\">0<\/span><\/div>\n  <\/div><\/div>\n<\/div>\n<div id=\"ticker\" class=\"ticker\"><\/div>\n<div id=\"counter\"><\/div>\n<div id=\"clocks-leap-e3\"><\/div>\n", "css": "\n#clocks-leap { background: linear-gradient(180deg, #4A2A7A 0%, #7E3F86 30%, #D9635F 62%, #FF9B4F 100%); }\n#clocks-leap .panel { position:absolute; left:60px; top:120px; width:1160px; height:520px; background:#F4F1EA; }\n#clocks-leap .face { position:absolute; left:206px; top:285px; width:868px; height:190px; transform-origin:0 0;\n  transition: transform 1.2s cubic-bezier(.65,0,.2,1); z-index:2; }\n#clocks-leap[data-step=\"1\"] .face { transform: translate(-86px,-135px) scale(.34); }\n#clocks-leap #leap-clock { position:absolute; left:0; top:0; font-family:\"JetBrains Mono\",\"DejaVu Sans Mono\",monospace;\n  font-size:180px; line-height:190px; color:#111; white-space:nowrap; }\n#clocks-leap #leap-clock .pp-ch[data-n=\"6\"], #clocks-leap #leap-clock .pp-ch[data-n=\"7\"] { visibility:hidden; }\n#clocks-leap .reel { position:absolute; left:650px; top:0; width:218px; height:190px; overflow:hidden;\n  font-family:\"JetBrains Mono\",\"DejaVu Sans Mono\",monospace; font-size:180px; line-height:190px; color:#111; }\n#clocks-leap .reel-col { position:absolute; left:0; top:0; width:218px; animation: reel 2.6s step-end forwards; }\n#clocks-leap .reel .r { height:190px; white-space:nowrap; }\n#clocks-leap .reel .r3 { color:#E4002B; }\n#clocks-leap .w6, #clocks-leap .w0 { display:inline-block; }\n#clocks-leap .w6 { animation: wob1 .42s ease-in-out 1.8s infinite alternate; }\n#clocks-leap .w0 { animation: wob2 .42s ease-in-out 1.8s infinite alternate; }\n@keyframes reel { 0% { transform:translateY(0); } 33% { transform:translateY(-190px); } 66% { transform:translateY(-380px); } 100% { transform:translateY(-380px); } }\n@keyframes wob1 { 0% { transform: translateY(0) rotate(0deg); } 100% { transform: translateY(-12px) rotate(-12deg); } }\n@keyframes wob2 { 0% { transform: translateY(0) rotate(0deg); } 100% { transform: translateY(9px) rotate(10deg); } }\n\n#clocks-leap .ticker { position:absolute; right:40px; top:22px; font-family:\"JetBrains Mono\",\"DejaVu Sans Mono\",monospace;\n  font-weight:600; font-size:34px; line-height:36px; color:#F4F1EA; text-align:right; z-index:3; }\n#clocks-leap #counter { position:absolute; right:120px; top:168px; font-family:Inter,system-ui,sans-serif; font-weight:600;\n  font-size:26px; line-height:30px; color:#111; text-align:right; clip-path: inset(0 0 100% 0);\n  transition: clip-path .8s ease 1.2s; z-index:3; }\n#clocks-leap[data-step=\"1\"] #counter { clip-path: inset(0 0 0 0); }\n\n#clocks-leap .axis { position:absolute; left:120px; top:470px; width:1040px; height:3px; background:#111;\n  transform:scaleX(0); transform-origin:0 50%; transition: transform .9s ease; }\n#clocks-leap[data-step=\"1\"] .axis { transform:scaleX(1); }\n#clocks-leap .tick { position:absolute; top:271px; width:4px; height:199px; background:#E4002B;\n  transform:scaleY(0); transform-origin:50% 100%;\n  transition: transform .35s cubic-bezier(.2,.7,.2,1) calc(.9s + var(--i) * .11s); }\n#clocks-leap[data-step=\"1\"] .tick { transform:scaleY(1); }\n#clocks-leap .yr { position:absolute; top:486px; font-family:\"JetBrains Mono\",\"DejaVu Sans Mono\",monospace;\n  font-weight:400; font-size:20px; line-height:26px; color:#111; clip-path: inset(0 0 100% 0);\n  transition: clip-path .6s ease 1.0s; }\n#clocks-leap .yr.y1 { left:120px; }\n#clocks-leap .yr.y2 { right:120px; text-align:right; }\n#clocks-leap[data-step=\"1\"] .yr { clip-path: inset(0 0 0 0); }\n\n#clocks-leap #clocks-leap-e3 { position:absolute; left:120px; top:548px; font-family:Inter,system-ui,sans-serif;\n  font-weight:600; font-size:40px; line-height:44px; color:#111; clip-path: inset(0 0 100% 0);\n  transition: clip-path .7s ease 1.6s; }\n#clocks-leap[data-step=\"1\"] #clocks-leap-e3 { clip-path: inset(0 0 0 0); }\n", "js": "\nconst t = root.querySelector('#ticker');\nconst tick = () => { t.textContent = String(Math.floor(Date.now() / 1000)); };\ntick();\nsetInterval(tick, 1000);\n", "libs": [], "wallMs": 229087, "costUsd": 0.176, "renders": 3, "turns": 28, "criticScores": [5.17, 5.83, 5.67]}}, {"context": {"chapterLook": "a warm gradient sky behind everything, sunrise orange to violet; a counter of Unix time sits top right in every scene of this chapter and ticks every second", "lang": "en", "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"}, "elements": [{"id": "clocks-smear-e1", "kind": "heading", "letters": [10], "lines": 1, "look": null, "state": null}, {"id": "clocks-smear-e2", "kind": "text", "letters": [58], "lines": 1, "look": null, "state": null}], "file": "../data/clocks/v12/clocks.typ", "id": "clocks-smear", "look": "the 23:59:60 clock face stretches into a 24 hour band", "states": [], "tier": "complex", "words": {"clocks-smear-e1": ["Leap smear"], "clocks-smear-e2": ["Google spreads the leap second over 24 hours, noon to noon"]}, "notes": ["Google public NTP smears a leap second linearly over 24 hours from noon to noon UTC (Google Public NTP documentation)."], "generated": {"model": "claude-haiku-5-5", "html": "<div class=\"bg\"><\/div>\n<svg class=\"clk\" viewBox=\"0 0 1280 720\" width=\"1280\" height=\"720\" aria-hidden=\"true\">\n  <path id=\"face\" fill=\"#F4F1EA\" d=\"\"/>\n  <g id=\"ticks\"><\/g>\n  <line id=\"hHour\" stroke=\"#111111\" stroke-linecap=\"butt\"/>\n  <line id=\"hMin\" stroke=\"#111111\" stroke-linecap=\"butt\"/>\n  <line id=\"hSec\" stroke=\"#E4002B\" stroke-linecap=\"butt\"/>\n  <text id=\"clkLabel\" font-family=\"'JetBrains Mono','DejaVu Sans Mono',monospace\" font-size=\"40\" fill=\"#111111\" text-anchor=\"middle\">23:59:60<\/text>\n<\/svg>\n<div id=\"clocks-smear-e1\" class=\"pp-heading\"><\/div>\n<div id=\"clocks-smear-e2\" class=\"pp-body\"><\/div>\n<div class=\"unix\" id=\"unixCount\"><\/div>\n", "css": "#clocks-smear.pp-stage { position: relative; width: 1280px; height: 720px; overflow: hidden; background: #F4F1EA; }\n#clocks-smear .bg { position: absolute; inset: 0; background: linear-gradient(180deg, #F7A65A 0%, #E8674F 40%, #8A3C8F 75%, #4B2A7B 100%); }\n#clocks-smear .clk { position: absolute; left: 0; top: 0; overflow: visible; }\n#clocks-smear #clocks-smear-e1 { position: absolute; left: 90px; top: 34px; font-family: Inter, system-ui, \"DejaVu Sans\", sans-serif; font-weight: 800; font-size: 96px; line-height: 1.05; letter-spacing: 0; color: #111111; white-space: nowrap; }\n#clocks-smear #clocks-smear-e2 { position: absolute; left: 90px; top: 634px; font-family: Inter, system-ui, \"DejaVu Sans\", sans-serif; font-weight: 500; font-size: 30px; line-height: 1.3; color: #F4F1EA; white-space: nowrap; }\n#clocks-smear .unix { position: absolute; top: 26px; right: 40px; font-family: \"JetBrains Mono\", \"DejaVu Sans Mono\", monospace; font-size: 26px; color: #111111; letter-spacing: 0.02em; }\n#clocks-smear #clkLabel { font-family: \"JetBrains Mono\", \"DejaVu Sans Mono\", monospace; }\n", "js": "const NS = \"http://www.w3.org/2000/svg\";\nconst CX = 640, CY = 390, R = 210;\nconst L = 90, W = 1100, T = 330, H = 120, RX = 60;\nconst circlePath = \"M\" + (CX - R) + \",\" + CY + \" A\" + R + \",\" + R + \" 0 1,0 \" + (CX + R) + \",\" + CY + \" A\" + R + \",\" + R + \" 0 1,0 \" + (CX - R) + \",\" + CY + \" Z\";\nconst bandPath = \"M\" + (L + RX) + \",\" + T + \" H\" + (L + W - RX) + \" A\" + RX + \",\" + RX + \" 0 0 1 \" + (L + W - RX) + \",\" + (T + H) + \" H\" + (L + RX) + \" A\" + RX + \",\" + RX + \" 0 0 1 \" + (L + RX) + \",\" + T + \" Z\";\nconst morph = window.flubber.interpolate(circlePath, bandPath);\nconst lerp = (a, b, p) => a + (b - a) * p;\nconst face = root.querySelector('#face');\nconst g = root.querySelector('#ticks');\nconst hH = root.querySelector('#hHour'), hM = root.querySelector('#hMin'), hS = root.querySelector('#hSec');\nconst label = root.querySelector('#clkLabel');\n\nconst ticks = [];\nfor (let i = 0; i < 24; i++) {\n  const el = document.createElementNS(NS, 'line');\n  el.setAttribute('stroke', '#111111');\n  el.setAttribute('stroke-width', i % 6 === 0 ? 6 : 3);\n  g.appendChild(el);\n  ticks.push(el);\n}\nfunction tickPts(i, s) {\n  if (s === 0) {\n    const a = i * Math.PI / 12, sn = Math.sin(a), cs = Math.cos(a);\n    const rIn = i % 6 === 0 ? 160 : 178, rOut = 198;\n    return [CX + rIn * sn, CY - rIn * cs, CX + rOut * sn, CY - rOut * cs];\n  }\n  const x = L + (i + 0.5) * W / 24;\n  const len = i % 6 === 0 ? 84 : 56;\n  return [x, T + (H - len) / 2, x, T + (H - len) / 2 + len];\n}\nfunction handEnds() {\n  const hand = (deg, len) => { const a = deg * Math.PI / 180; return [CX + len * Math.sin(a), CY - len * Math.cos(a)]; };\n  const h = hand(-0.5, 112), m = hand(-6, 165), sc = hand(0, 185);\n  const hourX = L + W * 23 / 24, minX = L + W * (23 + 59 / 60) / 24 - 12, secX = L + W;\n  return {\n    hour: { s: [CX, CY, h[0], h[1]], e: [hourX, T, hourX, T + H], w: [14, 6] },\n    min: { s: [CX, CY, m[0], m[1]], e: [minX, T, minX, T + H], w: [8, 6] },\n    sec: { s: [CX, CY, sc[0], sc[1]], e: [secX, T - 18, secX, T + H + 18], w: [4, 4] }\n  };\n}\nconst HANDS = handEnds();\nfunction setLine(el, v, w) {\n  el.setAttribute('x1', v[0]); el.setAttribute('y1', v[1]);\n  el.setAttribute('x2', v[2]); el.setAttribute('y2', v[3]);\n  el.setAttribute('stroke-width', w);\n}\nfunction moveHand(k, el, p) {\n  const hd = HANDS[k];\n  const v = hd.s.map((x, j) => lerp(x, hd.e[j], p));\n  setLine(el, v, lerp(hd.w[0], hd.w[1], p));\n}\nfunction draw(p) {\n  face.setAttribute('d', morph(p));\n  for (let i = 0; i < 24; i++) {\n    const a = tickPts(i, 0), b = tickPts(i, 1);\n    const v = a.map((x, k) => lerp(x, b[k], p));\n    setLine(ticks[i], v, i % 6 === 0 ? 6 : 3);\n  }\n  moveHand('hour', hH, p);\n  moveHand('min', hM, p);\n  moveHand('sec', hS, p);\n  label.setAttribute('x', lerp(CX, 1120, p));\n  label.setAttribute('y', lerp(CY + 92, 288, p));\n  label.setAttribute('font-size', lerp(40, 28, p));\n}\nconst st = { p: 0 };\ndraw(0);\nconst start = +(root.dataset.step || 0);\nif (start > 0) { st.p = 1; draw(1); }\npp.on(\"step\", ({ step }) => {\n  gsap.to(st, { p: step === 0 ? 0 : 1, duration: 1.2, ease: \"power2.inOut\", onUpdate: () => draw(st.p) });\n});\nconst unix = root.querySelector('#unixCount');\nconst tickUnix = () => { unix.textContent = Math.floor(Date.now() / 1000); };\ntickUnix();\nsetInterval(tickUnix, 1000);\n", "libs": ["gsap", "flubber"], "wallMs": 209305, "costUsd": 0.22, "renders": 5, "turns": 33, "criticScores": [6, 6, 6, 6]}}, {"context": {"chapterLook": "a warm gradient sky behind everything, sunrise orange to violet; a counter of Unix time sits top right in every scene of this chapter and ticks every second", "lang": "en", "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"}, "elements": [{"id": "clocks-cloudflare-e1", "kind": "heading", "letters": [28], "lines": 1, "look": null, "state": 0}, {"id": "clocks-cloudflare-e2", "kind": "text", "letters": [35], "lines": 1, "look": null, "state": 0}, {"id": "clocks-cloudflare-e3", "kind": "code", "lang": "go", "letters": [28, 46], "lines": 2, "look": null, "state": 1}, {"carried": true, "id": "counter", "kind": "text", "letters": [24], "lines": 1, "look": "the Unix counter", "state": 2}], "file": "../data/clocks/v12/clocks.typ", "id": "clocks-cloudflare", "look": null, "states": [{"index": 0, "look": null}, {"index": 1, "look": "code panel; the subtraction line is highlighted in the accent colour"}, {"index": 2, "look": "the counter from the chapter runs backwards one second"}], "tier": "complex", "words": {"clocks-cloudflare-e1": ["1 January 2017, 00:00:00 UTC"], "clocks-cloudflare-e2": ["Cloudflare DNS, a leap second later"], "clocks-cloudflare-e3": ["rtt := time.Now().Sub(start)", "rand.Int63n(int64(rtt)) // panics when rtt < 0"], "counter": ["the clock went backwards"]}, "notes": ["Cloudflare's write-up, How and why the leap second affected Cloudflare DNS (January 2017): a duration computed from wall-clock time came out negative during the leap second, and passing it to rand.Int63n caused a panic."], "generated": {"model": "claude-haiku-5-5", "html": "<div class=\"sun\"><\/div>\n<div id=\"clocks-cloudflare-e1\" class=\"pp-word\"><\/div>\n<div id=\"clocks-cloudflare-e2\" class=\"pp-word\"><\/div>\n<div id=\"clocks-cloudflare-e3\" class=\"pp-word\"><\/div>\n<div id=\"counter\" class=\"pp-word\"><\/div>\n<div id=\"tickline\"><\/div>", "css": "#clocks-cloudflare.pp-stage {\n  position: relative; width: 1280px; height: 720px; overflow: hidden;\n  background: linear-gradient(to bottom, #4B2A7E 0%, #7A3FA8 34%, #C9503F 70%, #FF9A3D 100%);\n  font-family: Inter, system-ui, \"DejaVu Sans\", sans-serif;\n  color: #F4F1EA;\n}\n#clocks-cloudflare .num { font-family: \"JetBrains Mono\", \"DejaVu Sans Mono\", monospace; }\n#clocks-cloudflare .sun {\n  position: absolute; left: 900px; top: 460px; width: 380px; height: 380px;\n  border-radius: 50%; background: #E4002B;\n  transition: top 1.1s cubic-bezier(.2,.7,.2,1);\n}\n#clocks-cloudflare[data-step=\"1\"] .sun, #clocks-cloudflare[data-step=\"2\"] .sun { top: 540px; }\n\n#clocks-cloudflare-e1 {\n  position: absolute; left: 80px; top: 250px; white-space: nowrap;\n  font-size: 60px; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em;\n  color: #F4F1EA; transition: top 0.9s cubic-bezier(.2,.7,.2,1);\n}\n#clocks-cloudflare-e2 {\n  position: absolute; left: 80px; top: 350px; white-space: nowrap;\n  font-size: 30px; line-height: 1.3; font-weight: 500; color: #F4F1EA;\n  transition: top 0.9s cubic-bezier(.2,.7,.2,1);\n}\n#clocks-cloudflare[data-step=\"1\"] #clocks-cloudflare-e1,\n#clocks-cloudflare[data-step=\"2\"] #clocks-cloudflare-e1 { top: 120px; }\n#clocks-cloudflare[data-step=\"1\"] #clocks-cloudflare-e2,\n#clocks-cloudflare[data-step=\"2\"] #clocks-cloudflare-e2 { top: 200px; }\n\n#clocks-cloudflare-e3 {\n  position: absolute; left: 80px; top: 520px; width: 800px; box-sizing: border-box;\n  padding: 44px 40px; background: #F4F1EA; color: #111111;\n  font-family: \"JetBrains Mono\", \"DejaVu Sans Mono\", monospace;\n  font-size: 26px; line-height: 1.55; white-space: pre;\n  clip-path: inset(0 0 100% 0);\n  transition: clip-path 1s cubic-bezier(.2,.7,.2,1), top 0.9s cubic-bezier(.2,.7,.2,1);\n}\n#clocks-cloudflare[data-step=\"1\"] #clocks-cloudflare-e3,\n#clocks-cloudflare[data-step=\"2\"] #clocks-cloudflare-e3 { clip-path: inset(0 0 0 0); top: 290px; }\n#clocks-cloudflare-e3 .pp-line { display: block; position: relative; white-space: pre; }\n#clocks-cloudflare-e3 .pp-line.hl { color: #E4002B; font-weight: 700; }\n#clocks-cloudflare-e3 .pp-line.hl::before {\n  content: \"\"; position: absolute; left: -40px; top: 0; bottom: 0; width: 10px;\n  background: #E4002B; transform: scaleY(0); transform-origin: top;\n  transition: transform 0.6s 0.5s cubic-bezier(.2,.7,.2,1);\n}\n#clocks-cloudflare[data-step=\"1\"] #clocks-cloudflare-e3 .pp-line.hl::before,\n#clocks-cloudflare[data-step=\"2\"] #clocks-cloudflare-e3 .pp-line.hl::before { transform: scaleY(1); }\n\n#counter {\n  position: absolute; right: 48px; top: 32px; white-space: nowrap; text-align: right;\n  font-family: Inter, system-ui, \"DejaVu Sans\", sans-serif;\n  font-size: 30px; line-height: 1.2; font-weight: 700; color: #F4F1EA;\n}\n#counter .pp-ch { display: inline-block; }\n#clocks-cloudflare[data-step=\"2\"] #counter .pp-ch {\n  animation: rollback 1s cubic-bezier(.2,.7,.2,1) both;\n  animation-delay: calc((var(--n) - var(--i)) * 45ms);\n}\n@keyframes rollback {\n  0% { transform: translateY(-0.9em); }\n  70% { transform: translateY(0.12em); }\n  100% { transform: translateY(0); }\n}\n#tickline {\n  position: absolute; right: 48px; top: 80px; width: 390px; height: 4px;\n  background: #E4002B; transform-origin: left center;\n  animation: second 1s steps(10) infinite;\n}\n@keyframes second { 0% { transform: scaleX(0); } 100% { transform: scaleX(1); } }", "js": "function mark() {\n  root.querySelectorAll(\"#clocks-cloudflare-e3 .pp-line\").forEach(l => l.classList.remove(\"hl\"));\n  const lines = Array.from(root.querySelectorAll(\"#clocks-cloudflare-e3 .pp-line\"));\n  const hit = lines.find(l => /\\.Sub\\(|[\\w)\\]]\\s*-\\s*[\\w(]/.test(l.textContent)) || lines[0];\n  if (hit) hit.classList.add(\"hl\");\n  root.querySelectorAll(\"#clocks-cloudflare-e1 .pp-ch, #counter .pp-ch\").forEach(c => {\n    c.classList.toggle(\"num\", /[0-9]/.test(c.textContent));\n  });\n}\nmark();\npp.on(\"patch\", mark);", "libs": [], "wallMs": 184365, "costUsd": 0.196, "renders": 3, "turns": 23, "criticScores": [4.33, 4.33, 4.5]}}, {"context": {"chapterLook": "a warm gradient sky behind everything, sunrise orange to violet; a counter of Unix time sits top right in every scene of this chapter and ticks every second", "lang": "en", "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"}, "elements": [{"id": "clocks-falsehoods-e1", "kind": "list", "letters": [35, 33, 20, 32, 51, 48, 57, 70, 33, 86, 40, 48, 99, 40, 24], "lines": 15, "look": null, "state": 0}, {"id": "clocks-falsehoods-e2", "kind": "text", "letters": [10], "lines": 1, "look": null, "state": 1}], "file": "../data/clocks/v12/clocks.typ", "id": "clocks-falsehoods", "look": "a wall of text that fills the entire frame edge to edge, 15 lines, still readable at the back of the room; on each click one line is struck through in the accent colour", "states": [{"index": 0, "look": null}, {"index": 1, "look": null}], "tier": "complex", "words": {"clocks-falsehoods-e1": ["There are always 24 hours in a day.", "Months have either 30 or 31 days.", "Years have 365 days.", "February is always 28 days long.", "Any 24-hour period begins and ends on the same day.", "A week always begins and ends in the same month.", "The system clock is always set to the correct local time.", "The system clock is never set to a time in the distant past or future.", "Time has no beginning and no end.", "One minute on the system clock lasts exactly as long as one minute on any other clock.", "Time zones always differ by whole hours.", "The offsets between two time zones never change.", "It will be easy to calculate the duration of x number of hours and minutes from some point in time.", "The smallest unit of time is one second.", "Time only moves forward."], "clocks-falsehoods-e2": ["All false."]}, "notes": ["After Noah Sussman, Falsehoods programmers believe about time (2012), shortened. The last line is the lesson of the Cloudflare scene."], "generated": {"model": "claude-haiku-5-5", "html": "<div id='clocks-falsehoods-e2'><\/div><div id='clocks-falsehoods-e1'><\/div><div id='unix'><\/div>", "css": "#clocks-falsehoods.pp-stage{position:relative;width:1280px;height:720px;overflow:hidden;background:linear-gradient(172deg,#FFC98A 0%,#FFA46E 34%,#D98FA6 66%,#A78AD9 100%);color:#111111;font-family:Inter,system-ui,sans-serif} #clocks-falsehoods-e1{position:absolute;left:40px;top:68px;width:1200px;height:644px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start} #clocks-falsehoods-e1 .pp-line{position:relative;display:block;width:max-content;white-space:nowrap;font-size:40px;line-height:0.84;font-weight:700;letter-spacing:0.06em} #clocks-falsehoods-e1 .pp-line::after{content:'';position:absolute;left:-0.03em;right:-0.03em;top:0.42em;height:0.14em;background:#E4002B;transform:scaleX(0);transform-origin:0 50%;transition:transform .7s cubic-bezier(.7,0,.2,1)} #clocks-falsehoods-e1 .num{font-family:'JetBrains Mono','DejaVu Sans Mono',monospace;font-weight:700} #clocks-falsehoods.pp-stage[data-step='1'] #clocks-falsehoods-e1 .pp-line[data-line='7']::after{transform:scaleX(1)} #clocks-falsehoods-e2{position:absolute;left:40px;top:12px;font-size:40px;line-height:1;font-weight:800;letter-spacing:-0.02em;white-space:nowrap;clip-path:inset(0 100% 0 0);transition:clip-path .8s cubic-bezier(.7,0,.2,1)} #clocks-falsehoods.pp-stage[data-step='1'] #clocks-falsehoods-e2{clip-path:inset(0 0 0 0)} #unix{position:absolute;right:40px;top:14px;font-family:'JetBrains Mono','DejaVu Sans Mono',monospace;font-size:24px;line-height:1;color:#111111;font-variant-numeric:tabular-nums}", "js": "const e1=root.querySelector('#clocks-falsehoods-e1'); const fit=()=>{ const lines=[...e1.querySelectorAll('.pp-line')]; lines.forEach(l=>{l.querySelectorAll('.pp-ch').forEach(c=>{ if(/[0-9]/.test(c.textContent)) c.classList.add('num'); }); l.style.fontSize='100px';}); const base=lines.map(l=>l.offsetWidth/100); const S=base.reduce((s,r)=>s+1/r,0); const Hav=e1.clientHeight, Wav=e1.clientWidth; const Wf=Math.min(Wav, Hav/(0.84*S)); lines.forEach((l,i)=>{l.style.fontSize=(Wf/base[i])+'px';}); }; fit(); if(document.fonts){document.fonts.ready.then(fit);} pp.on('patch',fit); const u=root.querySelector('#unix'); const tick=()=>{u.textContent=String(Math.floor(Date.now()/1000));}; tick(); setInterval(tick,1000);", "libs": [], "wallMs": 218465, "costUsd": 0.22, "renders": 5, "turns": 22, "criticScores": [4.5, 5.17, 5, 5]}}, {"context": {"chapterLook": "diagrams only, ink lines on paper like the rest of the talk", "lang": "en", "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"}, "elements": [{"carried": true, "id": "interval", "kind": "text", "letters": {"0": [17], "1": [9]}, "lines": 1, "look": "interval bar", "state": 0, "states": [0, 1]}, {"id": "clocks-truetime-e2", "kind": "text", "letters": [75], "lines": 1, "look": null, "state": 0}, {"id": "clocks-truetime-e3", "kind": "text", "letters": [38], "lines": 1, "look": null, "state": 1}, {"id": "clocks-truetime-e4", "kind": "text", "letters": [41], "lines": 1, "look": null, "state": 2}], "file": "../data/clocks/v12/clocks.typ", "id": "clocks-truetime", "look": "a single horizontal interval bar that widens and narrows; words inside it", "states": [{"index": 0, "look": null}, {"index": 1, "look": "the bar shrinks to its typical width, a number counts down from 7 to 1"}, {"index": 2, "look": "a commit marker waits at the right edge of the interval bar until the bar has passed it"}], "tier": "complex", "words": {"clocks-truetime-e2": ["Google Spanner does not ask what time it is. It asks how wrong it might be."], "clocks-truetime-e3": ["Wait out the uncertainty, then commit."], "clocks-truetime-e4": ["Commit wait: about twice the uncertainty."], "interval": {"byState": {"0": ["earliest · latest"], "1": ["1 to 7 ms"]}}}, "notes": ["TrueTime in Spanner (Corbett et al., OSDI 2012) returns an interval; the uncertainty epsilon was typically 1 to 7 ms, and commits wait until it has passed."], "generated": {"model": "claude-haiku-5-5", "html": "<div class=\"axis\"><\/div>\n<div class=\"bar\" id=\"bar\"><\/div>\n<div class=\"interval-txt\" id=\"interval\"><\/div>\n<div class=\"marker\" id=\"marker\"><\/div>\n<div class=\"count\" id=\"count\">7<\/div>\n<div class=\"cap\" id=\"clocks-truetime-e2\"><\/div>\n<div class=\"cap\" id=\"clocks-truetime-e3\"><\/div>\n<div class=\"cap\" id=\"clocks-truetime-e4\"><\/div>", "css": "#clocks-truetime { background:#F4F1EA; color:#111111; font-family:Inter, system-ui, \"DejaVu Sans\", sans-serif; }\n#clocks-truetime .axis { position:absolute; left:60px; width:1160px; top:480px; height:2px; background:#111111; }\n#clocks-truetime .bar, #clocks-truetime .interval-txt {\n  position:absolute; top:285px; height:150px; left:60px; width:1160px;\n  transition: left 1.1s cubic-bezier(.7,0,.2,1), width 1.1s cubic-bezier(.7,0,.2,1);\n}\n#clocks-truetime .bar { background:#111111; }\n#clocks-truetime .bar::before, #clocks-truetime .bar::after {\n  content:\"\"; position:absolute; top:-30px; height:210px; width:6px; background:#111111;\n}\n#clocks-truetime .bar::before { left:-9px; }\n#clocks-truetime .bar::after { right:-9px; }\n#clocks-truetime .interval-txt {\n  display:flex; align-items:center; justify-content:center; text-align:center;\n  font-size:52px; font-weight:600; line-height:1; color:#F4F1EA; white-space:nowrap;\n}\n#clocks-truetime .interval-txt .pp-line { white-space:nowrap; }\n#clocks-truetime .marker {\n  position:absolute; left:816px; top:255px; width:8px; height:225px; background:#E4002B;\n  transform:scaleY(0); transform-origin:50% 100%;\n  transition: transform .6s cubic-bezier(.2,.8,.2,1);\n}\n#clocks-truetime .count {\n  position:absolute; left:452px; top:40px; font-family:\"JetBrains Mono\", \"DejaVu Sans Mono\", monospace;\n  font-size:230px; line-height:1; font-weight:700; color:#E4002B;\n  clip-path:inset(0 0 100% 0); transition: clip-path .5s ease;\n}\n#clocks-truetime .cap {\n  position:absolute; left:60px; top:560px; width:1160px; font-size:26px; line-height:1.3; font-weight:400; white-space:nowrap;\n  clip-path:inset(0 0 100% 0); transform:translateY(24px);\n  transition: clip-path .7s cubic-bezier(.7,0,.2,1), transform .7s cubic-bezier(.7,0,.2,1);\n}\n#clocks-truetime .cap .pp-line { white-space:nowrap; }\n#clocks-truetime[data-step=\"0\"] .bar, #clocks-truetime[data-step=\"0\"] .interval-txt { left:60px; width:1160px; }\n#clocks-truetime[data-step=\"0\"] #clocks-truetime-e2 { clip-path:inset(0 0 0 0); transform:none; }\n#clocks-truetime[data-step=\"1\"] .bar, #clocks-truetime[data-step=\"1\"] .interval-txt { left:460px; width:360px; }\n#clocks-truetime[data-step=\"1\"] #count { clip-path:inset(0 0 0 0); }\n#clocks-truetime[data-step=\"1\"] #clocks-truetime-e3 { clip-path:inset(0 0 0 0); transform:none; }\n#clocks-truetime[data-step=\"2\"] .bar, #clocks-truetime[data-step=\"2\"] .interval-txt { left:860px; width:360px; transition-delay:.7s; }\n#clocks-truetime[data-step=\"2\"] .marker { transform:scaleY(1); }\n#clocks-truetime[data-step=\"2\"] #clocks-truetime-e4 { clip-path:inset(0 0 0 0); transform:none; }\n#clocks-truetime[data-step=\"2\"] #interval { visibility:hidden; }", "js": "var el = document.getElementById(\"count\");\nvar timer = null;\nfunction countDown() {\n  clearTimeout(timer);\n  var n = 7;\n  el.textContent = String(n);\n  var tick = function () {\n    if (n > 1) { n -= 1; el.textContent = String(n); timer = setTimeout(tick, 240); }\n  };\n  timer = setTimeout(tick, 240);\n}\nfunction onStep(step) {\n  clearTimeout(timer);\n  if (step === 1) countDown();\n  else el.textContent = \"7\";\n}\npp.on(\"step\", function (e) { onStep(e.step); });\nonStep(Number(root.getAttribute(\"data-step\") || 0));", "libs": [], "wallMs": 154998, "costUsd": 0.141, "renders": 2, "turns": 25, "criticScores": [5.33, 5]}}, {"context": {"chapterLook": "diagrams only, ink lines on paper like the rest of the talk", "lang": "en", "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"}, "elements": [{"id": "clocks-ntp-e1", "kind": "heading", "letters": [16], "lines": 1, "look": null, "state": 0}, {"id": "clocks-ntp-e2", "kind": "text", "letters": [42], "lines": 1, "look": null, "state": 0}, {"id": "clocks-ntp-e3", "kind": "list", "letters": [39, 32, 35, 22], "lines": 4, "look": null, "state": 1}], "file": "../data/clocks/v12/clocks.typ", "id": "clocks-ntp", "look": null, "states": [{"index": 0, "look": null}, {"index": 1, "look": "a hierarchy builds top down, one stratum per beat"}], "tier": "complex", "words": {"clocks-ntp-e1": ["Agreeing on time"], "clocks-ntp-e2": ["NTP, the Network Time Protocol, since 1985"], "clocks-ntp-e3": ["Stratum 0: atomic clocks, GPS receivers", "Stratum 1: servers wired to them", "Stratum 2: servers asking stratum 1", "Stratum 3: your laptop"]}, "notes": ["NTP by David L. Mills, first specified in RFC 958 (1985); current version RFC 5905 (2010)."], "generated": {"model": "claude-haiku-5-5", "html": "<div class='spine'><\/div><div class='tick k0'><\/div><div class='tick k1'><\/div><div class='tick k2'><\/div><div class='tick k3'><\/div><div id='clocks-ntp-e1' class='head'><\/div><div id='clocks-ntp-e2' class='sub'><\/div><div id='clocks-ntp-e3' class='ladder'><\/div>", "css": "#clocks-ntp.pp-stage{position:relative;width:1280px;height:720px;overflow:hidden;background:#F4F1EA;color:#111111;font-family:Inter,'DejaVu Sans',system-ui,sans-serif}#clocks-ntp .num{font-family:'JetBrains Mono','DejaVu Sans Mono',monospace}#clocks-ntp .head{position:absolute;left:80px;top:40px;width:1120px;font-size:120px;line-height:1.05;font-weight:800;letter-spacing:-0.012em;white-space:nowrap}#clocks-ntp .sub{position:absolute;left:84px;top:184px;width:1100px;font-size:26px;line-height:1.35;font-weight:400;white-space:nowrap}#clocks-ntp .ladder{position:absolute;left:0;top:322px;width:1280px}#clocks-ntp .ladder .pp-line{height:84px;line-height:84px;font-size:34px;font-weight:500;white-space:nowrap;clip-path:inset(-20px 100% -20px 0)}#clocks-ntp .ladder .pp-line[data-line='0']{padding-left:140px;color:#E4002B}#clocks-ntp .ladder .pp-line[data-line='1']{padding-left:236px}#clocks-ntp .ladder .pp-line[data-line='2']{padding-left:332px}#clocks-ntp .ladder .pp-line[data-line='3']{padding-left:428px}#clocks-ntp .spine{position:absolute;left:96px;top:364px;width:2px;height:252px;background:#111111;transform:scaleY(0);transform-origin:top center}#clocks-ntp .tick{position:absolute;left:96px;height:2px;background:#111111;transform:scaleX(0);transform-origin:left center}#clocks-ntp .tick.k0{top:363px;width:30px;height:3px;background:#E4002B}#clocks-ntp .tick.k1{top:447px;width:126px}#clocks-ntp .tick.k2{top:531px;width:222px}#clocks-ntp .tick.k3{top:615px;width:318px}#clocks-ntp[data-step='1'] .spine{animation:drawSpine 2.6s linear 0s both}#clocks-ntp[data-step='1'] .tick.k0{animation:tickIn .45s ease-out 0s both}#clocks-ntp[data-step='1'] .tick.k1{animation:tickIn .45s ease-out .8s both}#clocks-ntp[data-step='1'] .tick.k2{animation:tickIn .45s ease-out 1.6s both}#clocks-ntp[data-step='1'] .tick.k3{animation:tickIn .45s ease-out 2.4s both}#clocks-ntp[data-step='1'] .ladder .pp-line[data-line='0']{animation:rungIn .6s cubic-bezier(.2,.7,.2,1) .15s both}#clocks-ntp[data-step='1'] .ladder .pp-line[data-line='1']{animation:rungIn .6s cubic-bezier(.2,.7,.2,1) .95s both}#clocks-ntp[data-step='1'] .ladder .pp-line[data-line='2']{animation:rungIn .6s cubic-bezier(.2,.7,.2,1) 1.75s both}#clocks-ntp[data-step='1'] .ladder .pp-line[data-line='3']{animation:rungIn .6s cubic-bezier(.2,.7,.2,1) 2.55s both}@keyframes drawSpine{from{transform:scaleY(0)}to{transform:scaleY(1)}}@keyframes tickIn{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes rungIn{from{clip-path:inset(-20px 100% -20px 0);transform:translateX(-36px)}to{clip-path:inset(-20px -20px -20px -20px);transform:translateX(0)}}", "js": "var fix=function(){var els=root.querySelectorAll('#clocks-ntp-e1,#clocks-ntp-e2,#clocks-ntp-e3');els.forEach(function(el){var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);var nodes=[];while(w.nextNode())nodes.push(w.currentNode);nodes.forEach(function(n){if(!/\\d/.test(n.nodeValue)||(n.parentElement&&n.parentElement.classList.contains('num')))return;var frag=document.createDocumentFragment();n.nodeValue.split(/(\\d+)/).forEach(function(part){if(!part)return;if(/^\\d+$/.test(part)){var s=document.createElement('span');s.className='num';s.textContent=part;frag.appendChild(s);}else frag.appendChild(document.createTextNode(part));});n.parentNode.replaceChild(frag,n);});});};fix();pp.on('patch',fix);", "libs": [], "wallMs": 121525, "costUsd": 0.154, "renders": 3, "turns": 17, "criticScores": [5, 5, 5.33]}}, {"context": {"chapterLook": "diagrams only, ink lines on paper like the rest of the talk", "lang": "en", "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"}, "elements": [{"id": "clocks-leap-end-e1", "kind": "heading", "letters": [4], "lines": 1, "look": null, "state": 0}, {"id": "clocks-leap-end-e2", "kind": "text", "letters": [35], "lines": 1, "look": null, "state": 0}, {"carried": true, "id": "leap-clock", "kind": "text", "letters": [8], "lines": 1, "look": "clock", "state": 1}], "file": "../data/clocks/v12/clocks.typ", "id": "clocks-leap-end", "look": null, "states": [{"index": 0, "look": null}, {"index": 1, "look": "the 23:59:60 clock from the leap scene returns and its 60 dissolves"}], "tier": "complex", "words": {"clocks-leap-end-e1": ["2035"], "clocks-leap-end-e2": ["The last leap second, at the latest"], "leap-clock": ["23:59:60"]}, "notes": ["Resolution 4 of the 27th CGPM, November 2022: the tolerance between UT1 and UTC is to be increased by or before 2035, ending leap seconds as they are inserted today."], "generated": {"model": "claude-haiku-5-5", "html": "\n<div id=\"clocks-leap-end-e1\" class=\"hd\"><\/div>\n<div id=\"clocks-leap-end-e2\" class=\"bd\"><\/div>\n<svg class=\"tlsvg\" width=\"1280\" height=\"720\" viewBox=\"0 0 1280 720\">\n  <line class=\"tl base\" x1=\"60\" y1=\"600\" x2=\"1220\" y2=\"600\" stroke=\"#111111\" stroke-width=\"2\" style=\"--k:0\"/>\n  <g id=\"tl0\"><\/g>\n<\/svg>\n<svg class=\"dial\" width=\"1280\" height=\"720\" viewBox=\"0 0 1280 720\">\n  <circle class=\"ring\" cx=\"640\" cy=\"290\" r=\"200\" pathLength=\"1\" fill=\"none\" stroke=\"#111111\" stroke-width=\"4\"/>\n  <g id=\"ticks\"><\/g>\n  <line class=\"hand hh\" x1=\"640\" y1=\"290\" x2=\"639\" y2=\"180\" stroke=\"#111111\" stroke-width=\"10\" stroke-linecap=\"round\"/>\n  <line class=\"hand hm\" x1=\"640\" y1=\"290\" x2=\"622.2\" y2=\"120.9\" stroke=\"#111111\" stroke-width=\"7\" stroke-linecap=\"round\"/>\n  <line class=\"hand hs\" x1=\"640\" y1=\"290\" x2=\"640\" y2=\"100\" stroke=\"#E4002B\" stroke-width=\"4\" stroke-linecap=\"round\"/>\n  <circle cx=\"640\" cy=\"290\" r=\"11\" fill=\"#111111\"/>\n  <circle cx=\"640\" cy=\"290\" r=\"4\" fill=\"#E4002B\"/>\n<\/svg>\n<svg class=\"pts\" width=\"1280\" height=\"720\" viewBox=\"0 0 1280 720\">\n  <circle class=\"pt\" cx=\"827\" cy=\"578\" r=\"4\" style=\"--dx:-110px;--dy:-60px\"/>\n  <circle class=\"pt\" cx=\"827\" cy=\"578\" r=\"3\" style=\"--dx:-70px;--dy:-100px\"/>\n  <circle class=\"pt\" cx=\"827\" cy=\"578\" r=\"4\" style=\"--dx:-20px;--dy:-120px\"/>\n  <circle class=\"pt\" cx=\"827\" cy=\"578\" r=\"3\" style=\"--dx:40px;--dy:-110px\"/>\n  <circle class=\"pt\" cx=\"827\" cy=\"578\" r=\"4\" style=\"--dx:95px;--dy:-70px\"/>\n  <circle class=\"pt\" cx=\"827\" cy=\"578\" r=\"3\" style=\"--dx:120px;--dy:-10px\"/>\n  <circle class=\"pt\" cx=\"827\" cy=\"578\" r=\"4\" style=\"--dx:100px;--dy:50px\"/>\n  <circle class=\"pt\" cx=\"827\" cy=\"578\" r=\"3\" style=\"--dx:60px;--dy:100px\"/>\n  <circle class=\"pt\" cx=\"827\" cy=\"578\" r=\"4\" style=\"--dx:0px;--dy:120px\"/>\n  <circle class=\"pt\" cx=\"827\" cy=\"578\" r=\"3\" style=\"--dx:-60px;--dy:105px\"/>\n  <circle class=\"pt\" cx=\"827\" cy=\"578\" r=\"4\" style=\"--dx:-105px;--dy:60px\"/>\n  <circle class=\"pt\" cx=\"827\" cy=\"578\" r=\"3\" style=\"--dx:-125px;--dy:0px\"/>\n<\/svg>\n<div id=\"leap-clock\" class=\"rd\"><\/div>\n", "css": "\n#clocks-leap-end { position: relative; width: 1280px; height: 720px; overflow: hidden; background: #F4F1EA; color: #111111; font-family: Inter, system-ui, 'DejaVu Sans', sans-serif; }\n#clocks-leap-end-e1 { position: absolute; left: 60px; top: 30px; font-size: 300px; line-height: 1; font-weight: 800; letter-spacing: -0.04em; white-space: nowrap; transition: transform 1s cubic-bezier(.6,0,.2,1), filter 1s, opacity 1s; transform-origin: 60px 180px; }\n#clocks-leap-end-e2 { position: absolute; left: 60px; top: 410px; width: 1160px; font-size: 40px; line-height: 1.25; font-weight: 500; white-space: nowrap; transition: transform 1s cubic-bezier(.6,0,.2,1), filter 1s, opacity 1s; transform-origin: 60px 430px; }\n#clocks-leap-end[data-step=\"1\"] #clocks-leap-end-e1 { transform: translate(-60px, -40px) scale(0.15); filter: blur(12px); opacity: 0; }\n#clocks-leap-end[data-step=\"1\"] #clocks-leap-end-e2 { transform: translate(0, 60px) scale(0.2); filter: blur(12px); opacity: 0; }\n.tlsvg { position: absolute; left: 0; top: 0; }\n.tl { stroke: #111111; stroke-width: 2; transform-box: view-box; transform-origin: 640px 600px; transition: transform 1s cubic-bezier(.6,0,.2,1); transition-delay: calc(var(--k) * 15ms); }\n.tl.lp { stroke: #E4002B; stroke-width: 5; }\n#clocks-leap-end[data-step=\"1\"] .tl { transform: scaleY(0); }\n.dial { position: absolute; left: 0; top: 0; opacity: 0; }\n#clocks-leap-end[data-step=\"1\"] .dial { opacity: 1; }\n.ring { stroke-dasharray: 1; stroke-dashoffset: 1; }\n#clocks-leap-end[data-step=\"1\"] .ring { animation: draw 1.2s ease-out forwards; }\n@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }\n.tk { stroke: #111111; stroke-width: 2; transform-box: view-box; transform-origin: 640px 290px; }\n.tk.big { stroke-width: 4; }\n.tk.lp { stroke: #E4002B; stroke-width: 6; }\n#clocks-leap-end[data-step=\"1\"] .tk { animation: grow 0.5s calc(var(--k) * 20ms) cubic-bezier(.2,.7,.2,1) both; }\n@keyframes grow { from { transform: scale(0); } to { transform: scale(1); } }\n.hand { transform-box: view-box; transform-origin: 640px 290px; }\n#clocks-leap-end[data-step=\"1\"] .hand { animation: spin 1.4s 0.4s cubic-bezier(.2,.7,.2,1) both; }\n@keyframes spin { from { transform: rotate(-220deg); } to { transform: rotate(0deg); } }\n.rd { position: absolute; left: 0; top: 520px; width: 1280px; text-align: center; font-family: 'JetBrains Mono', 'DejaVu Sans Mono', monospace; font-size: 104px; line-height: 1.1; font-weight: 500; white-space: nowrap; opacity: 0; }\n#clocks-leap-end[data-step=\"1\"] #leap-clock { opacity: 1; }\n#clocks-leap-end[data-step=\"1\"] #leap-clock .pp-ch { animation: rise 0.6s calc(var(--i) * 70ms + 300ms) cubic-bezier(.2,.7,.2,1) both; }\n#clocks-leap-end[data-step=\"1\"] #leap-clock .pp-ch[data-n=\"6\"], #clocks-leap-end[data-step=\"1\"] #leap-clock .pp-ch[data-n=\"7\"] { color: #E4002B; animation: rise 0.6s calc(var(--i) * 70ms + 300ms) cubic-bezier(.2,.7,.2,1) both, dissolve 1.6s 1.7s ease-in forwards; }\n@keyframes rise { from { transform: translateY(40px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }\n@keyframes dissolve { from { opacity: 1; filter: blur(0px); transform: scale(1); } to { opacity: 0; filter: blur(14px); transform: translateY(-36px) scale(1.8); } }\n.pts { position: absolute; left: 0; top: 0; pointer-events: none; }\n.pt { fill: #E4002B; opacity: 0; }\n#clocks-leap-end[data-step=\"1\"] .pt { animation: burst 1.4s 1.7s ease-out forwards; }\n@keyframes burst { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.2); } }\n", "js": "\nconst NS = 'http://www.w3.org/2000/svg';\nconst MONO = \"'JetBrains Mono', 'DejaVu Sans Mono', monospace\";\nconst monoDigits = () => {\n  ['#clocks-leap-end-e1', '#clocks-leap-end-e2'].forEach(sel => {\n    const el = root.querySelector(sel);\n    if (!el) return;\n    const txt = el.textContent || '';\n    if (/[0-9]/.test(txt) && !/[A-Za-z]/.test(txt)) {\n      el.style.fontFamily = MONO;\n      return;\n    }\n    el.querySelectorAll('.pp-ch').forEach(c => {\n      if (/[0-9]/.test(c.textContent)) c.style.fontFamily = MONO;\n    });\n  });\n};\nmonoDigits();\npp.on('patch', monoDigits);\nconst cx = 640, cy = 290;\nconst g = root.querySelector('#ticks');\nfor (let i = 0; i < 60; i++) {\n  const a = i * Math.PI / 30;\n  const big = i % 5 === 0;\n  const r1 = 200, r2 = big ? 178 : 188;\n  const l = document.createElementNS(NS, 'line');\n  l.setAttribute('x1', (cx + r1 * Math.sin(a)).toFixed(2));\n  l.setAttribute('y1', (cy - r1 * Math.cos(a)).toFixed(2));\n  l.setAttribute('x2', (cx + r2 * Math.sin(a)).toFixed(2));\n  l.setAttribute('y2', (cy - r2 * Math.cos(a)).toFixed(2));\n  l.setAttribute('class', 'tk' + (big ? ' big' : '') + (i === 0 ? ' lp' : ''));\n  l.setAttribute('style', '--k:' + i);\n  g.appendChild(l);\n}\nconst tg = root.querySelector('#tl0');\nfor (let i = 0; i < 60; i++) {\n  const x = 60 + i * (1160 / 59);\n  const h = i % 5 === 0 ? 36 : 18;\n  const l = document.createElementNS(NS, 'line');\n  l.setAttribute('x1', x.toFixed(2)); l.setAttribute('x2', x.toFixed(2));\n  l.setAttribute('y1', 600 - h); l.setAttribute('y2', 600);\n  l.setAttribute('class', 'tl' + (i === 59 ? ' lp' : ''));\n  l.setAttribute('style', '--k:' + i);\n  tg.appendChild(l);\n}\n", "libs": [], "wallMs": 200703, "costUsd": 0.149, "renders": 3, "turns": 27, "criticScores": [6, 6, 6]}}, {"context": {"chapterLook": null, "lang": "en", "talkLook": "flat, two colours only: ink #111111 on paper #F4F1EA, one accent #E4002B; gradients only where a scene or span asks for one; Inter for words, JetBrains Mono for every number; 16:9"}, "elements": [{"carried": true, "id": "last-word", "kind": "text", "letters": [4], "lines": 1, "look": "gold foil, embossed, a shimmering metallic gradient, the only gradient in the whole talk", "state": null}], "file": "../data/clocks/v12/clocks.typ", "id": "clocks-end", "look": "almost empty; one word in the middle", "states": [], "tier": "complex", "words": {"last-word": ["UTC."]}, "notes": ["Store instants in UTC, convert at the edges with the tz database."], "generated": {"model": "claude-haiku-5-5", "html": "<div class=\"word\"><div id=\"last-word\" class=\"foil\"><\/div><\/div>", "css": "#clocks-end.pp-stage { position: relative; width: 1280px; height: 720px; overflow: hidden; background: #F4F1EA; }\n#clocks-end .word { position: absolute; left: 0; right: 0; top: 50%; text-align: center; transform: translateY(-50%); animation: stamp-in 1.4s cubic-bezier(.16,.8,.2,1) both; }\n#clocks-end .foil { display: inline-block; font-family: Inter, system-ui, \"DejaVu Sans\", sans-serif; font-weight: 800; font-size: 420px; line-height: 1.2; letter-spacing: -0.03em; white-space: nowrap; padding: 0 0.04em 0.14em; color: transparent; -webkit-text-fill-color: transparent; background-image: linear-gradient(115deg, #6E4D12 0%, #E8C766 12%, #FFF6D2 22%, #B8862E 34%, #5E410D 46%, #D9B25A 58%, #FFF3C4 68%, #A8741F 80%, #F5E08A 90%, #6E4D12 100%); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 -2px 0 rgba(255,250,225,0.95)) drop-shadow(2px 3px 1px rgba(60,40,8,0.5)); animation: shimmer 4s linear infinite; }\n@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }\n@keyframes stamp-in { from { transform: translateY(calc(-50% + 90px)); } to { transform: translateY(-50%); } }\n", "js": "", "libs": [], "wallMs": 104188, "costUsd": 0.165, "renders": 5, "turns": 19, "criticScores": [1.67, 1.4, 6.17, 7, 6.2]}}], "editHistory": [{"n": 1, "kind": "word", "level": null, "what": "Reword the opening line", "scenes": {"clocks-title": {"kinds": ["words"], "path": "swap", "cut": 0}}, "costUsd": 0, "ms": 0}, {"n": 2, "kind": "word", "level": null, "what": "Spell out NTP in the subtitle", "scenes": {"clocks-ntp": {"kinds": ["words"], "path": "swap", "cut": 0}}, "costUsd": 0, "ms": 0}, {"n": 3, "kind": "look", "level": "span", "what": "Make the net arrow stronger", "scenes": {"clocks-gps": {"kinds": ["element-look:clocks-gps-e3"], "path": "patch", "beautyBefore": 6, "beautyAfter": 5.333333333333333, "followsLook": 4, "cut": 0, "missing": [], "foreign": ["-7", "-6", "-5", "-4", "-3"], "errors": 0}}, "costUsd": 0.003, "ms": 9637}, {"n": 4, "kind": "look", "level": "scene", "what": "Let the counter tick in the otherwise still scene", "scenes": {"clocks-y2038": {"kinds": ["scene-look"], "path": "patch", "beautyBefore": 5, "beautyAfter": 4.833333333333333, "followsLook": 5, "cut": 0, "missing": [], "foreign": [], "errors": 0}}, "costUsd": 0.004, "ms": 11070}, {"n": 5, "kind": "look", "level": "chapter", "what": "Resolve the conflict of chapter 3 with the file look", "scenes": {"clocks-ntp": {"kinds": ["chapter-look"], "path": "patch", "beautyBefore": 5, "beautyAfter": 5.166666666666667, "followsLook": 6, "cut": 0, "missing": [], "foreign": [], "errors": 0}, "clocks-truetime": {"kinds": ["chapter-look"], "path": "patch", "beautyBefore": 5.5, "beautyAfter": 6, "followsLook": 6, "cut": 0, "missing": [], "foreign": ["5"], "errors": 0}, "clocks-falsehoods": {"kinds": ["chapter-look"], "path": "patch", "beautyBefore": 4.5, "beautyAfter": 4.666666666666667, "followsLook": 2, "cut": 0, "missing": [], "foreign": [], "errors": 0}, "clocks-leap-end": {"kinds": ["chapter-look"], "path": "patch", "beautyBefore": 5.666666666666667, "beautyAfter": 6, "followsLook": 6, "cut": 0, "missing": [], "foreign": [], "errors": 0}}, "costUsd": 0.012, "ms": 37910}, {"n": 6, "kind": "add-state", "level": null, "what": "Add a state with the commit-wait rule", "scenes": {"clocks-truetime": {"kinds": ["state-added", "element-added:clocks-truetime-e4", "words"], "path": "patch", "beautyBefore": 6, "beautyAfter": 5.666666666666667, "followsLook": 5, "cut": 0, "missing": [], "foreign": ["5"], "errors": 0}}, "costUsd": 0.004, "ms": 22559}, {"n": 7, "kind": "insert-scene", "level": null, "what": "Insert a scene on leap smearing after the leap second scene", "scenes": {"clocks-smear": {"kinds": ["new-scene"], "path": "redesign (new scene)", "beautyBefore": null, "beautyAfter": 6.333333333333333, "followsLook": 6, "cut": 0, "missing": [], "foreign": ["1796855611", "1796855613"], "errors": 0}}, "costUsd": 0.21, "ms": 172987}, {"n": 8, "kind": "move-scene", "level": null, "what": "Move the falsehoods wall into the Unix chapter, so it inherits that chapter's look", "scenes": {"clocks-falsehoods": {"kinds": ["chapter-look", "order"], "path": "patch", "beautyBefore": 4.666666666666667, "beautyAfter": 3.5, "followsLook": 3, "cut": 0, "missing": [], "foreign": ["1796855800", "1796855801"], "errors": 0}}, "costUsd": 0.003, "ms": 21834}, {"n": 9, "kind": "move-scene", "level": null, "what": "Swap NTP and TrueTime within their chapter", "scenes": {}, "costUsd": 0, "ms": 0}, {"n": 10, "kind": "remove-scene", "level": null, "what": "Drop the zoomed-out ruler scene; the ruler stays in the title scene", "scenes": {}, "costUsd": 0, "ms": 0}, {"n": 11, "kind": "word", "level": null, "what": "Reword a carried element in one scene only", "scenes": {"clocks-cloudflare": {"kinds": ["words"], "path": "swap, then redesign for cut-off text", "cut": 6, "cutAfter": 0}}, "costUsd": 0.223, "ms": 0}, {"n": 12, "kind": "look", "level": "file", "what": "Loosen the file look so the last word may keep its gradient", "scenes": {"clocks-title": {"kinds": ["file-look"], "path": "patch", "beautyBefore": 6, "beautyAfter": 6.8, "followsLook": 6, "cut": 0, "missing": [], "foreign": [], "errors": 0}, "clocks-cesium": {"kinds": ["file-look"], "path": "patch", "beautyBefore": 6.166666666666667, "beautyAfter": 6.166666666666667, "followsLook": 5, "cut": 0, "missing": [], "foreign": ["−10"], "errors": 0}, "clocks-gps": {"kinds": ["file-look"], "path": "patch", "beautyBefore": 5.333333333333333, "beautyAfter": 5.333333333333333, "followsLook": 4, "cut": 0, "missing": [], "foreign": ["-7", "-6", "-5", "-4", "-3"], "errors": 0}, "clocks-unix": {"kinds": ["file-look"], "path": "patch", "beautyBefore": 4.333333333333333, "beautyAfter": 4.333333333333333, "followsLook": 3, "cut": 0, "missing": [], "foreign": ["1796856422", "1796856425", "1796856427"], "errors": 0}, "clocks-y2038": {"kinds": ["file-look"], "path": "patch", "beautyBefore": 4.833333333333333, "beautyAfter": 4.666666666666667, "followsLook": 4, "cut": 0, "missing": [], "foreign": [], "errors": 0}, "clocks-leap": {"kinds": ["file-look"], "path": "patch", "beautyBefore": 5.5, "beautyAfter": 5.333333333333333, "followsLook": 4, "cut": 0, "missing": [], "foreign": ["1796856455", "1796856459"], "errors": 0}, "clocks-smear": {"kinds": ["file-look"], "path": "patch", "beautyBefore": 6.333333333333333, "beautyAfter": 5.5, "followsLook": 4, "cut": 0, "missing": [], "foreign": ["1796856477", "1796856479"], "errors": 0}, "clocks-cloudflare": {"kinds": ["file-look"], "path": "patch", "beautyBefore": 3.6666666666666665, "beautyAfter": 3.8333333333333335, "followsLook": 3, "cut": 0, "missing": [], "foreign": [], "errors": 0}, "clocks-falsehoods": {"kinds": ["file-look"], "path": "patch", "beautyBefore": 3.5, "beautyAfter": 3.5, "followsLook": 3, "cut": 0, "missing": [], "foreign": ["1796856507", "1796856508"], "errors": 0}, "clocks-truetime": {"kinds": ["file-look"], "path": "patch", "beautyBefore": 5.666666666666667, "beautyAfter": 5.5, "followsLook": 5, "cut": 0, "missing": [], "foreign": ["5"], "errors": 0}, "clocks-ntp": {"kinds": ["file-look"], "path": "patch", "beautyBefore": 5.166666666666667, "beautyAfter": 5, "followsLook": 4, "cut": 0, "missing": [], "foreign": [], "errors": 0}, "clocks-leap-end": {"kinds": ["file-look"], "path": "patch", "beautyBefore": 6, "beautyAfter": 6.333333333333333, "followsLook": 6, "cut": 0, "missing": [], "foreign": [], "errors": 0}, "clocks-end": {"kinds": ["file-look"], "path": "patch", "beautyBefore": 6.5, "beautyAfter": 7.8, "followsLook": 8, "cut": 0, "missing": [], "foreign": [], "errors": 0}}, "costUsd": 0.025, "ms": 55155}, {"n": 13, "kind": "translate", "level": null, "what": "Translate every word on screen and in the notes to German; looks, labels and code stay as they are", "scenes": {"clocks-title": {"kinds": ["words"], "path": "swap", "cut": 0}, "clocks-cesium": {"kinds": ["words"], "path": "swap", "cut": 0}, "clocks-gps": {"kinds": ["words"], "path": "swap", "cut": 0}, "clocks-unix": {"kinds": ["words"], "path": "swap", "cut": 0}, "clocks-y2038": {"kinds": ["words"], "path": "swap", "cut": 0}, "clocks-leap": {"kinds": ["words"], "path": "swap", "cut": 0}, "clocks-smear": {"kinds": ["words"], "path": "swap", "cut": 0}, "clocks-cloudflare": {"kinds": ["words"], "path": "swap", "cut": 0}, "clocks-falsehoods": {"kinds": ["words"], "path": "swap", "cut": 0}, "clocks-truetime": {"kinds": ["words"], "path": "swap, then redesign for cut-off text", "cut": 6, "cutAfter": 0}, "clocks-ntp": {"kinds": ["words"], "path": "swap, then redesign for cut-off text", "cut": 1, "cutAfter": 0}, "clocks-leap-end": {"kinds": ["words"], "path": "swap", "cut": 0}}, "costUsd": 0.314, "ms": 0}], "endpoint": {"base": "/v1", "models": ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "gpt-5.5", "gemini-3-pro"]}, "references": {"beautyReferencesAvg": 8.1, "opusAvg": 6.9, "haikuAvg": 6}};
+</script>
+<script>
+"use strict";
+/* ---------- icons (Lucide) ---------- */
+const IC = {
+  menu:'<line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/>',
+  search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  play:'<polygon points="6 3 20 12 6 21 6 3"/>',
+  refresh:'<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  down:'<path d="m6 9 6 6 6-6"/>', left:'<path d="m15 18-6-6 6-6"/>', right:'<path d="m9 18 6-6-6-6"/>',
+  history:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+  grid:'<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+  x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  alert:'<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>',
+  scissors:'<circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/>',
+  plus:'<path d="M5 12h14"/><path d="M12 5v14"/>',
+  max:'<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  zin:'<circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="11" x2="11" y1="8" y2="14"/><line x1="8" x2="14" y1="11" y2="11"/>',
+  zout:'<circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="8" x2="14" y1="11" y2="11"/>',
+  fit:'<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect width="10" height="8" x="7" y="8" rx="1"/>',
+  download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+  sliders:'<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
+  keyboard:'<path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/>',
+  fileplus:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 18v-6"/>',
+  folder:'<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
+  phone:'<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
+  plug:'<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
+  coins:'<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>',
+  layers:'<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+  restore:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  columns:'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 3v18"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  panel:'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
+  filetext:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+  list:'<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>',
+  arrowl:'<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>', arrowr:'<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  book:'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  eye:'<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+  share:'<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/>',
+  pause:'<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>',
+  key:'<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>',
+  more:'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  presentation:'<path d="M2 3h20"/><path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3"/><path d="m7 21 5-5 5 5"/>',
+  pencil:'<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/>',
+  cloud:'<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+  hourglass:'<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>',
+};
+const ic = (n, cls = "") => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
+const LOGO = '<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M13 5.5H19A5 5 0 0 1 19 15.5H13" fill="none" stroke="#D35230" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 15.5H13M13 5.5V22.5Q13 26.5 17 26.5H19.5" fill="none" stroke="#239DAD" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ring = (p) => { const c = 2 * Math.PI * 5.5; return `<svg class="ring" viewBox="0 0 14 14"><circle class="bg" cx="7" cy="7" r="5.5"/><circle class="fg" cx="7" cy="7" r="5.5" stroke-dasharray="${(c * p).toFixed(1)} ${c.toFixed(1)}"/></svg>`; };
+const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/* ---------- data model ---------- */
+const S = Object.fromEntries(DATA.scenes.map((s) => [s.id, s]));
+const ORDER = DATA.scenes.map((s) => s.id);
+const SRC = DATA.source.split("\n");
+const short = (id) => id.replace(/^clocks-/, "");
+const MODELS = { "claude-haiku-5-5": "Haiku 5.5", "claude-sonnet-5-5": "Sonnet 5.5", "claude-opus-5-5": "Opus 5.5", "gpt-5.5": "GPT-5.5", "gemini-3-pro": "Gemini 3 Pro" };
+const SPEND = DATA.scenes.reduce((a, s) => a + s.generated.costUsd, 0) + DATA.editHistory.reduce((a, e) => a + e.costUsd, 0);
+
+// scene ranges and chapters, read from the source
+const RANGE = {}; const CHAPTERS = []; const SCENE_CH = {};
+(() => {
+  const open = []; let ch = null;
+  SRC.forEach((t, i) => {
+    const n = i + 1;
+    if (/^#chapter\(/.test(t)) { ch = { n: CHAPTERS.length + 1, from: n, to: n, look: "", scenes: [] }; CHAPTERS.push(ch); }
+    if (ch && !ch.look && /^\s+look: "/.test(t)) ch.look = t.replace(/^\s+look: "|",?\s*$/g, "");
+    if (ch && /^\]\s*$/.test(t)) { ch.to = n; ch = null; }
+    if (/^\s*#scene\b/.test(t)) open.push(n);
+    const m = t.match(/^\s*\]\s*<([\w-]+)>\s*$/);
+    if (m && open.length) RANGE["clocks-" + m[1]] = [open.pop(), n];
+  });
+  ORDER.forEach((id) => { const c = CHAPTERS.find((c) => RANGE[id] && RANGE[id][0] > c.from && RANGE[id][0] < c.to); if (c) { c.scenes.push(id); SCENE_CH[id] = c.n; } });
+})();
+const GROUPS = [...CHAPTERS.map((c) => ({ n: c.n, look: c.look, scenes: c.scenes })), { n: 0, look: "", scenes: ORDER.filter((id) => !SCENE_CH[id]) }];
+const lineOf = (needle) => SRC.findIndex((t) => t.includes(needle)) + 1;
+
+/* ---------- fixtures ---------- */
+const FX = {
+  rest: {},
+  // chapter 1 look edited: title done, cesium and gps updating; gps keeps its problem
+  work: { edited: [lineOf("the four scenes of this chapter")], done: ["clocks-title"], gen: { "clocks-cesium": 0.62, "clocks-gps": 0.24 }, prob: { "clocks-gps": true } },
+  all: { done: ["clocks-title"], gen: { "clocks-cesium": 0.62, "clocks-gps": 0.24 }, prob: { "clocks-gps": true }, fail: { "clocks-smear": "429" } },
+};
+const STEPS = (id) => Math.max(1, S[id].states.length);
+
+/* ---------- scene rendering ---------- */
+const SHIM = {
+  // the player's step JS for clocks-gps state 2, which needs gsap; the static result keeps it
+  "clocks-gps": `#clocks-gps[data-step="1"] #clocks-gps-e1,#clocks-gps[data-step="1"] #clocks-gps-e2,#clocks-gps[data-step="1"] #arrowDown{visibility:hidden}
+#clocks-gps[data-step="1"] #clocks-gps-e3,#clocks-gps[data-step="1"] #clocks-gps-e4{visibility:visible}
+#clocks-gps[data-step="1"] #arrowUp{fill:#E4002B;d:path("M484 231L484 166L462 166L498 126L534 166L512 166L512 231Z")}`,
+};
+const RESTYLE = {
+  "claude-sonnet-5-5": `#clocks-gps{background:#EFEDE6}#clocks-gps-e3{left:600px;top:96px;font-size:64px}`,
+  "claude-opus-5-5": `#clocks-gps-e3{left:560px;top:150px;font-size:72px;letter-spacing:-.02em}#clocks-gps-e4{left:560px;top:250px;font-size:26px;white-space:normal;width:560px}`,
+  "gpt-5.5": `#clocks-gps{background:#F4F1EA}#clocks-gps .art{transform:translateX(60px)}#clocks-gps-e3{left:660px}#clocks-gps-e4{left:660px;top:330px}`,
+  "gemini-3-pro": `#clocks-gps-e3{left:620px;top:120px;font-size:48px;color:#111111}#clocks-gps-e4{left:620px;top:200px}`,
+};
+function fillEl(el, lines, kind) {
+  const doc = el.ownerDocument; el.textContent = ""; let n = 0;
+  lines.forEach((text, li) => {
+    const L = doc.createElement("span"); L.className = "pp-line"; L.dataset.line = String(li);
+    if (kind === "code") L.textContent = text;
+    else text.split(/( )/).forEach((w) => {
+      if (w === " ") { L.append(doc.createTextNode(" ")); return; }
+      if (!w) return;
+      const W = doc.createElement("span"); W.className = "pp-w";
+      for (const ch of Array.from(w)) { const C = doc.createElement("span"); C.className = "pp-ch"; C.dataset.n = String(n); C.style.setProperty("--i", String(n)); C.textContent = ch; if (/[0-9]/.test(ch)) C.classList.add("mono"); W.append(C); n++; }
+      L.append(W);
+    });
+    el.append(L);
+  });
+  el.style.setProperty("--n", String(n));
+}
+function sceneDoc(id, step, fx, restyle) {
+  const s = S[id], g = s.generated;
+  let html = g.html;
+  if (fx === "problem" && id === "clocks-gps") html = html.replace("</g>", '<text x="490" y="690" text-anchor="middle" class="num">-7</text></g>');
+  const doc = new DOMParser().parseFromString(`<div id="${id}" class="pp-stage" data-step="${step}">${html}</div>`, "text/html");
+  const root = doc.getElementById(id);
+  for (const [k, v] of Object.entries(s.words)) {
+    const el = root.querySelector("#" + CSS.escape(k)); if (!el) continue;
+    let lines = v;
+    if (!Array.isArray(v)) { const ks = Object.keys(v.byState).map(Number).filter((x) => x <= step); lines = v.byState[String(ks.length ? Math.max(...ks) : 0)]; }
+    if (el.namespaceURI && el.namespaceURI.includes("svg")) { if (/^(text|tspan)$/i.test(el.tagName)) el.textContent = lines.join(" "); continue; }
+    const kind = (s.elements.find((e) => e.id === k) || {}).kind;
+    fillEl(el, lines, kind);
+  }
+  let extra = SHIM[id] || "";
+  if (fx === "problem" && id === "clocks-gps") extra += "#clocks-gps-e4{left:1010px !important}";
+  if (restyle) extra += RESTYLE[restyle] || "";
+  return `<!doctype html><html><head><style>html,body{margin:0;width:1280px;height:720px;overflow:hidden;background:#F4F1EA}#${id}{position:relative;width:1280px;height:720px;overflow:hidden}</style><style>${g.css}</style><style>.mono{font-family:"JetBrains Mono","DejaVu Sans Mono",monospace}${extra}</style></head><body>${root.outerHTML}</body></html>`;
+}
+// placeholder; mounted into a sandboxed iframe after the frame is in the page
+const scn = (id, step, w, fx = "", restyle = "") => `<div class="scn" data-id="${id}" data-step="${step}" data-fx="${fx}" data-rs="${restyle}" data-w="${w}" style="width:${w}px;height:${(w * 9) / 16}px"></div>`;
+function mountScenes(root) {
+  root.querySelectorAll(".scn").forEach((el) => {
+    const w = +el.dataset.w; const f = document.createElement("iframe");
+    f.setAttribute("sandbox", ""); f.setAttribute("tabindex", "-1"); f.setAttribute("title", el.dataset.id);
+    f.style.transform = `scale(${w / 1280})`;
+    f.srcdoc = sceneDoc(el.dataset.id, +el.dataset.step, el.dataset.fx, el.dataset.rs);
+    el.append(f);
+  });
+}
+
+/* ---------- source editor ---------- */
+function hl(t) {
+  if (/^\s*=\s/.test(t)) return `<span class="t-h">${esc(t)}</span>`;
+  if (/^\s*\/\//.test(t)) return `<span class="t-c">${esc(t)}</span>`;
+  const re = /("(?:[^"\\]|\\.)*")|(#[a-z]+)|(<[a-z0-9-]+>)|(\b(?:look|lang)(?=:))|(```\w*)|([\[\]()])/g;
+  let out = "", i = 0, m;
+  while ((m = re.exec(t))) {
+    out += esc(t.slice(i, m.index));
+    const c = m[1] ? "t-s" : m[2] ? "t-k" : m[3] ? "t-l" : m[4] ? "t-p" : m[5] ? "t-c" : "t-b";
+    out += `<span class="${c}">${esc(m[0])}</span>`; i = re.lastIndex;
+  }
+  return out + esc(t.slice(i));
+}
+function editor({ from, to = SRC.length, cursor, scene, fx = {}, lines = SRC }) {
+  const marks = {}; const chips = {}; const wavy = {};
+  (fx.done || []).forEach((id) => (marks[RANGE[id][0]] = ic("check", "okm")));
+  Object.entries(fx.gen || {}).forEach(([id, p]) => (marks[RANGE[id][0]] = ring(p)));
+  if (fx.prob && fx.prob["clocks-gps"]) {
+    const l = lineOf("Uncorrected, GPS would drift"); wavy[l] = true;
+    chips[l] = `<span class="tag prob">${ic("scissors")}cut off</span>`;
+    const h = RANGE["clocks-gps"][0];
+    chips[h] = `<span class="tag prob">${ic("alert")}<span class="mono">-7</span> not in source</span>`;
+    if (!marks[h]) marks[h] = '<span class="dot"></span>';
+  }
+  const r = scene ? RANGE[scene] : [0, -1];
+  let out = "";
+  for (let n = from; n <= Math.min(to, lines.length); n++) {
+    const t = lines[n - 1];
+    const ins = n >= r[0] && n <= r[1];
+    const cls = ["ln", ins ? "ins" : "", n === r[0] ? "first" : "", n === r[1] ? "last" : "", cursor === n ? "cur" : "", (fx.edited || []).includes(n) ? "edited" : ""].join(" ");
+    let body = hl(t);
+    if (wavy[n]) { const lead = t.match(/^\s*/)[0]; body = esc(lead) + `<span class="wavy">${esc(t.slice(lead.length))}</span>`; }
+    if (cursor === n) body += '<i class="caret"></i>';
+    out += `<div class="${cls}"><span class="gm">${(marks[n] || "").replace("okm", "")}</span><span class="no">${n}</span><span class="tx">${body}${chips[n] || ""}</span></div>`;
+  }
+  return out.replace(/class="i okm"/g, 'class="i" style="color:var(--ok)"');
+}
+
+/* ---------- shared pieces ---------- */
+const steps = (id, step, withN = true) => {
+  const n = STEPS(id); let h = '<span class="steps">';
+  for (let i = 0; i < n; i++) h += `<span class="st ${i === step ? "on" : i < step ? "past" : ""}"></span>`;
+  return h + (withN ? `<span class="n">${step + 1}/${n}</span>` : "") + "</span>";
+};
+function segs(cur, fx = {}, cls = "") {
+  return `<div class="segs ${cls}">` + GROUPS.map((g) => `<div class="ch" style="--n:${g.scenes.length}">` + g.scenes.map((id) => {
+    const c = ["seg", id === cur ? "cur" : "", fx.gen && fx.gen[id] != null ? "gen" : "", fx.prob && fx.prob[id] ? "prob" : "", fx.fail && fx.fail[id] ? "fail" : "", (fx.done || []).includes(id) ? "done" : "", cls === "past" && ORDER.indexOf(id) < ORDER.indexOf(cur) ? "past" : ""].join(" ");
+    return `<span class="${c}"${fx.gen && fx.gen[id] != null ? ` style="--p:${fx.gen[id]}"` : ""}></span>`;
+  }).join("") + "</div>").join("") + "</div>";
+}
+const topbar = ({ talk = "clocks.typ", menuOpen = false, present = true } = {}) => `<header class="top">
+  ${LOGO}<button class="btn menubtn ${menuOpen ? "open" : ""}">${ic("menu")}Menu<kbd>Ctrl K</kbd></button>
+  <span class="talk">${talk}</span><span class="grow"></span>
+  <button class="btn pri" ${present ? "" : "disabled"}>${ic("play")}Present</button></header>`;
+const regen = (model = "Haiku 5.5") => `<span class="split"><button class="btn sm">${ic("refresh")}Regenerate</button><button class="btn sm">${model}${ic("down")}</button></span>`;
+
+/* ---------- menu = palette ---------- */
+const MENU = [
+  ["Scene", [["arrowr", "Next state", "", "→"], ["arrowl", "Previous state", "", "←"], ["grid", "Overview", "", "O"], ["list", "Go to scene", "", "Ctrl P"], ["refresh", "Regenerate scene", "", "R"], ["layers", "Regenerate with model", "Haiku 5.5", "Shift R"], ["history", "Versions", "", "V"], ["columns", "Compare models", "", "Shift V"], ["eye", "Generation inputs", "", "I"]]],
+  ["Talk", [["play", "Present", "", "F5"], ["presentation", "Presenter view", "", "Shift F5"], ["phone", "Rehearse on phone", "", "Ctrl Shift P"], ["download", "Export PDF", "", "Ctrl E"], ["download", "Export PowerPoint", "", "Ctrl Alt E"], ["share", "Export to Confluence", "", "Ctrl Alt C"], ["filetext", "Export documentation version", "", "Ctrl Alt D"]]],
+  ["View", [["sun", "Theme", "@theme", "Ctrl Alt T"], ["panel", "Editor and preview", "", "Ctrl 1"], ["pencil", "Editor only", "", "Ctrl 2"], ["presentation", "Preview only", "", "Ctrl 3"], ["max", "Full screen", "", "F11"]]],
+  ["File", [["fileplus", "New talk", "", "Ctrl N"], ["folder", "Open talk", "", "Ctrl O"], ["pencil", "Rename talk", "", "F2"], ["download", "Download source", "", "Ctrl S"]]],
+  ["Settings", [["plug", "Model endpoint", "/v1", "Ctrl ,"], ["sliders", "Default model", "Haiku 5.5", "Ctrl Alt M"], ["coins", "Spend", "$" + SPEND.toFixed(2), "Ctrl Alt S"]]],
+  ["Help", [["keyboard", "Keyboard shortcuts", "", "?"], ["book", "Typst syntax", "", "F1"]]],
+];
+const mi = ([i, name, v, k], focus, q = "") => {
+  const nm = q ? esc(name).replace(new RegExp("(" + q + ")", "i"), "<mark>$1</mark>") : esc(name);
+  return `<div class="mi ${focus ? "focus" : ""}">${ic(i)}<span>${nm}</span>${v ? `<span class="v">${esc(v)}</span>` : ""}<kbd${v ? ' style="margin-left:8px"' : ""}>${k}</kbd></div>`;
+};
+function menuPanel(q = "", theme = "dark") {
+  if (!q) {
+    const col = (gs) => gs.map(([g, items]) => `<h4>${g}</h4>` + items.map((it) => mi(it[2] === "@theme" ? [it[0], it[1], theme === "dark" ? "Dark" : "Light", it[3]] : it, it[1] === "Regenerate scene")).join("")).join("");
+    return `<div class="menu"><div class="q">${ic("search")}<span class="ph">Search actions</span><span class="grow"></span><kbd>Esc</kbd></div>
+      <div class="cols"><div>${col(MENU.slice(0, 2))}</div><div>${col(MENU.slice(2))}</div></div></div>`;
+  }
+  const hits = []; MENU.forEach(([g, items]) => items.forEach((it) => { if (it[1].toLowerCase().includes(q)) hits.push([g, it]); }));
+  return `<div class="menu res" style="width:620px"><div class="q">${ic("search")}<span>${q}</span><i class="caret"></i><span class="grow"></span><kbd>Esc</kbd></div>
+    <div class="cols"><div>${hits.map(([g, it], i) => mi(it, i === 0, q).replace("<kbd", `<span class="grp">${g}</span><kbd`)).join("")}</div></div></div>`;
+}
+
+/* ---------- screens ---------- */
+// Preview side, top down: scene toolbar, the stage as wide as the pane allows, the scene's states with each
+// state's words and look (notes beside them when a scene has few states), then the talk strip.
+const TOP = 48, TBAR = 52, GAP = 14, STRIP = 58, MINREG = 200;
+const split = (w) => Math.round(Math.min(720, Math.max(440, w * 0.39)));
+function stageW(pvW, h) { return Math.floor(Math.min(pvW - 48, ((h - TOP - TBAR - GAP - STRIP - MINREG - 12) * 16) / 9)); }
+function stateWords(s, i) {
+  const el = s.elements.find((e) => (s.states.length ? e.state === i : true) && s.words[e.id]);
+  if (!el) return "";
+  const v = s.words[el.id];
+  const lines = Array.isArray(v) ? v : v.byState[String(i)] || Object.values(v.byState)[0];
+  return lines.join(" ");
+}
+function statesRow(id, step, W, H, fx = {}, sceneFx = "") {
+  const s = S[id], n = STEPS(id), gap = 12, lab = 66;
+  W -= 4; H -= 4; // the 2 px region padding keeps the current tile's outline inside the clip
+  let tw = Math.floor(Math.min((W - gap * (n - 1)) / n, ((H - lab) * 16) / 9, 360));
+  // a notes column narrower than 240 px reads badly: the tiles give up width for it, or take all of it
+  const NOTES = 240;
+  let notesW = W - (n * tw + gap * (n - 1)) - gap;
+  if (notesW > 0 && notesW < NOTES) {
+    const shrunk = Math.floor((W - NOTES - gap - gap * (n - 1)) / n);
+    if (shrunk >= 200) { tw = shrunk; notesW = NOTES; } else { tw = Math.floor((W - gap * (n - 1)) / n); notesW = 0; }
+  }
+  const th = (tw * 9) / 16;
+  let lines = Math.max(1, Math.floor((H - th - 8 - 8 - 18 - 12) / 17));
+  // tiles limited by width leave height below them: the notes take it, under the tiles
+  const below = notesW < NOTES && H - (th + 8 + 18 + 2 * 17 + 14) >= 48;
+  if (below) lines = 3;
+  const tiles = Array.from({ length: n }, (_, i) => {
+    const look = s.states.length ? s.states[i].look : s.look;
+    const prob = fx.prob && fx.prob[id] && i === 1 ? `<div><span class="tag prob">${ic("scissors")}cut off</span><span class="tag prob">${ic("alert")}<span class="mono">-7</span></span></div>` : "";
+    return `<div class="stt ${i === step ? "on" : ""}" style="width:${tw}px">${scn(id, i, tw, i === 1 ? sceneFx : "")}
+      <div class="stl"><span class="no">${i + 1}</span><div style="min-width:0"><b>${esc(stateWords(s, i) || " ")}</b>${look ? `<span class="lk" style="-webkit-line-clamp:${prob ? Math.max(1, lines - 2) : lines}">${ic("eye")}${esc(look)}</span>` : ""}${prob}</div></div></div>`;
+  }).join("");
+  const nl = below ? Math.floor((H - (th + 8 + 18 + 3 * 17 + 14) - 12 - 30) / 20) : Math.max(2, Math.floor((H - 30) / 20));
+  const notes = notesW >= NOTES || below ? `<div class="stnotes"><span class="h">${ic("filetext")}Notes</span><p style="-webkit-line-clamp:${nl}">${esc(s.notes.join(" "))}</p></div>` : "";
+  return below ? `<div class="region col" style="height:${H}px"><div class="trow">${tiles}</div>${notes}</div>` : `<div class="region" style="height:${H}px">${tiles}${notes}</div>`;
+}
+function stageOverlays(scene, W, fx) {
+  const k = W / 1280; let ov = "";
+  if (fx.gen && fx.gen[scene] != null) ov += `<div class="ov state"><span class="tag">${ring(fx.gen[scene])}updating</span></div>`;
+  if (fx.prob && fx.prob[scene]) {
+    const P = (x) => (x * k).toFixed(1) + "px";
+    ov += `<div class="ov box cut" style="left:${P(996)};top:${P(320)};width:${P(284)};height:${P(42)}"></div>`;
+    ov += `<div class="ov edge" style="right:0;top:${P(312)};height:${P(58)}"></div>`;
+    ov += `<div class="ov tagw" style="right:${P(10)};top:${P(372)}"><span class="tag solid">${ic("scissors")}cut off</span></div>`;
+    ov += `<div class="ov circ" style="left:${P(462)};top:${P(658)};width:${P(56)};height:${P(56)}"></div>`;
+    ov += `<div class="ov tagw" style="left:${P(530)};top:${P(668)}"><span class="tag solid">${ic("alert")}not in source</span></div>`;
+  }
+  return ov;
+}
+const sceneBar = (scene, step) => `<div class="tbar"><span class="sname">${short(scene)}</span>
+  <span class="nav"><button class="btn">${ic("left")}</button>${steps(scene, step)}<button class="btn">${ic("right")}</button></span>
+  <span class="grow"></span><button class="btn sm line">${ic("history")}Versions</button>${regen()}</div>`;
+function workspace({ w = 1440, h = 900, theme = "dark", scene, step, from, fx = {}, menu = null, sceneFx = "" }) {
+  const edW = split(w), W = stageW(w - edW, h), SH = Math.round((W * 9) / 16);
+  const regionH = h - TOP - TBAR - SH - GAP - STRIP - 12;
+  return `<div class="app ${theme}" style="width:${w}px;height:${h}px">${topbar({ menuOpen: !!menu || menu === "" })}
+  <div class="ws" style="grid-template-columns:${edW}px 1fr"><div class="ed"><div class="edin">${editor({ from, cursor: lineOf(CURSOR_AT[scene]), scene, fx })}</div></div>
+  <div class="pv">${sceneBar(scene, step)}
+    <div class="stagewrap" style="width:${W}px">${scn(scene, step, W, sceneFx)}${stageOverlays(scene, W, fx)}</div>
+    ${statesRow(scene, step, W, regionH, fx, sceneFx)}
+    <div style="flex:1"></div>
+    <div class="strip"><button class="btn sm line">${ic("grid")}Overview<kbd>O</kbd></button>${segs(scene, fx)}<span class="pos">${ORDER.indexOf(scene) + 1}/${ORDER.length}</span></div>
+  </div></div>${menu != null ? menuPanel(menu, theme) : ""}</div>`;
+}
+const CURSOR_AT = { "clocks-truetime": "1 to 7 ms", "clocks-gps": "+38 µs a day", "clocks-leap": "23:59:60] <leap-clock>" };
+
+function overview() {
+  const fx = FX.all;
+  const tile = (id) => {
+    const gen = fx.gen[id], prob = fx.prob[id], fail = fx.fail[id], done = fx.done.includes(id);
+    let th = fail ? `<div class="failbox">${ic("alert")}<span class="code">429</span><span class="msg">Too Many Requests</span></div>` : scn(id, Math.max(0, STEPS(id) - 1), 216, prob ? "problem" : "");
+    if (gen != null) th += `<div class="corner"><span class="tag">${ring(gen)}${Math.round(gen * 100)}%</span></div><div class="gen"><i style="width:${gen * 100}%"></i></div>`;
+    if (done) th += `<div class="corner"><span class="tag okc">${ic("check")}updated</span></div>`;
+    const dots = Array.from({ length: STEPS(id) }, () => "<i></i>").join("");
+    let below = "";
+    if (prob) below = `<div class="probs"><span class="tag prob">${ic("scissors")}cut off</span><span class="tag prob">${ic("alert")}<span class="mono">-7</span> not in source</span></div>`;
+    if (fail) below = `<div class="probs"><button class="btn sm line">${ic("refresh")}Retry</button></div>`;
+    return `<div class="tile ${id === "clocks-gps" ? "cur" : ""} ${prob ? "prob" : ""}"><div class="th">${th}</div><div class="lb"><span class="nm">${short(id)}</span><span class="dots">${dots}</span></div>${below}</div>`;
+  };
+  return `<div class="app dark" style="width:1440px;height:900px">${topbar()}
+  <div class="subbar"><button class="btn icon">${ic("x")}</button><span class="title">Overview</span><span class="grow"></span>
+    <span class="tag work" style="height:26px">${ring(0.43)}2 updating</span><span class="tag prob" style="height:26px">${ic("alert")}1 problem</span><span class="tag prob" style="height:26px">${ic("cloud")}1 failed</span></div>
+  <div class="ovw">${GROUPS.map((g) => `<div class="chap"><div class="hd"><b>${g.n ? "Chapter " + g.n : "Closing"}</b><span>${esc(g.look)}</span></div><div class="tiles">${g.scenes.map(tile).join("")}</div></div>`).join("")}</div></div>`;
+}
+
+function versions() {
+  const id = "clocks-gps", s = S[id], g = s.generated;
+  const h3 = DATA.editHistory.find((e) => e.n === 3), h12 = DATA.editHistory.find((e) => e.n === 12);
+  const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  const fmtT = (ms) => (ms >= 60000 ? Math.floor(ms / 60000) + " min " + Math.round((ms % 60000) / 1000) + " s" : (ms / 1000).toFixed(1) + " s");
+  const REF = DATA.references.beautyReferencesAvg;
+  const row = ({ sel, cur, title, pill, score, cost, t, probs = [], rs = "", fx = "problem" }) => `<div class="vr ${sel ? "sel" : ""}">${scn(id, 1, 112, fx, rs)}
+    <div style="min-width:0"><div class="t1"><span class="x">${esc(title)}</span>${pill ? `<span class="pill ${cur ? "cur" : ""}">${pill}</span>` : ""}</div>
+    <div class="t2"><span class="score"><i style="width:${score * 10}%"></i><b style="left:${REF * 10}%"></b></span><span class="sv">${score.toFixed(1)}</span><span class="meta">$${cost.toFixed(3)} · ${t}</span></div>
+    ${probs.length ? `<div class="t3">${probs.join("")}</div>` : ""}</div></div>`;
+  const P7 = `<span class="tag prob">${ic("alert")}<span class="mono">-7</span> not in source</span>`;
+  const PC = `<span class="tag prob">${ic("scissors")}cut off</span>`;
+  const mine = [
+    { cur: true, title: h12.what, pill: "current", score: h12.scenes[id].beautyAfter, cost: h12.costUsd / 13, t: fmtT(h12.ms), probs: [PC, P7] },
+    { title: h3.what, pill: "patch", score: h3.scenes[id].beautyAfter, cost: h3.costUsd, t: fmtT(h3.ms), probs: [P7] },
+    { title: "First design", pill: "Haiku 5.5", score: avg(g.criticScores), cost: g.costUsd, t: fmtT(g.wallMs), fx: "" },
+  ];
+  const others = [
+    { sel: true, title: "Opus 5.5", score: 6.9, cost: 0.62, t: "3 min 41 s", rs: "claude-opus-5-5", fx: "" },
+    { title: "Sonnet 5.5", score: 6.4, cost: 0.31, t: "2 min 58 s", rs: "claude-sonnet-5-5", fx: "" },
+    { title: "GPT-5.5", score: 5.8, cost: 0.27, t: "3 min 12 s", rs: "gpt-5.5", fx: "" },
+    { title: "Gemini 3 Pro", score: 5.6, cost: 0.19, t: "2 min 20 s", rs: "gemini-3-pro", fx: "" },
+  ];
+  return `<div class="app dark" style="width:1440px;height:900px">${topbar()}
+  <div class="subbar"><button class="btn icon">${ic("left")}</button><span class="sname">gps</span><span class="title" style="margin-left:6px">Versions</span><span class="grow"></span><kbd>Esc</kbd></div>
+  <div class="vers"><div class="vleft">
+    <div class="wipe" style="width:900px">${scn(id, 1, 900, "problem")}<div class="r">${scn(id, 1, 900, "", "claude-opus-5-5")}</div>
+      <div class="div"></div><span class="knob">${ic("columns")}</span><span class="lab" style="left:10px">Current</span><span class="lab" style="right:10px">Opus 5.5</span></div>
+    <div class="sbar" style="width:900px"><span class="nav"><button class="btn">${ic("left")}</button>${steps(id, 1)}<button class="btn">${ic("right")}</button></span><span class="grow"></span>
+      <button class="btn line">${ic("columns")}Compare</button><button class="btn pri">${ic("restore")}Use Opus 5.5</button></div>
+    <table class="cmp"><tr><th></th><th>Current</th><th>Opus 5.5</th></tr>
+      <tr><td>Score</td><td><span class="score"><i style="width:${mine[0].score * 10}%"></i><b style="left:${REF * 10}%"></b></span>${mine[0].score.toFixed(1)}</td><td><span class="score"><i style="width:69%"></i><b style="left:${REF * 10}%"></b></span>6.9</td></tr>
+      <tr><td>Checks</td><td>${PC}${P7}</td><td><span class="tag ok" style="margin:0">${ic("check")}words exact</span></td></tr>
+      <tr><td>Cost, time</td><td class="mono">$${mine[0].cost.toFixed(3)} · ${mine[0].t}</td><td class="mono">$0.620 · 3 min 41 s</td></tr></table>
+  </div>
+  <div class="vright"><div class="tabs"><span class="on">Versions</span><span>Inputs</span></div>
+    <div class="vlist"><h4>This scene</h4>${mine.map(row).join("")}<h4>Other models</h4>${others.map(row).join("")}</div></div></div></div>`;
+}
+
+function present() {
+  const id = "clocks-truetime", step = 1, s = S[id];
+  return `<div class="app dark pres" style="width:1440px;height:900px">
+  <div class="ptop"><span class="timer">18:42</span><button class="btn icon">${ic("pause")}</button><span class="clock">14:07</span><span class="grow"></span>
+    <span class="mono" style="color:#e9ebee">${ORDER.indexOf(id) + 1} / ${ORDER.length}</span><span class="grow"></span><button class="btn line">${ic("x")}End<kbd style="color:#9aa1aa;border-color:#3a3f46">Esc</kbd></button></div>
+  <div class="pbody"><div>${scn(id, step, 980)}<div class="sbar">${steps(id, step)}</div></div>
+    <div><div class="nx">Next${steps(id, step + 1, false)}</div>${scn(id, step + 1, 364)}
+    <div class="notes">${esc(s.notes[0])}</div></div></div>
+  <div class="pbot"><button class="btn line big">${ic("arrowl")}Back</button><button class="btn pri big">Next${ic("arrowr")}</button>
+    ${segs(id, {}, "past")}<button class="btn line">${ic("grid")}Overview</button></div></div>`;
+}
+
+function phone() {
+  const id = "clocks-ntp", step = 1, s = S[id];
+  return `<div class="app dark phone" style="width:390px;height:844px">
+  <div class="ptop"><button class="btn icon">${ic("x")}</button><span class="ttl">clocks.typ<small>${ORDER.indexOf(id) + 1} / ${ORDER.length} · 06:12</small></span><button class="btn icon">${ic("grid")}</button></div>
+  ${scn(id, step, 390)}
+  <div style="padding:12px 18px 0">${steps(id, step)}</div>
+  <div class="notes" style="padding-top:10px">${esc(s.notes[0])}</div>
+  <div class="nextup"><span class="lbl">Next</span>${scn(ORDER[ORDER.indexOf(id) + 1], 0, 112)}<span class="sname">${short(ORDER[ORDER.indexOf(id) + 1])}</span></div>
+  <div class="pbot">${segs(id, {}, "past")}<div class="pbtns"><button class="btn line">${ic("arrowl")}</button><button class="btn pri">Next${ic("arrowr")}</button></div></div></div>`;
+}
+
+function vscode() {
+  const id = "clocks-leap", step = 0, w = 720, h = 900, W = w - 32, SH = Math.round((W * 9) / 16);
+  const regionH = h - 35 - TBAR - SH - GAP - STRIP - 12;
+  return `<div class="app dark vsc" style="width:${w}px;height:${h}px;display:flex;flex-direction:column">
+  <div class="vtabs"><span class="vtab off">clocks.typ</span><span class="vtab">${LOGO.replace('class="logo"', 'width="14" height="14"')}powerprompt <small>clocks.typ</small></span></div>
+  <div class="pv" style="padding:0 16px;flex:1">${sceneBar(id, step).replace('<span class="grow"></span>', '<span class="grow"></span>').replace("</div>", `<button class="btn icon">${ic("menu")}</button></div>`)}
+    <div class="stagewrap" style="width:${W}px">${scn(id, step, W)}</div>
+    ${statesRow(id, step, W, regionH)}
+    <div style="flex:1"></div>
+    <div class="strip"><button class="btn sm line">${ic("grid")}Overview<kbd>O</kbd></button>${segs(id)}<span class="pos">${ORDER.indexOf(id) + 1}/${ORDER.length}</span></div>
+  </div></div>`;
+}
+
+function firstRun() {
+  const fresh = ["#talk(", '  look: "",', '  lang: "en",', ")", "", "#scene[", "  ", "]"];
+  const models = DATA.endpoint.models;
+  const avgOf = { "claude-haiku-5-5": DATA.references.haikuAvg, "claude-opus-5-5": DATA.references.opusAvg };
+  return `<div class="app light" style="width:1440px;height:900px">${topbar({ talk: "untitled.typ", present: false })}
+  <div class="ws" style="grid-template-columns:${split(1440)}px 1fr"><div class="ed"><div class="edin">${editor({ from: 1, lines: fresh, cursor: 7 })}</div></div>
+  <div class="pv"><div class="pv-mid" style="align-items:center">
+    <div class="setup"><div class="hd">${LOGO.replace('class="logo"', 'width="34" height="34"')}<h2>Connect a model</h2></div>
+      <div class="fld"><label>Endpoint</label><div class="inp focus"><span>${DATA.endpoint.base}</span><i class="caret"></i><span class="grow"></span><span class="tag ok">${ic("check")}${models.length} models</span></div></div>
+      <div class="fld"><label>Key</label><div class="inp"><span>••••••••••••••••</span></div></div>
+      <div class="fld"><label>Default model</label><div class="models">${models.map((m) => `<div class="mrow ${m === "claude-haiku-5-5" ? "on" : ""}"><span class="rad"></span><span class="nm">${MODELS[m]}</span><span class="id">${m}</span>${avgOf[m] ? `<span class="avg"><span class="score"><i style="width:${avgOf[m] * 10}%"></i><b style="left:${DATA.references.beautyReferencesAvg * 10}%"></b></span>${avgOf[m].toFixed(1)}</span>` : ""}</div>`).join("")}</div></div>
+      <div class="ft"><button class="btn line">Later</button><button class="btn pri">${ic("check")}Save</button></div></div>
+  </div></div></div></div>`;
+}
+
+/* ---------- frames ---------- */
+const FRAMES = [
+  { k: "1", name: "At rest", w: 1440, h: 900, x: 0, y: 0, cap: "Workspace at rest. Cursor in truetime; nothing generating, no problems, so the source and stage show no status.", html: () => workspace({ scene: "clocks-truetime", step: 1, from: 140 }) },
+  { k: "2", name: "Updating + problem", w: 1440, h: 900, x: 1560, y: 0, cap: "Chapter 1 look edited: title done, cesium and gps updating. gps has e4 cut off and -7 not in the source, marked on the stage and on its lines.", html: () => workspace({ scene: "clocks-gps", step: 1, from: 13, fx: FX.work, sceneFx: "problem" }) },
+  { k: "3", name: "Menu", w: 1440, h: 900, x: 3120, y: 0, cap: "Light. Menu open: every action with its shortcut. The menu and Ctrl+K are the same panel; typing filters it.", html: () => workspace({ theme: "light", scene: "clocks-truetime", step: 1, from: 140, menu: "" }) },
+  { k: "3b", name: "Ctrl+K exp", w: 1440, h: 900, x: 0, y: 1180, cap: "Light. Ctrl+K searching \"exp\": the same list, filtered, each row with its group and shortcut.", html: () => workspace({ theme: "light", scene: "clocks-truetime", step: 1, from: 140, menu: "exp" }) },
+  { k: "4", name: "Overview", w: 1440, h: 900, x: 1560, y: 1180, cap: "Overview (O): all 13 scenes by chapter. cesium and gps updating, gps with its problems, smear failed with the endpoint's 429.", html: overview },
+  { k: "5", name: "Versions", w: 1440, h: 900, x: 3120, y: 1180, cap: "Versions of gps. Wipe compares current with the selected row. Other models' rows show the real Haiku result restyled, with made-up scores and costs.", html: versions },
+  { k: "6", name: "Presenter", w: 1440, h: 900, x: 0, y: 2360, cap: "Present mode, presenter view: current state, next state, notes, elapsed time and the talk's position.", html: present },
+  { k: "7", name: "Phone", w: 390, h: 844, x: 1560, y: 2360, cap: "Phone: clicking through ntp while rehearsing.", html: phone },
+  { k: "8", name: "VS Code", w: 720, h: 900, x: 2070, y: 2360, cap: "VS Code webview: preview side only, following the cursor in VS Code's editor.", html: vscode },
+  { k: "9", name: "First run", w: 1440, h: 900, x: 2910, y: 2360, cap: "First run, light: a new talk, connecting the endpoint and picking the default model.", html: firstRun },
+  { k: "1L", name: "1920 x 1080", w: 1920, h: 1080, x: 0, y: 3540, cap: "Workspace at 1920 x 1080: the split widens the editor to 720 px and gives the stage the rest.", html: () => workspace({ w: 1920, h: 1080, scene: "clocks-truetime", step: 1, from: 140 }) },
+  { k: "2S", name: "1100 x 800", w: 1100, h: 800, x: 2040, y: 3540, cap: "Screen 2 at 1100 x 800: the editor keeps 440 px, the stage and the states shrink with the pane.", html: () => workspace({ w: 1100, h: 800, scene: "clocks-gps", step: 1, from: 19, fx: FX.work, sceneFx: "problem" }) },
+];
+const canvas = document.getElementById("canvas");
+canvas.innerHTML = FRAMES.map((f, i) => `<section class="frame" data-i="${i}" style="left:${f.x}px;top:${f.y}px;width:${f.w}px;height:${f.h}px">${f.html()}<div class="cap"><b>${f.k}</b>${esc(f.cap)}</div></section>`).join("");
+mountScenes(canvas);
+// notes under the state tiles get exactly the lines left in their region, read once after layout
+canvas.querySelectorAll(".region.col").forEach((r) => {
+  const n = r.querySelector(".stnotes"), p = n && n.querySelector("p"); if (!p) return;
+  const lines = Math.floor((r.getBoundingClientRect().bottom - p.getBoundingClientRect().top) / 20);
+  if (lines < 1) n.remove(); else p.style.webkitLineClamp = String(lines);
+});
+const CW = 4350, CH = 4730;
+
+/* ---------- pan, zoom, switch ---------- */
+const view = document.getElementById("view");
+const st = { x: 0, y: 0, s: 1, cur: 0 };
+const narrow = () => innerWidth < 700;
+function apply(anim) {
+  canvas.classList.toggle("anim", !!anim);
+  canvas.style.transform = `translate(${st.x}px,${st.y}px) scale(${st.s})`;
+  view.style.backgroundPosition = `${st.x}px ${st.y}px`;
+  view.style.backgroundSize = `${24 * Math.max(st.s, 0.4)}px ${24 * Math.max(st.s, 0.4)}px`;
+  document.getElementById("zpct").textContent = Math.round(st.s * 100) + "%";
+}
+function fitFrame(i, anim = true) {
+  st.cur = (i + FRAMES.length) % FRAMES.length; const f = FRAMES[st.cur];
+  const top = narrow() ? 50 : 60, bottom = narrow() ? 60 : 16, pad = narrow() ? 8 : 40;
+  const vw = innerWidth - pad * 2, vh = innerHeight - top - bottom;
+  const capH = narrow() ? 0 : 110;
+  st.s = Math.min(vw / f.w, vh / (f.h + capH), 1.5);
+  st.x = (innerWidth - f.w * st.s) / 2 - f.x * st.s; st.y = top + (vh - (f.h + capH) * st.s) / 2 - f.y * st.s;
+  document.querySelectorAll(".frame").forEach((el) => (el.style.visibility = narrow() && +el.dataset.i !== st.cur ? "hidden" : "visible"));
+  document.querySelectorAll(".chip").forEach((c, j) => c.classList.toggle("on", j === st.cur));
+  const on = document.querySelector(".chip.on"); if (on) on.scrollIntoView({ inline: "center", block: "nearest" });
+  document.getElementById("mcap").innerHTML = `<b>${f.k}</b>${esc(f.cap)}`;
+  apply(anim);
+}
+function fitAll() {
+  if (narrow()) return fitFrame(st.cur);
+  const vw = innerWidth - 80, vh = innerHeight - 140;
+  st.s = Math.min(vw / CW, vh / CH); st.x = (innerWidth - CW * st.s) / 2; st.y = 70 + (vh - CH * st.s) / 2;
+  document.querySelectorAll(".chip").forEach((c) => c.classList.remove("on")); apply(true);
+}
+function zoomAt(f, cx, cy, anim) {
+  const ns = Math.min(4, Math.max(0.05, st.s * f));
+  st.x = cx - ((cx - st.x) * ns) / st.s; st.y = cy - ((cy - st.y) * ns) / st.s; st.s = ns; apply(anim);
+}
+document.getElementById("chips").innerHTML = FRAMES.map((f, i) => `<button class="chip" data-i="${i}"><i>${f.k}</i>${f.name}</button>`).join("");
+document.getElementById("chips").addEventListener("click", (e) => { const c = e.target.closest(".chip"); if (c) fitFrame(+c.dataset.i); });
+const zb = (id, icn, fn) => { const b = document.getElementById(id); b.innerHTML = `<svg class="i" viewBox="0 0 24 24">${IC[icn]}</svg>`; b.onclick = fn; };
+const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen && document.documentElement.requestFullscreen());
+zb("zin", "zin", () => zoomAt(1.25, innerWidth / 2, innerHeight / 2, true));
+zb("zout", "zout", () => zoomAt(0.8, innerWidth / 2, innerHeight / 2, true));
+zb("zfit", "fit", fitAll);
+zb("zfs", "max", fullscreen);
+
+const ptrs = new Map(); let drag = null, pinch = null;
+view.addEventListener("pointerdown", (e) => {
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); view.setPointerCapture(e.pointerId);
+  if (ptrs.size === 1) { drag = { x: e.clientX, y: e.clientY, sx: st.x, sy: st.y, t: Date.now() }; view.classList.add("drag"); }
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: st.s }; drag = null; }
+  canvas.classList.remove("anim");
+});
+view.addEventListener("pointermove", (e) => {
+  if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
+    zoomAt((pinch.s * d) / pinch.d / st.s, (a.x + b.x) / 2, (a.y + b.y) / 2, false); return;
+  }
+  if (drag) { st.x = drag.sx + e.clientX - drag.x; st.y = drag.sy + e.clientY - drag.y; apply(false); }
+});
+const up = (e) => {
+  ptrs.delete(e.pointerId); view.classList.remove("drag");
+  if (drag && narrow()) {
+    const f = FRAMES[st.cur], fit = Math.min((innerWidth - 16) / f.w, (innerHeight - 110) / f.h);
+    const dx = e.clientX - drag.x;
+    if (st.s <= fit * 1.05 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(e.clientY - drag.y)) { fitFrame(st.cur + (dx < 0 ? 1 : -1)); }
+    else if (st.s <= fit * 1.05) fitFrame(st.cur);
+  }
+  if (ptrs.size < 2) pinch = null;
+  drag = null;
+};
+view.addEventListener("pointerup", up); view.addEventListener("pointercancel", up);
+view.addEventListener("dblclick", (e) => {
+  const px = (e.clientX - st.x) / st.s, py = (e.clientY - st.y) / st.s;
+  const i = FRAMES.findIndex((f) => px >= f.x && px <= f.x + f.w && py >= f.y && py <= f.y + f.h);
+  if (i >= 0) fitFrame(i);
+});
+view.addEventListener("wheel", (e) => {
+  e.preventDefault(); canvas.classList.remove("anim");
+  if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY, false);
+  else { st.x -= e.deltaX; st.y -= e.deltaY; apply(false); }
+}, { passive: false });
+addEventListener("keydown", (e) => {
+  if (e.key === "ArrowRight") fitFrame(st.cur + 1);
+  else if (e.key === "ArrowLeft") fitFrame(st.cur - 1);
+  else if (e.key === "0") fitAll();
+  else if (/^[1-9]$/.test(e.key)) { const i = FRAMES.findIndex((f) => f.k === e.key); if (i >= 0) fitFrame(i); }
+  else if (e.key === "f" || e.key === "F") fullscreen();
+  else if (e.key === "+" || e.key === "=") zoomAt(1.25, innerWidth / 2, innerHeight / 2, true);
+  else if (e.key === "-") zoomAt(0.8, innerWidth / 2, innerHeight / 2, true);
+});
+addEventListener("resize", () => { if (!window.__shot) fitFrame(st.cur, false); });
+fitFrame(0, false);
+</script>
+</body>
+</html>
