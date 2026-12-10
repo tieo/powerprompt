@@ -4,7 +4,8 @@ import { Button, Dialog, Form, Heading, Input, Label, Modal, ModalOverlay, TextF
 import { Menu, type Actions } from '../chrome/Menu';
 import { TopBar } from '../chrome/TopBar';
 import { byKeys, keyOf, type ActionId } from '../model/actions';
-import { money } from '../model/format';
+import { modelName, money } from '../model/format';
+import { estimate, talkEstimate } from '../model/estimates';
 import { shownTheme } from '../model/settings';
 import { Overview } from '../screens/Overview';
 import { Present } from '../screens/Present';
@@ -27,6 +28,7 @@ export function useActions(store: Store, talks: Talks | null): Actions {
   const spend = useApp(store, (x) => x.spend);
   const screen = useApp(store, (x) => x.screen);
   const versions = useApp(store, (x) => x.versions);
+  const runs = useApp(store, (x) => x.runs);
   return useMemo(() => {
     const s = { good, spot, updates, problems, settings, spend, screen, versions };
     const has = s.good.scenes.length > 0;
@@ -72,10 +74,21 @@ export function useActions(store: Store, talks: Talks | null): Actions {
       if (id === 'endpoint') return s.settings.endpoint || 'none';
       if (id === 'auto-updates') return s.settings.auto ? `${money(s.settings.dailyLimitUsd)} a day` : 'off';
       if (id === 'spend') return money(s.spend.usd);
+      // What a run would use and cost, from the talk's own runs or the measured seed values.
+      const m = s.settings.models;
+      if (id === 'regenerate' && m.redesign) {
+        const e = estimate(runs, 'redesign', m.redesign);
+        return `${modelName(m.redesign)} · ${e ? money((e.usd[0] + e.usd[1]) / 2, true) : 'cost unknown'}`;
+      }
+      if (id === 'final-generation' && m.final) {
+        const t = talkEstimate(runs, m.final, s.good.scenes.length);
+        return `${modelName(m.final)} · ${t ?? 'cost unknown'}`;
+      }
+      if (id === 'models' && m.patch) return [m.patch, m.redesign, m.final].map(modelName).join(' · ');
       return null;
     };
     return { run: (id) => run[id]?.(), enabled: (id) => !!run[id], value };
-  }, [good, spot, updates, problems, settings, spend, screen, versions, store, talks]);
+  }, [good, spot, updates, problems, settings, spend, screen, versions, runs, store, talks]);
 }
 
 export function App({ store, talks }: { store: Store; talks: Talks | null }) {
@@ -83,7 +96,6 @@ export function App({ store, talks }: { store: Store; talks: Talks | null }) {
   const screen = useApp(store, (s) => s.screen);
   const dirty = useApp(store, (s) => s.dirty);
   const menuRef = useRef<HTMLButtonElement>(null);
-  const searchRef = useRef<HTMLButtonElement>(null);
   const actions = useActions(store, talks);
   const [dropping, setDropping] = useState(false);
 
@@ -144,14 +156,14 @@ export function App({ store, talks }: { store: Store; talks: Talks | null }) {
         if (f && talks) void talks.drop(f);
       }}
     >
-      {screen !== 'present' && <TopBar store={store} ref={menuRef} searchRef={searchRef} present={screen === 'workspace' || screen === 'versions'} />}
+      {screen !== 'present' && <TopBar store={store} ref={menuRef} present={screen === 'workspace' || screen === 'versions'} />}
       <div className="screen" hidden={screen !== 'workspace'}>
         <Workspace store={store} />
       </div>
       {screen === 'overview' && <Overview store={store} />}
       {screen === 'present' && <Present store={store} />}
       {screen === 'versions' && <Versions store={store} />}
-      <Menu store={store} trigger={menuRef} searchTrigger={searchRef} actions={actions} />
+      <Menu store={store} trigger={menuRef} actions={actions} />
       <Settings store={store} />
       <Spend store={store} />
       <FinalGeneration store={store} />

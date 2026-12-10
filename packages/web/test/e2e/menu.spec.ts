@@ -69,29 +69,26 @@ test('actions not built yet are listed but off; generation actions are on', asyn
   for (const name of ['Versions', 'Final generation', 'Spend', 'Regenerate with model']) await expect(page.getByRole('menuitem', { name: new RegExp(name) })).not.toHaveAttribute('aria-disabled', 'true');
 });
 
-test('click Search actions or Ctrl+K: the panel opens over that button, one search field on screen', async ({ page }) => {
+test('one way in: the talk name and Ctrl+K open the same menu below the talk name, no second search control', async ({ page }) => {
   await open(page, { fixture: '', line: '155' });
-  const btn = page.getByRole('button', { name: 'Search actions' });
-  const b = (await btn.boundingBox())!;
+  await expect(page.getByRole('button', { name: 'Search actions' })).toHaveCount(0);
+  const name = (await page.getByRole('button', { name: /every action$/ }).boundingBox())!;
   for (const how of ['click', 'key'] as const) {
-    if (how === 'click') await btn.click();
+    if (how === 'click') await page.getByRole('button', { name: /every action$/ }).click();
     else await page.keyboard.press('Control+k');
-    const field = page.getByRole('searchbox', { name: 'Search actions' });
-    await expect(field).toBeFocused();
-    const f = (await page.getByTestId('menu').locator('.q').boundingBox())!;
-    // The search field's whole box (icon, input, key hint) covers the button it came from, and the button is not left showing beside it.
-    expect(f.x).toBeLessThanOrEqual(b.x + 1);
-    expect(f.x + f.width).toBeGreaterThanOrEqual(b.x + b.width - 1);
-    expect(Math.abs(f.y + f.height / 2 - (b.y + b.height / 2))).toBeLessThan(12);
-    await expect(btn).toBeHidden();
+    await expect(page.getByRole('searchbox', { name: 'Search actions' })).toBeFocused();
+    const m = (await page.getByTestId('menu').boundingBox())!;
+    expect(Math.abs(m.x - name.x)).toBeLessThan(8);
+    expect(m.y).toBeGreaterThanOrEqual(name.y + name.height);
     await page.keyboard.press('Escape');
-    await expect(btn).toBeVisible();
   }
 });
 
-test('click the talk name: the menu drops from it, and the top bar search is not shown beside it', async ({ page }) => {
+test('the menu names the model and cost of what generates: Regenerate, Final generation, Models per action', async ({ page }) => {
   await open(page, { fixture: '', line: '155' });
   await page.getByRole('button', { name: /every action$/ }).click();
-  await expect(page.getByRole('searchbox', { name: 'Search actions' })).toBeFocused();
-  await expect(page.getByRole('button', { name: 'Search actions' })).toBeHidden();
+  const menu = page.getByRole('menu', { name: 'Actions' });
+  await expect(menu.getByRole('menuitem', { name: /Regenerate scene/ })).toContainText(/Sonnet 5\.5 · ~?\$[\d.]+/);
+  await expect(menu.getByRole('menuitem', { name: /Final generation/ })).toContainText(/Opus 5\.5 · ~?\$[\d.]+/);
+  await expect(menu.getByRole('menuitem', { name: /Models per action/ })).toContainText('Haiku 5.5 · Sonnet 5.5 · Opus 5.5');
 });

@@ -11,31 +11,22 @@ export interface Actions {
   value: (id: ActionId) => string | null;
 }
 
-/** Every action, grouped, with its shortcut; its search field is the Ctrl+K palette. */
-/** The menu drops from the talk name; the palette (the Search actions button, Ctrl+K) opens over that button, so its
- *  search field sits where the user clicked. */
-export function Menu({ store, trigger, searchTrigger, actions }: { store: Store; trigger: RefObject<HTMLElement | null>; searchTrigger: RefObject<HTMLElement | null>; actions: Actions }) {
+/** Every action, grouped, with its shortcut, dropping from the talk name; Ctrl+K opens the same panel. Its search field
+ *  takes typing at once. */
+export function Menu({ store, trigger, actions }: { store: Store; trigger: RefObject<HTMLElement | null>; actions: Actions }) {
   const overlay = useApp(store, (s) => s.overlay);
   const open = overlay === 'menu' || overlay === 'palette';
-  const atSearch = overlay === 'palette' && searchTrigger.current != null;
-  const anchor = atSearch ? searchTrigger : trigger;
-  const h = atSearch ? searchTrigger.current!.getBoundingClientRect().height : 0;
   return (
-    <Popover
-      triggerRef={anchor}
-      isOpen={open}
-      onOpenChange={(o) => !o && store.close()}
-      placement={atSearch ? 'bottom end' : 'bottom start'}
-      className="menu"
-      offset={atSearch ? -h - 6 : 4}
-      data-testid="menu"
-    >
+    <Popover triggerRef={trigger} isOpen={open} onOpenChange={(o) => !o && store.close()} placement="bottom start" className="menu" offset={4} data-testid="menu">
       <Dialog aria-label="Actions">
-        <MenuBody key={overlay} palette={overlay === 'palette'} store={store} actions={actions} />
+        <MenuBody key={overlay} store={store} actions={actions} />
       </Dialog>
     </Popover>
   );
 }
+
+/** Values too long for the row's end (a model and its cost) sit on a second line under the label. */
+const DETAIL = new Set<ActionId>(['regenerate', 'final-generation', 'models']);
 
 function Label({ text, query }: { text: string; query: string }) {
   const q = query.trim().toLowerCase();
@@ -50,7 +41,7 @@ function Label({ text, query }: { text: string; query: string }) {
   );
 }
 
-function MenuBody({ palette, store, actions }: { palette: boolean; store: Store; actions: Actions }) {
+function MenuBody({ store, actions }: { store: Store; actions: Actions }) {
   const [query, setQuery] = useState('');
   const hits = search(query).length;
   return (
@@ -58,7 +49,7 @@ function MenuBody({ palette, store, actions }: { palette: boolean; store: Store;
       <SearchField className="q" aria-label="Search actions" autoFocus>
         <Search size={16} aria-hidden />
         <Input placeholder="Search actions" />
-        <Keyboard className="kbd">{palette ? 'Esc' : 'Ctrl K'}</Keyboard>
+        <Keyboard className="kbd">Ctrl K</Keyboard>
       </SearchField>
       <AriaMenu
         className={query.trim() ? 'res' : 'cols'}
@@ -81,10 +72,19 @@ function MenuBody({ palette, store, actions }: { palette: boolean; store: Store;
               const I = ACTION_ICON[a.icon];
               const v = actions.value(a.id);
               return (
-                <MenuItem key={a.id} id={a.id} textValue={a.label} className="it">
+                <MenuItem key={a.id} id={a.id} textValue={a.label} className={`it${v && DETAIL.has(a.id) ? ' two' : ''}`}>
                   <I size={15} className="i" aria-hidden />
-                  <Label text={a.label} query={query} />
-                  {v && <span className="val">{v}</span>}
+                  {v && DETAIL.has(a.id) ? (
+                    <span className="lbl">
+                      <Label text={a.label} query={query} />
+                      <span className="det">{v}</span>
+                    </span>
+                  ) : (
+                    <>
+                      <Label text={a.label} query={query} />
+                      {v && <span className="val">{v}</span>}
+                    </>
+                  )}
                   {a.keys && <Keyboard className="kbd">{a.keys}</Keyboard>}
                 </MenuItem>
               );

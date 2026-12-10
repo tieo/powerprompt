@@ -80,12 +80,13 @@ screens:
   menu:
     frames: [3, 4]
     content: every action grouped (Talk, Edit, View, Present, Export, Settings, Help), each with its
-      shortcut and, for settings, its current value
+      shortcut and its current value; actions that run a model name the model and the cost of one run
+      on a second line under the label (Regenerate scene "Sonnet 5.5 · ~$0.30", Final generation
+      "Opus 5.5 · ~$15.00 a talk"), Models per action names all three in the order patch, redesign, final
+      ("Haiku 5.5 · Sonnet 5.5 · Opus 5.5")
     inputs:
-      click talk name or icon: opens below it, the search focused
-      click Search actions, Ctrl+K: opens over the Search actions button, its search field where the button was
-        and focused
-      while open: the top bar's Search actions button is hidden in place, so one search field shows
+      click talk name or icon, Ctrl+K: opens below the talk name with its search focused; the talk name is the one
+        control that opens it (its hover says so, with Ctrl K), there is no second search control
       type: filters every group to matching actions; no match shows an empty list with the query
       arrow up/down: moves the highlight; Enter runs it and closes
       Esc, click outside: closes, focus back where it was

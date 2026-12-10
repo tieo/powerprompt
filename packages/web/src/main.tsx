@@ -59,7 +59,9 @@ async function start() {
   // A first visit opens the example talk with its finished scenes, so the app shows what it makes before anything is
   // written; the talk last open replaces it, and New talk in the menu starts an empty one.
   // The example's leading // lines tag it for the measurement runs (tier, sources, tags); a reader has no use for them.
-  const store = new Store({ talk: { ...EXAMPLE, source: EXAMPLE.source.replace(/^(\/\/[^\n]*\n([ \t]+[^\n]*\n)*)+\n*/, '') }, storage });
+  const firstVisit = { ...EXAMPLE, source: EXAMPLE.source.replace(/^(\/\/[^\n]*\n([ \t]+[^\n]*\n)*)+\n*/, '') };
+  // ?talk=example keeps the measured source line for line, as the tests address it by line.
+  const store = new Store({ talk: q.get('talk') === 'example' ? EXAMPLE : firstVisit, storage });
   store.generator = endpointGenerator(store);
   const talks = new Talks(store);
   if (q.get('talk') !== 'example') await talks.restore();
