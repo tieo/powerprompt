@@ -36,7 +36,7 @@ button{font:inherit;color:inherit}
 }
 
 /* ---------- app chrome ---------- */
-.app{--bg:#0f1114;--panel:#14171b;--raise:#1c2025;--hover:#222730;--line:#262b32;--line2:#323842;--text:#e3e6ea;--muted:#9aa1ab;--faint:#7c848f;--acc:#3cc3d2;--acc-ink:#04262a;--acc-soft:rgba(60,195,210,.13);--warn:#f2b53a;--warn-soft:rgba(242,181,58,.14);--err:#f27070;--err-soft:rgba(242,112,112,.14);--ok:#5bd08a;--well:#0a0c0e;--shadow:0 18px 50px rgba(0,0,0,.55),0 0 0 1px #2c323b;
+.app{--bg:#0f1114;--panel:#14171b;--raise:#1c2025;--hover:#222730;--line:#262b32;--line2:#323842;--text:#e3e6ea;--muted:#9aa1ab;--faint:#878f9a;--acc:#3cc3d2;--acc-ink:#04262a;--acc-soft:rgba(60,195,210,.13);--warn:#f2b53a;--warn-soft:rgba(242,181,58,.14);--err:#f27070;--err-soft:rgba(242,112,112,.14);--ok:#5bd08a;--well:#0a0c0e;--shadow:0 18px 50px rgba(0,0,0,.55),0 0 0 1px #2c323b;
   --t-fn:#6fc9d6;--t-st:#a9d18e;--t-lb:#c8a2ee;--t-ky:#8fb3ff;--t-cm:#5f6875;--t-br:#7c8592;--t-hd:#f1f3f5;
   position:relative;isolation:isolate;color:var(--text);font-size:13px;overflow:hidden;font-family:ui-sans-serif,system-ui,"Segoe UI",Roboto,"DejaVu Sans",sans-serif}
 .app.light{--bg:#f4f5f7;--panel:#ffffff;--raise:#ffffff;--hover:#eef0f3;--line:#e2e5e9;--line2:#d3d7dd;--text:#1a1d21;--muted:#4c535c;--faint:#5f6873;--acc:#127884;--acc-ink:#ffffff;--acc-soft:rgba(18,120,132,.10);--warn:#9a6200;--warn-soft:rgba(214,150,20,.14);--err:#c03636;--err-soft:rgba(192,54,54,.10);--ok:#1d7f48;--well:#e6e9ed;--shadow:0 18px 50px rgba(20,30,40,.18),0 0 0 1px #d9dde2;
@@ -90,7 +90,112 @@ button{font:inherit;color:inherit}
 @keyframes rail{from{opacity:1}to{opacity:.3}}
 .rl.prob{background:var(--warn)}
 .code{flex:1;white-space:pre-wrap;word-break:break-word;color:var(--text);padding-left:8px;position:relative;isolation:isolate}
-.caret{position:absolute;top:2px;width:2px;height:16px;background:var(--acc);margin-left:8px}
+.icaret{display:inline-block;width:2px;height:16px;margin:0 -1px;vertical-align:-3px;background:var(--acc);text-indent:0}
+.typed{box-shadow:inset 0 -2px 0 var(--acc)}
+.rl.stale{background:radial-gradient(circle,var(--muted) 1.2px,transparent 1.6px) 0 0/3px 5px}
+.ruler i.stale{background:var(--muted)}
+.stg.stale .sc{opacity:.5;filter:grayscale(.6)}
+.prog.fixed::after{animation:none;left:0;width:var(--p)}
+.stchip .est{color:#9aa1ab;font-variant-numeric:tabular-nums}
+.stchip .sep{width:1px;height:12px;background:#3a4048}
+.stchip .x{width:20px;height:20px;margin-right:-5px;border-radius:10px;border:0;background:transparent;color:#9aa1ab;display:grid;place-items:center;cursor:pointer}
+.stchip .x:hover{background:#2a2f36;color:#fff}
+.stchip .tag{display:inline-flex;align-items:center;gap:4px;color:#f2b53a}
+.cst.stale{background:rgba(10,12,14,.85);color:#c9ced5}
+.btn.acc{border-color:var(--acc);color:var(--acc)}
+.btn .est{color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums}
+.dd{position:absolute;z-index:20;background:var(--raise);border-radius:10px;box-shadow:var(--shadow);padding:6px 6px 0}
+.dd .gh{font-size:12px;font-weight:600;color:var(--muted);padding:10px 10px 6px}
+.dd .opt{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 10px;border-radius:7px;cursor:pointer;white-space:nowrap}
+.dd .opt:hover{background:var(--hover)}
+.dd .opt.on{background:var(--acc-soft)}
+.dd .opt .o{flex:none;width:14px;height:14px;border-radius:50%;border:1.5px solid var(--line2);box-sizing:border-box}
+.dd .opt.on .o{border:4.5px solid var(--acc)}
+.dd .opt .sub{color:var(--muted);font-size:12px}
+.dd .opt .est{margin-left:auto;padding-left:14px;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.dd .opt .est.none{color:var(--faint)}
+.dd .opt .def{font-size:11.5px;color:var(--acc);font-weight:600}
+.dd .seg{display:flex;background:var(--well);border-radius:8px;padding:3px;gap:2px;margin:0 4px}
+.dd .seg button{flex:1;height:28px;border:0;border-radius:6px;background:transparent;color:var(--muted);font-size:12.5px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px}
+.dd .seg button{white-space:nowrap}
+.dd .seg button b{font-weight:500;font-size:11.5px;color:var(--muted);background:var(--line);border-radius:4px;padding:0 5px;line-height:17px;font-variant-numeric:tabular-nums}
+.opt.on .est.none{color:var(--muted)}
+.dd .seg button.on{background:var(--raise);color:var(--text);box-shadow:0 0 0 1px var(--line)}
+.dd .seg button[disabled]{opacity:.45;cursor:default}
+.dd .ft{display:flex;align-items:center;gap:10px;margin:6px -6px 0;padding:10px 12px;border-top:1px solid var(--line)}
+.dd .ft .tot{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.dd .ft .tot b{color:var(--text);font-weight:600}
+.dd .rw{display:grid;grid-template-columns:20px 110px 1fr auto auto;align-items:center;gap:10px;min-height:34px;padding:0 10px;font-size:12.5px}
+.dd .rw .k{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dd .rw .n{font-weight:500}
+.dd .rw .e{color:var(--muted);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.limrow{display:grid;grid-template-columns:16px auto 1fr auto;align-items:center;gap:10px;padding:10px 10px 4px;font-size:12.5px;color:var(--text)}
+.limrow .i{color:var(--warn)}
+.meter{display:block;height:6px;border-radius:3px;background:var(--line);overflow:hidden;min-width:60px}
+.meter i{display:block;height:100%;background:var(--warn)}
+.meter.wide{min-width:180px}
+.meter.wide i{background:var(--acc)}
+.lv{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.limchip{display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;border-radius:7px;background:var(--warn-soft);color:var(--warn);font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer}
+.limchip .meter{min-width:44px}
+.dd .ft .mdl{padding:0 8px}
+.dd .ft .once{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--warn)}
+.sgrid{display:grid;grid-template-columns:170px 1fr;gap:18px 24px;align-items:start;padding:6px 0 4px}
+.sgrid h4{margin:0;line-height:36px}
+.sgrid{grid-template-columns:150px 1fr}
+.mtable{display:flex;flex-direction:column;gap:4px}
+.mrow{display:grid;grid-template-columns:150px 180px 1fr;align-items:center;gap:14px;min-height:36px;font-size:13px}
+.mrow .est{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+.mrow .est.none{color:var(--faint)}
+.sel{height:32px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;border-radius:7px;border:0;background:var(--well);color:var(--text);cursor:pointer;font-size:13px}
+.sel.open{box-shadow:0 0 0 2px var(--acc)}
+.arow{display:flex;align-items:center;gap:14px;min-height:36px;font-size:13px}
+.tgl{width:34px;height:20px;border-radius:10px;background:var(--line2);position:relative;flex:none}
+.tgl i{position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff}
+.tgl.on{background:var(--acc)}.tgl.on i{left:17px}
+.money{height:32px;display:flex;align-items:center;gap:2px;padding:0 10px;border-radius:7px;background:var(--well);font:13px ui-monospace,"DejaVu Sans Mono",monospace;color:var(--muted)}
+.money b{color:var(--text);font-weight:500}
+.mono{font:13px ui-monospace,"DejaVu Sans Mono",monospace}
+.okc{display:flex;align-items:center;gap:6px;color:var(--ok);font-size:12.5px}
+.sub2{color:var(--muted);font-size:12.5px}
+.thumbs{display:grid;grid-template-columns:repeat(7,112px);gap:8px;margin:4px 0 18px}
+.thumbs .stg{box-shadow:0 0 0 1px var(--line)}
+.mlist{margin:0 -10px}
+.mlist .opt{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 10px;border-radius:7px;cursor:pointer;white-space:nowrap}
+.mlist .opt.on{background:var(--acc-soft)}
+.mlist .opt .o{flex:none;width:14px;height:14px;border-radius:50%;border:1.5px solid var(--line2);box-sizing:border-box}
+.mlist .opt.on .o{border:4.5px solid var(--acc)}
+.mlist .opt .est{margin-left:auto;color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+.mlist .opt .est.none{color:var(--faint)}
+.mlist .opt.on .est.none{color:var(--muted)}
+.mlist .opt .def{font-size:11.5px;color:var(--acc);font-weight:600}
+.dft{display:flex;align-items:center;gap:12px;margin-top:18px}
+.seg2{display:flex;align-items:center;gap:2px;background:var(--well);border-radius:8px;padding:3px;font-size:12.5px}
+.seg2 span{color:var(--muted);padding:0 10px 0 8px}
+.seg2 button{height:28px;display:flex;align-items:center;gap:6px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer;font-size:12.5px}
+.seg2 button.on{background:var(--raise);color:var(--text);box-shadow:0 0 0 1px var(--line)}
+.mbar{display:flex;gap:2px;background:var(--line)}
+.mbar i{border-radius:0}
+.dlg{position:absolute;z-index:20;background:var(--raise);border-radius:12px;box-shadow:var(--shadow);padding:6px 22px 22px}
+.dlg .dh{display:flex;align-items:center;gap:12px;height:56px}
+.dlg .dh h3{margin:0;font-size:16px;font-weight:600}
+.dlg .tabs{margin-left:6px}
+.dlg .tot{display:flex;align-items:baseline;gap:10px;margin:4px 0 18px}
+.dlg .tot b{font:600 22px ui-monospace,"DejaVu Sans Mono",monospace;font-variant-numeric:tabular-nums}
+.dlg .tot span{color:var(--muted);font-size:12.5px}
+.dlg .cols2{display:grid;grid-template-columns:1fr 1fr;gap:34px}
+.dlg h4{margin:0 0 10px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.br{display:grid;grid-template-columns:22px 104px 1fr 62px;align-items:center;gap:8px;height:24px;font-size:12.5px}
+.br .ix{font:500 11.5px ui-monospace,"DejaVu Sans Mono",monospace;color:var(--muted);text-align:right}
+.br .v{text-align:right;font-variant-numeric:tabular-nums;color:var(--text)}
+.br .v.z{color:var(--faint)}
+.hbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.hbar i{display:block;height:100%;border-radius:4px;background:var(--text)}
+.stack{display:flex;height:14px;border-radius:4px;overflow:hidden;gap:2px;margin-bottom:12px}
+.lg3{display:grid;grid-template-columns:12px 1fr auto 62px;gap:6px 10px;align-items:center;font-size:12.5px;margin-bottom:28px}
+.lg3 .sw{width:10px;height:10px;border-radius:3px}
+.lg3 .c{color:var(--muted);font-variant-numeric:tabular-nums}
+.lg3 .v{text-align:right;font-variant-numeric:tabular-nums}
 .t-fn{color:var(--t-fn)}.t-st{color:var(--t-st)}.t-lb{color:var(--t-lb)}.t-ky{color:var(--t-ky)}.t-cm{color:var(--t-cm);font-style:italic}.t-br{color:var(--t-br)}.t-hd{color:var(--t-hd);font-weight:700}.t-cf{color:var(--t-cm)}
 .sq{text-decoration:underline wavy var(--warn);text-decoration-skip-ink:none;text-underline-offset:3px}
 .lchip{text-indent:0;display:inline-flex;align-items:center;gap:5px;margin-left:10px;padding:0 7px;height:18px;border-radius:9px;font:600 11px/18px ui-sans-serif,system-ui,sans-serif;vertical-align:1px;white-space:nowrap;cursor:pointer}
@@ -359,6 +464,7 @@ const IC = {
   timer:'<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
   notes:'<path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/>',
   layers:'<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+  dashed:'<path d="M10.1 2.182a10 10 0 0 1 3.8 0"/><path d="M13.9 21.818a10 10 0 0 1-3.8 0"/><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7"/><path d="M2.182 13.9a10 10 0 0 1 0-3.8"/><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69"/><path d="M21.818 10.1a10 10 0 0 1 0 3.8"/><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69"/><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7"/>',
   more:'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
 };
 const ic = (n, s = 16, cls = '') => `<svg class="i ${cls}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
@@ -469,7 +575,7 @@ const SLOTS = [];
 function stage(id, step, w, o = {}) {
   const h = Math.round(w * 9 / 16);
   const k = SLOTS.push({ id, step, w, o }) - 1;
-  return `<div class="stg ${o.cls || ''}" data-slot="${k}" style="width:${w}px;height:${h}px">${o.progress ? '<div class="prog"></div>' : ''}${o.inner || ''}</div>`;
+  return `<div class="stg ${o.cls || ''}" data-slot="${k}" style="width:${w}px;height:${h}px">${o.progress === true ? '<div class="prog"></div>' : o.progress ? `<div class="prog fixed" style="--p:${o.progress * 100}%"></div>` : ''}${o.inner || ''}</div>`;
 }
 function mount(el) {
   if (el.dataset.mounted) return;
@@ -521,18 +627,29 @@ function drawProblems(el, f, k, popover) {
 }
 
 /* ---------- editor ---------- */
-function hl(t) {
+/* a line as highlighted html, with marks [from, to, class] and the caret placed by character */
+function renderLine(t, marks, caret) {
+  const cls = new Array(t.length).fill('');
   const re = /(\/\/.*$)|("(?:[^"\\]|\\.)*")|(<[\w-]+>)|(#\w+)|(\b[a-z]+(?=:\s))|(^\s*=\s.*$)|(```\w*)|([\[\]()])/g;
-  let out = '', i = 0, m;
+  let m;
   while ((m = re.exec(t))) {
-    out += esc(t.slice(i, m.index));
     const c = m[1] ? 'cm' : m[2] ? 'st' : m[3] ? 'lb' : m[4] ? 'fn' : m[5] ? 'ky' : m[6] ? 'hd' : m[7] ? 'cf' : 'br';
-    out += `<span class="t-${c}">${esc(m[0])}</span>`;
-    i = re.lastIndex;
+    for (let i = m.index; i < re.lastIndex; i++) cls[i] = 't-' + c;
   }
-  return out + esc(t.slice(i));
+  for (const [a, b, c] of marks) for (let i = a; i < b; i++) cls[i] = (cls[i] + ' ' + c).trim();
+  let out = '', i = 0;
+  while (i <= t.length) {
+    if (i === caret) out += '<span class="icaret"></span>';
+    if (i === t.length) break;
+    let j = i + 1;
+    while (j < t.length && cls[j] === cls[i] && j !== caret) j++;
+    const s = esc(t.slice(i, j));
+    out += cls[i] ? `<span class="${cls[i]}">${s}</span>` : s;
+    i = j;
+  }
+  return out;
 }
-/* o: {top, rows, cursor:[line,col], status:{id:'work'|'prob'|'err'|'done'}, chips:{line:html}, squiggle:{line:[from,to]}} */
+/* o: {top, rows, cursor:[line,col], status:{id:'work'|'prob'|'err'|'done'|'stale'}, chips:{line:html}, squiggle:{line:[from,to]}, lines:{line:text}, marks:{line:[[from,to,class]]}} */
 function editor(o) {
   const cur = o.cursor[0], cs = sceneAt(cur);
   const [sa, sb] = cs ? stateLines(cs, stateAt(cs, cur)) : [0, -1];
@@ -541,28 +658,31 @@ function editor(o) {
     const id = sceneAt(n); if (!id) return '';
     if (st[id] === 'work') return 'work';
     if (st[id] === 'prob') return 'prob';
+    if (st[id] === 'stale') return 'stale';
     return id === cs ? 'curs' : 'in';
   };
   let rows = '';
   for (let n = o.top; n < o.top + o.rows && n <= LINES.length; n++) {
-    const t = LINES[n - 1];
+    const t = (o.lines || {})[n] ?? LINES[n - 1];
     const ind = t.match(/^\s*/)[0].length;
-    let code = hl(t);
+    const mk2 = [...((o.marks || {})[n] || [])];
     const sq = (o.squiggle || {})[n];
-    if (sq) code = esc(t.slice(0, sq[0])) + `<span class="sq">${esc(t.slice(sq[0], sq[1]))}</span>` + esc(t.slice(sq[1]));
+    if (sq) mk2.push([sq[0], sq[1], 'sq']);
+    const code = renderLine(t, mk2, n === cur ? o.cursor[1] : -1);
     const id = sceneAt(n);
     let mk = '';
     if (id && RANGE[id].a === n) {
       if (st[id] === 'work') mk = `<span style="color:var(--acc)">${ic('load', 12, 'spin')}</span>`;
       if (st[id] === 'err') mk = `<span style="color:var(--err)">${ic('cx', 12)}</span>`;
+      if (st[id] === 'stale') mk = `<span style="color:var(--muted)">${ic('dashed', 12)}</span>`;
     }
     if ((o.gmarks || {})[n]) mk = o.gmarks[n];
-    rows += `<div class="ln${n === cur ? ' cur' : ''}${n >= sa && n <= sb ? ' st' : ''}"><span class="gut"><span class="no">${n}</span><span class="rl ${railOf(n)}"></span><span class="mk">${mk}</span></span><span class="code" style="padding-left:calc(8px + ${ind + 2}ch);text-indent:-${ind + 2}ch">${code || ' '}${(o.chips || {})[n] || ''}${n === cur ? `<span class="caret" style="left:${o.cursor[1]}ch"></span>` : ''}</span></div>`;
+    rows += `<div class="ln${n === cur ? ' cur' : ''}${n >= sa && n <= sb ? ' st' : ''}"><span class="gut"><span class="no">${n}</span><span class="rl ${railOf(n)}"></span><span class="mk">${mk}</span></span><span class="code" style="padding-left:calc(8px + ${ind + 2}ch);text-indent:-${ind + 2}ch">${code || ' '}${(o.chips || {})[n] || ''}</span></div>`;
   }
   const H = o.height, T = LINES.length;
   let ruler = `<div class="vp" style="top:${(o.top - 1) / T * H}px;height:${o.rows / T * H}px"></div>`;
   for (const id in st) {
-    const c = st[id] === 'work' ? 'work' : st[id] === 'prob' ? 'prob' : st[id] === 'err' ? 'err' : 'done';
+    const c = ['work', 'prob', 'err', 'stale'].includes(st[id]) ? st[id] : 'done';
     ruler += `<i class="${c}" style="top:${(RANGE[id].a - 1) / T * H}px;height:${Math.max(3, (RANGE[id].b - RANGE[id].a) / T * H)}px"></i>`;
   }
   ruler += `<i class="cur" style="top:${(cur - 1) / T * H}px"></i>`;
@@ -591,7 +711,7 @@ function stageHead(id, o = {}) {
     <button class="ssel"><span class="ix">${k}/${ORDER.length}</span>${esc(LABEL(id))}${ic('down', 14, 'chev')}</button>
     <div class="spacer"></div>
     <button class="btn ghost">${ic('history', 15)}Versions</button>
-    <span class="split"><button class="btn">${ic('refresh', 14)}Regenerate</button><button class="btn">${MODEL[o.model || 'claude-haiku-5-5']}${ic('down', 13)}</button></span>
+    <span class="split"><button class="btn">${ic('refresh', 14)}Regenerate</button><button class="btn">${MODEL[o.model || ACTION_MODEL.redesign]}${ic('down', 13)}</button></span>
     ${o.extra || ''}
   </div>`;
 }
@@ -631,6 +751,7 @@ const STATUS_BADGE = {
   done: () => `<span class="cst done">${ic('check', 12)}Updated</span>`,
   prob: () => `<span class="cst prob">${ic('warn', 12)}2 problems</span>`,
   err: () => `<span class="cst err">${ic('cx', 12)}429</span>`,
+  stale: () => `<span class="cst stale">${ic('dashed', 12)}Out of date</span>`,
 };
 /* the scenes around the one on stage, the current one left out since the stage shows it */
 function rail(id, count, iw, status = {}) {
@@ -650,10 +771,10 @@ const ACTIONS = [
   ['Talk', [['fileplus', 'New talk', 'Ctrl N'], ['folder', 'Open talk', 'Ctrl O'], ['save', 'Save', 'Ctrl S'], ['pencil', 'Rename talk', 'F2']]],
   ['Edit', [['undo', 'Undo', 'Ctrl Z'], ['redo', 'Redo', 'Ctrl Shift Z'], ['search', 'Find in source', 'Ctrl F'], ['list', 'Go to scene', 'Ctrl P']]],
   ['View', [['grid', 'Overview', 'O'], ['sun', 'Theme', 'Ctrl Alt T', 'Dark'], ['help', 'Help', 'F1']]],
-  ['Scene', [['right', 'Next state', '→'], ['left', 'Previous state', '←'], ['refresh', 'Regenerate scene', 'Ctrl R'], ['spark', 'Regenerate with model', 'Ctrl Shift R'], ['history', 'Versions', 'V'], ['warn', 'Next problem', 'F8'], ['stop', 'Cancel update', 'Esc']]],
-  ['Present', [['play', 'Present', 'F5'], ['monitor', 'Presenter view', 'Shift F5'], ['qr', 'Open on phone', 'Ctrl Shift M']]],
+  ['Scene', [['right', 'Next state', '→'], ['left', 'Previous state', '←'], ['refresh', 'Regenerate scene', 'Ctrl R'], ['spark', 'Regenerate with model', 'Ctrl Shift R'], ['history', 'Versions', 'V'], ['warn', 'Next problem', 'F8'], ['refresh', 'Update now', 'Ctrl Enter'], ['stop', 'Cancel update', 'Esc']]],
+  ['Present', [['play', 'Present', 'F5'], ['monitor', 'Presenter view', 'Shift F5'], ['qr', 'Open on phone', 'Ctrl Shift M'], ['spark', 'Final generation', 'Ctrl Shift G', 'Opus 5.5']]],
   ['Export', [['filedown', 'Export to PDF', 'Ctrl Alt P'], ['slides', 'Export to PowerPoint', 'Ctrl Alt O'], ['book', 'Export to Confluence', 'Ctrl Alt C'], ['filetext', 'Export documentation version', 'Ctrl Alt D']]],
-  ['Settings', [['plug', 'Model endpoint', '', 'localhost:8080'], ['spark', 'Default model', '', 'Haiku 5.5'], ['coins', 'Spend', '', '$' + SPEND.toFixed(2)], ['keyboard', 'Keyboard shortcuts', 'Ctrl /']]],
+  ['Settings', [['plug', 'Model endpoint', '', 'localhost:8080'], ['layers', 'Models per action', ''], ['timer', 'Automatic updates', '', '$0.50 a day'], ['coins', 'Spend', '', '$' + SPEND.toFixed(2)], ['keyboard', 'Keyboard shortcuts', 'Ctrl /']]],
 ];
 function item(a, q) {
   let lbl = esc(a[1]);
@@ -690,12 +811,13 @@ function workspace(o) {
   const L = previewLayout(W - E - 32, H - 45 - 44 - 16, SC[id].states.length);
   const prob = o.problem && id === FIX.problem.scene;
   let pv = `<div class="pv">${stageHead(id)}
-    ${stage(id, step, L.sw, { cls: 'big', patch: prob ? 'problem' : undefined, problems: prob, popover: o.popover })}
+    ${stage(id, step, L.sw, { cls: 'big' + (o.stageCls ? ' ' + o.stageCls : ''), patch: prob ? 'problem' : undefined, problems: prob, popover: o.popover, progress: o.progress, inner: o.stageChip || '' })}
     ${strip(id, step, L.tw, { patch: prob ? 'problem' : undefined, warnAt: prob ? 1 : -1 })}
     ${rail(id, L.count, L.iw, o.status)}</div>`;
   const app = `<div class="app ${o.light ? 'light' : ''}" style="width:${W}px;height:${H}px">
-    ${topbar({ activity: o.working ? activity() : '', menuOn: !!o.menu })}
-    <div class="body" style="grid-template-columns:${E}px 1fr">${editor({ top: o.top, rows: Math.ceil((edH - 8) / 20), cursor: o.cursor, height: edH, status: o.status, chips: o.chips, squiggle: o.squiggle, gmarks: o.gmarks })}${pv}</div>
+    ${topbar({ activity: o.topExtra || (o.working ? activity() : ''), menuOn: !!o.menu })}
+    <div class="body" style="grid-template-columns:${E}px 1fr">${editor({ top: o.top, rows: Math.ceil((edH - 8) / 20), cursor: o.cursor, height: edH, status: o.status, chips: o.chips, squiggle: o.squiggle, gmarks: o.gmarks, lines: o.lines, marks: o.marks })}${pv}</div>
+    ${o.overlay || ''}
     ${o.menu ? `<div class="scrim"></div>${menu({ left: 8, top: 48, query: o.query, light: o.light })}` : ''}
   </div>`;
   return app;
@@ -719,6 +841,134 @@ function s2() {
 }
 function s3a() { return workspace({ cursor: [155, 41], top: 128, light: true, menu: true }); }
 function s3b() { return workspace({ cursor: [155, 41], top: 128, light: true, menu: true, query: 'exp' }); }
+
+/* ---------- updates and what they cost ---------- */
+/* measured on the clocks talk with Haiku 5.5, per scene */
+const EST = {
+  swap: { cost: '$0', time: 'instant' },
+  patch: { cost: '~$0.003', time: '~10 s' },
+  redesign: { cost: '$0.17 to $0.30', time: '2.5 to 6 min' },
+};
+const SCOPE_EST = {
+  scene: { n: 1, patch: '~$0.003', redesign: '$0.17 to $0.30' },
+  chapter: { n: 3, patch: '~$0.009', redesign: '$0.51 to $0.90' },
+  talk: { n: 13, patch: '~$0.03', redesign: '~$2.20' },
+};
+/* the model each action uses unless a run picks another; only Haiku 5.5 has measured runs */
+const ACTION_MODEL = { patch: 'claude-haiku-5-5', redesign: 'claude-sonnet-5-5', final: 'claude-opus-5-5' };
+const ACTION_NAME = { patch: 'Patch', redesign: 'Scene redesign', final: 'Final generation' };
+const MEASURED = 'claude-haiku-5-5';
+function estFor(action, model) {
+  if (model !== MEASURED) return null;
+  if (action === 'patch') return `${EST.patch.cost} · ${EST.patch.time}`;
+  if (action === 'redesign') return `${EST.redesign.cost} · ${EST.redesign.time}`;
+  return `${SCOPE_EST.talk.redesign} · ${EST.redesign.time} a scene`;
+}
+const estHtml = (action, model) => { const e = estFor(action, model); return e ? `<span class="est">${e}</span>` : '<span class="est none">no estimate yet</span>'; };
+const LIMIT = 0.5;
+const LOOK_LINE = RANGE['clocks-truetime'].a, LOOK_OLD = LINES[LOOK_LINE - 1], LOOK_AT = LOOK_OLD.indexOf(' that widens');
+function lookEdit(ins) { return { lines: { [LOOK_LINE]: LOOK_OLD.slice(0, LOOK_AT) + ins + LOOK_OLD.slice(LOOK_AT) }, marks: { [LOOK_LINE]: [[LOOK_AT, LOOK_AT + ins.length, 'typed']] }, cursor: [LOOK_LINE, LOOK_AT + ins.length] }; }
+const ring = (f) => `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#3a4048" stroke-width="2"/><circle cx="7" cy="7" r="5.5" fill="none" stroke="#3cc3d2" stroke-width="2" stroke-dasharray="${(f * 34.6).toFixed(1)} 34.6" transform="rotate(-90 7 7)"/></svg>`;
+const xBtn = (what) => `<button class="x" title="${what}">${ic('x', 12)}</button>`;
+function autoWait() {
+  const e = lookEdit(' in the accent colour');
+  return workspace({ ...e, top: 128, status: { 'clocks-truetime': 'stale' }, stageCls: 'stale',
+    stageChip: `<span class="stchip">${ring(0.6)}Patch in 1 s<span class="sep"></span><span class="est">${MODEL[ACTION_MODEL.patch]} · ${EST.patch.cost} · ${EST.patch.time}</span>${xBtn('Cancels this update (Esc)')}</span>` });
+}
+function autoRun() {
+  const e = lookEdit(' in the accent colour');
+  e.cursor = [LOOK_LINE, LOOK_AT + 21];
+  return workspace({ ...e, top: 128, status: { 'clocks-truetime': 'work' }, stageCls: 'stale', progress: 0.6,
+    stageChip: `<span class="stchip">${ic('load', 12, 'spin acc')}Patch<span class="est">6 s of ${EST.patch.time}</span><span class="sep"></span><span class="est">${MODEL[ACTION_MODEL.patch]} · ${EST.patch.cost}</span>${xBtn('Cancels this update (Esc)')}</span>` });
+}
+function autoRestart() {
+  const e = lookEdit(' in the accent colour, thin');
+  return workspace({ ...e, top: 128, status: { 'clocks-truetime': 'work' }, stageCls: 'stale', progress: 0.1,
+    stageChip: `<span class="stchip">${ic('load', 12, 'spin acc')}Patch<span class="est">1 s of ${EST.patch.time}</span><span class="sep"></span><span class="est">${MODEL[ACTION_MODEL.patch]} · ${EST.patch.cost}</span><span class="sep"></span><span class="tag">${ic('restore', 12)}Restarted</span>${xBtn('Cancels this update (Esc)')}</span>` });
+}
+function onClick() {
+  const e = lookEdit(' in the accent colour');
+  const pend = [
+    ['clocks-truetime', 'scene look', 'Patch', `${EST.patch.cost} · ${EST.patch.time}`, ic('dashed', 14)],
+    ['clocks-gps', 'span look, net arrow', 'Patch', `${EST.patch.cost} · ${EST.patch.time}`, ic('dashed', 14)],
+    ['clocks-ntp', 'words', 'Swapped', `${EST.swap.cost} · ${EST.swap.time}`, `<span style="color:var(--ok)">${ic('check', 14)}</span>`],
+  ];
+  const rows = pend.map(([id, k, path, est, icon]) => `<div class="rw">${icon}<span class="n">${LABEL(id)}</span><span class="k">${k}</span><span class="pathc">${path}</span><span class="e">${est}</span></div>`).join('');
+  const dd = `<div class="dd" style="right:365px;top:48px;width:470px">
+    <div class="limrow">${ic('coins', 14)}<span>Automatic updates today</span><span class="meter"><i style="width:100%"></i></span><span class="lv">$${LIMIT.toFixed(2)} of $${LIMIT.toFixed(2)}</span></div>
+    <div class="gh">Changed since the last update</div>${rows}
+    <div class="ft"><button class="btn ghost mdl">${MODEL[ACTION_MODEL.patch]}${ic('down', 13)}</button><span class="tot">Total <b>${'~$0.006'}</b></span><div class="spacer"></div><button class="btn pri">${ic('refresh', 14)}Update 2 scenes</button><span class="kbd">Ctrl Enter</span></div></div>`;
+  return workspace({ ...e, top: 128, status: { 'clocks-truetime': 'stale', 'clocks-gps': 'stale' }, stageCls: 'stale',
+    stageChip: `<span class="stchip">${ic('dashed', 12)}Out of date</span>`,
+    topExtra: `<span class="limchip" title="Opens the daily limit in Settings">${ic('coins', 14)}<span class="meter"><i style="width:100%"></i></span>$${LIMIT.toFixed(2)}</span><button class="btn acc">${ic('refresh', 14)}Update 2 scenes<span class="est">~$0.006</span>${ic('down', 13)}</button>`,
+    overlay: dd });
+}
+function regenMenu() {
+  const way = (k, label, on) => `<div class="opt${on ? ' on' : ''}"><span class="o"></span>${label}<span class="est">${SCOPE_EST.scene[k]} · ${EST[k].time}</span></div>`;
+  const pick = 'claude-haiku-5-5';
+  const models = DATA.endpoint.models.map((m) => `<div class="opt${m === pick ? ' on' : ''}"><span class="o"></span>${MODEL[m]}${m === ACTION_MODEL.redesign ? '<span class="def">DEFAULT</span>' : ''}${estHtml('redesign', m)}</div>`).join('');
+  const dd = `<div class="dd" style="right:16px;top:92px;width:440px">
+    <div class="gh">Scope</div>
+    <div class="seg"><button disabled title="A state is part of its scene: choosing it regenerates the whole scene">State</button><button class="on">Scene</button><button title="Regenerates the 3 scenes of chapter 3">Chapter <b>3</b></button><button title="Regenerates all 13 scenes">Talk <b>13</b></button></div>
+    <div class="gh">Way</div>${way('patch', 'Patch', false)}${way('redesign', 'Redesign', true)}
+    <div class="gh">Model</div>${models}
+    <div class="ft"><span class="once">${ic('restore', 13)}This run only</span><div class="spacer"></div><button class="btn pri">${ic('refresh', 14)}Redesign with ${MODEL[pick]}</button></div></div>`;
+  return workspace({ cursor: [155, 41], top: 128, overlay: dd });
+}
+function settings() {
+  const sel = (m) => `<button class="sel" title="Picks the model for every run of this action">${MODEL[m]}${ic('down', 13)}</button>`;
+  const rows = ['patch', 'redesign', 'final'].map((a) => `<div class="mrow"><span class="an">${ACTION_NAME[a]}</span>${sel(ACTION_MODEL[a])}${estHtml(a, ACTION_MODEL[a])}</div>`).join('');
+  const today = 0.12;
+  const dlg = `<div class="dlg" style="left:290px;top:90px;width:860px">
+    <div class="dh"><h3>Settings</h3><div class="spacer"></div><button class="ib" title="Closes settings (Esc)">${ic('x', 16)}</button></div>
+    <div class="sgrid">
+      <h4>Models per action</h4><div class="mtable">${rows}</div>
+      <h4>Automatic updates</h4><div class="arow"><span class="tgl on"><i></i></span><span>Daily limit</span><span class="money">$<b>0.50</b></span><span class="meter wide"><i style="width:${(100 * today / LIMIT).toFixed(0)}%"></i></span><span class="lv">$${today.toFixed(2)} today</span></div>
+      <h4>Endpoint</h4><div class="arow"><span class="mono">http://localhost:8080${esc(DATA.endpoint.base)}</span><span class="okc">${ic('ccheck', 14)}${DATA.endpoint.models.length} models</span></div>
+    </div>
+    </div>`;
+  return workspace({ cursor: [155, 41], top: 128, overlay: `<div class="scrim"></div>${dlg}` });
+}
+function finalGen() {
+  const pick = ACTION_MODEL.final;
+  const models = DATA.endpoint.models.map((m) => `<div class="opt${m === pick ? ' on' : ''}"><span class="o"></span>${MODEL[m]}${m === pick ? '<span class="def">DEFAULT</span>' : ''}${m === MEASURED ? `<span class="est">${SCOPE_EST.talk.redesign} · ${EST.redesign.time} a scene</span>` : '<span class="est none">no estimate yet</span>'}</div>`).join('');
+  const thumbs = ORDER.map((id) => stage(id, Math.max(0, SC[id].states.length - 1), 112)).join('');
+  const dlg = `<div class="dlg" style="left:290px;top:90px;width:860px">
+    <div class="dh"><h3>Final generation</h3><span class="sub2">${ORDER.length} scenes, each redesigned from a clean start</span><div class="spacer"></div><button class="ib" title="Closes without generating (Esc)">${ic('x', 16)}</button></div>
+    <div class="thumbs">${thumbs}</div>
+    <h4>Model</h4><div class="mlist">${models}</div>
+    <div class="dft"><div class="seg2"><span>Afterwards</span><button class="on">${ic('play', 13)}Present</button><button>${ic('filedown', 13)}Export</button><button>Stay</button></div><div class="spacer"></div><button class="btn pri">${ic('spark', 14)}Generate ${ORDER.length} scenes with ${MODEL[pick]}</button></div></div>`;
+  return workspace({ cursor: [155, 41], top: 128, overlay: `<div class="scrim"></div>${dlg}` });
+}
+function spendData() {
+  const byScene = Object.fromEntries(ORDER.map((id) => [id, 0])), byPath = { swap: 0, patch: 0, redesign: 0 }, runs = { swap: 0, patch: 0, redesign: 0 };
+  DATA.scenes.forEach((s) => { byScene[s.id] += s.generated.costUsd; byPath.redesign += s.generated.costUsd; runs.redesign++; });
+  DATA.editHistory.forEach((e) => {
+    const ids = Object.keys(e.scenes); if (!ids.length) return;
+    // an edit's cost belongs to the scenes that called a model: its redesigns when it has any, else its patches; swaps are free
+    const kind = (id) => { const p = e.scenes[id].path; return /redesign/.test(p) ? 'redesign' : /patch/.test(p) ? 'patch' : 'swap'; };
+    const payer = ids.some((id) => kind(id) === 'redesign') ? 'redesign' : 'patch';
+    const paid = ids.filter((id) => kind(id) === payer);
+    ids.forEach((id) => { const k = kind(id), share = k === payer && paid.length ? e.costUsd / paid.length : 0; byPath[k] += share; runs[k]++; if (id in byScene) byScene[id] += share; });
+  });
+  return { byScene, byPath, runs, total: Object.values(byPath).reduce((a, b) => a + b, 0) };
+}
+function spend() {
+  const S = spendData(), max = Math.max(...Object.values(S.byScene));
+  const $ = (v) => '$' + v.toFixed(v && v < 0.1 ? 3 : 2);
+  const sc = ORDER.map((id, i) => `<div class="br"><span class="ix">${i + 1}</span><span>${LABEL(id)}</span><span class="hbar"><i style="width:${(100 * S.byScene[id] / max).toFixed(1)}%"></i></span><span class="v">${$(S.byScene[id])}</span></div>`).join('');
+  const col = { swap: 'var(--ok)', patch: 'var(--acc)', redesign: 'var(--t-ky)' }, name = { swap: 'Swap', patch: 'Patch', redesign: 'Redesign' };
+  const stack = ['swap', 'patch', 'redesign'].map((k) => `<i style="flex:${Math.max(S.byPath[k], S.total * 0.004)};background:${col[k]}"></i>`).join('');
+  const lg = ['swap', 'patch', 'redesign'].map((k) => `<span class="sw" style="background:${col[k]}"></span><span>${name[k]}</span><span class="c">${S.runs[k]} runs</span><span class="v">${$(S.byPath[k])}</span>`).join('');
+  // every run so far was on Haiku 5.5; the other models carry no runs yet
+  const md = DATA.endpoint.models.map((m) => { const used = m === MEASURED; return `<div class="br" style="grid-template-columns:110px 1fr 62px"><span>${MODEL[m]}</span><span class="hbar mbar">${used ? ['swap', 'patch', 'redesign'].map((k) => `<i style="width:${(100 * S.byPath[k] / S.total).toFixed(2)}%;background:${col[k]}"></i>`).join('') : ''}</span><span class="v${used ? '' : ' z'}">${used ? $(S.total) : '$0'}</span></div>`; }).join('');
+  const dlg = `<div class="dlg" style="left:290px;top:90px;width:860px">
+    <div class="dh"><h3>Spend</h3><div class="tabs"><button class="on">This talk</button><button>Today</button><button>All talks</button></div><div class="spacer"></div><button class="ib" title="Closes spend (Esc)">${ic('x', 16)}</button></div>
+    <div class="tot"><b>${$(S.total)}</b><span>${S.runs.swap + S.runs.patch + S.runs.redesign} runs on ${ORDER.length} scenes</span></div>
+    <div class="cols2"><div><h4>By scene</h4>${sc}</div>
+      <div><h4>By kind of update</h4><div class="stack">${stack}</div><div class="lg3">${lg}</div><h4>By model</h4>${md}</div></div></div>`;
+  return workspace({ cursor: [155, 41], top: 128, overlay: `<div class="scrim"></div>${dlg}` });
+}
 
 function overview() {
   const st = { 'clocks-ntp': 'work', 'clocks-leap-end': 'work', 'clocks-truetime': 'done', 'clocks-gps': 'prob', 'clocks-smear': 'err' };
@@ -763,7 +1013,7 @@ function versions() {
   const dur = (ms) => ms < 60000 ? `${(ms / 1000).toFixed(0)} s` : `${Math.floor(ms / 60000)} min ${Math.round(ms % 60000 / 1000)} s`;
   const money = (c) => c < 0.01 ? '<$0.01' : '$' + c.toFixed(c < 0.1 ? 3 : 2);
   const mini = (s) => `<span class="mini"><i style="width:${s * 10}%"></i></span>`;
-  const row = (v, on) => `<div class="vit${on ? ' on' : ''}">${stage(id, 1, 112, { patch: v.k === 'cur' ? 'problem' : v.k })}<div><div class="t">${esc(v.t || MODEL[v.model])}${v.current ? ' <span class="cur">CURRENT</span>' : ''}</div><div class="m">${mini(v.score)}<span class="sv" style="font-size:11.5px">${v.score.toFixed(1)}</span><span>${money(v.cost)}</span>${v.t ? `<span>${MODEL[v.model]}</span>` : `<span>${dur(v.ms)}</span>`}</div></div></div>`;
+  const row = (v, on) => `<div class="vit${on ? ' on' : ''}">${stage(id, 1, 112, { patch: v.k === 'cur' ? 'problem' : v.k })}<div><div class="t">${esc(v.t || MODEL[v.model])}${v.current ? ' <span class="cur">CURRENT</span>' : ''}</div><div class="m">${mini(v.score)}<span class="sv" style="font-size:11.5px">${v.score.toFixed(1)}</span><span>${money(v.cost)}</span>${v.path ? `<span class="pathc">${v.path}</span>` : `<span>${dur(v.ms)}</span>`}</div></div></div>`;
   const R = DATA.references;
   const gauge = (s) => `<span class="gauge"><span class="tr"></span><span class="fl" style="width:${s * 10}%"></span><span class="tk" style="left:${R.opusAvg * 10}%" title="Best model average ${R.opusAvg}"></span><span class="tk ref" style="left:${R.beautyReferencesAvg * 10}%" title="Reference talks ${R.beautyReferencesAvg}"></span></span>`;
   const col = (title, sub, v, patch, act) => `<div class="cmpc"><div class="hd"><span class="t">${title}</span><span class="s">${sub}</span><div class="spacer"></div>${act || ''}</div>
@@ -845,7 +1095,7 @@ function webview() {
     <div class="sh"><button class="ib" title="Opens every action">${ic('menu', 16)}</button>
       <button class="ssel"><span class="ix">${ORDER.indexOf(id) + 1}/${ORDER.length}</span>${LABEL(id)}${ic('down', 14, 'chev')}</button><div class="spacer"></div>
       <button class="ib" title="Opens the versions of this scene (V)">${ic('history', 16)}</button>
-      <span class="split"><button class="btn">${ic('refresh', 14)}Regenerate</button><button class="btn">Haiku 5.5${ic('down', 13)}</button></span>
+      <span class="split"><button class="btn">${ic('refresh', 14)}Regenerate</button><button class="btn">${MODEL[ACTION_MODEL.redesign]}${ic('down', 13)}</button></span>
       <button class="btn pri">${ic('play', 14)}Present</button></div>
     ${stage(id, 1, L.sw, { cls: 'big', progress: true, inner: `<span class="stchip">${ic('load', 12, 'spin acc')}Chapter look · 14 s</span>` })}
     ${strip(id, 1, L.tw)}
@@ -856,7 +1106,7 @@ function webview() {
 function firstRun() {
   const models = DATA.endpoint.models;
   return `<div class="app light" style="width:1440px;height:900px">${topbar({ talk: 'Untitled talk', noPresent: true })}
-    <div class="body" style="grid-template-columns:${editorWidth(1440)}px 1fr"><div class="ed empty-ed"><div class="lines"><div class="ln cur"><span class="gut"><span class="no">1</span><span class="rl"></span><span class="mk"></span></span><span class="code"> <span class="caret" style="left:0ch"></span></span></div></div><div class="ruler"></div></div>
+    <div class="body" style="grid-template-columns:${editorWidth(1440)}px 1fr"><div class="ed empty-ed"><div class="lines"><div class="ln cur"><span class="gut"><span class="no">1</span><span class="rl"></span><span class="mk"></span></span><span class="code"><span class="icaret"></span></span></div></div><div class="ruler"></div></div>
     <div class="pv center"><div class="setup">${LOGO(30)}<h3>Connect a model</h3>
       <div class="fld"><label>Endpoint</label><div class="inp foc">${ic('plug', 14)}http://localhost:8080${esc(DATA.endpoint.base)}<span class="ok">${ic('ccheck', 14)}${models.length} models</span></div></div>
       <div class="fld"><label>API key</label><div class="inp">${ic('key', 14)}<span style="letter-spacing:2px">••••••••••••••••</span></div></div>
@@ -867,6 +1117,7 @@ function firstRun() {
 
 /* ---------- mock canvas ---------- */
 const G = 140;
+const Y5 = 3 * (900 + 2 * G) + 1080 + 2 * G, Y6 = Y5 + 900 + 2 * G, Y7 = Y6 + 900 + 2 * G;
 const FR = [
   { n: '1', chip: 'At rest', cap: 'Workspace, dark, at rest. Cursor in truetime state 2; nothing generating, so nothing extra is shown. Stage at full preview width, top-aligned; the state strip mirrors the #state blocks; the neighbouring scenes fill the rest.', w: 1440, h: 900, x: 0, y: 0, f: s1 },
   { n: '2', chip: 'Updating, problem', cap: 'Chapter 3 look changed: one scene done, two updating (top bar, gutter rail, scroll ruler). Cursor in gps: the cut-off line and the stray “-7” are marked on the stage and on their source lines.', w: 1440, h: 900, x: 1440 + G, y: 0, f: s2 },
@@ -879,6 +1130,14 @@ const FR = [
   { n: '8', chip: 'VS Code', cap: 'VS Code webview: the preview side only; the scene under the cursor and the next one are updating.', w: 720, h: 900, x: 1440 + G + 390 + G, y: 2 * (900 + 2 * G), f: webview },
   { n: '1', chip: 'At rest 1920', cap: 'Screen 1 at 1920 x 1080: the editor keeps 35 % of the width, the stage takes the full preview width, the state strip grows, and more neighbouring scenes fit.', w: 1920, h: 1080, x: 0, y: 3 * (900 + 2 * G), f: s1wide },
   { n: '1', chip: 'At rest 1100', cap: 'Screen 1 at 1100 x 800: the editor stays at its 440 px minimum; fewer, larger neighbouring scenes fill the height under the state strip.', w: 1100, h: 800, x: 1920 + G, y: 3 * (900 + 2 * G), f: s1small },
+  { n: '10', chip: 'Auto: waiting', cap: 'Automatic updates. Typing in the truetime look: the scene goes out of date (dim stage, dotted rail). Typing stopped, so the patch starts after about 2 s; the ring counts down, the chip shows its estimate.', w: 1440, h: 900, x: 0, y: Y5, f: autoWait },
+  { n: '11', chip: 'Auto: running', cap: 'The patch runs: elapsed time against the estimate, as a bar on the stage and in the chip; the old render stays until the new one lands. The cross or Esc cancels.', w: 1440, h: 900, x: 1440 + G, y: Y5, f: autoRun },
+  { n: '12', chip: 'Auto: restarted', cap: 'The user typed again during the run: that run was cancelled, and after the next 2 s pause the patch restarted on the newer source.', w: 1440, h: 900, x: 2 * (1440 + G), y: Y5, f: autoRestart },
+  { n: '13', chip: 'Limit reached', cap: 'Automatic updates stop at the daily limit (fixture: $0.50 spent). The same edit then runs nothing: scenes that need a model are dotted in the gutter, the scroll ruler and the scene row, and one Update button carries the count and total. Its list shows each change with its way, the patch model (changeable for this run) and the estimate.', w: 1440, h: 900, x: 0, y: Y6, f: onClick },
+  { n: '14', chip: 'Regenerate menu', cap: 'Regenerate opened: scope, way and model. Sonnet 5.5 is the redesign default; here Haiku 5.5 is picked for this run only, the one model with measured runs. A state is not its own unit, so State is off.', w: 1440, h: 900, x: 1440 + G, y: Y6, f: regenMenu },
+  { n: '15', chip: 'Spend', cap: 'Menu, Spend: what was spent on this talk, by scene, by kind of update and by model, each model split by kind. Versions shows the cost on each version.', w: 1440, h: 900, x: 2 * (1440 + G), y: Y6, f: spend },
+  { n: '16', chip: 'Settings', cap: 'Menu, Settings: one model per action (patch Haiku, scene redesign Sonnet, final generation Opus) with each estimate; the redesign choice is open. The daily limit for automatic updates with today\'s spend (fixture), and the endpoint.', w: 1440, h: 900, x: 0, y: Y7, f: settings },
+  { n: '17', chip: 'Final generation', cap: 'Menu, Final generation: every scene redesigned from a clean start before presenting or exporting, with Opus 5.5 by default and a model list to override it for this run.', w: 1440, h: 900, x: 1440 + G, y: Y7, f: finalGen },
   { n: '9', chip: 'First run', cap: 'First run, light: a new empty talk and no endpoint yet. The endpoint answered with its models; one is picked as default.', w: 1440, h: 900, x: 1440 + G + 390 + G + 720 + G, y: 2 * (900 + 2 * G), f: firstRun, bg: '#f4f5f7' },
 ];
 FR.forEach((F) => { if (!F.bg) F.bg = F.f === present ? '#08090b' : F.f === phone ? '#0b0c0e' : '#0f1114'; });
