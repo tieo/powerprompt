@@ -115,7 +115,7 @@ export class Store {
       good,
       errors: errorsOf(doc),
       cursor,
-      spot: locate(good, cursor),
+      spot: locate(good, cursor, source),
       results: f.fresh ? {} : results,
       versions: f.fresh ? {} : withEarlier(init.talk.versions, f.versions),
       runs: f.fresh ? [] : init.talk.runs,
@@ -254,11 +254,11 @@ export class Store {
     const need = needOf(doc, d);
     if (need.kind === 'parse-error') {
       // The last good model stays on stage; the cursor still picks the step in it.
-      this.set({ source, doc, errors, cursor, spot: locate(prev, cursor), dirty: true });
+      this.set({ source, doc, errors, cursor, spot: locate(prev, cursor, source), dirty: true });
       return;
     }
     const removed = prev.scenes.filter((s) => !doc.scenes.some((n) => n.id === s.id)).map((s) => s.id);
-    this.set({ source, doc, good: doc, errors: [], cursor, spot: locate(doc, cursor), dirty: true, problems: this.state.problems.filter((p) => !removed.includes(p.scene)) });
+    this.set({ source, doc, good: doc, errors: [], cursor, spot: locate(doc, cursor, source), dirty: true, problems: this.state.problems.filter((p) => !removed.includes(p.scene)) });
     if (removed.length) this.dispatch({ type: 'removed', ids: removed });
     if (need.kind === 'none' || !d) return;
     const stale = need.kind === 'model' ? need.stale : [];
@@ -287,7 +287,7 @@ export class Store {
   /** The cursor moved in the editor (or the selection's start). */
   cursorAt(cursor: number) {
     if (cursor === this.state.cursor) return;
-    const spot = locate(this.state.good, cursor);
+    const spot = locate(this.state.good, cursor, this.state.source);
     const same = spot?.scene === this.state.spot?.scene && spot?.step === this.state.spot?.step;
     if (!same) this.moveAt = performance.now();
     this.set(same ? { cursor } : { cursor, spot });

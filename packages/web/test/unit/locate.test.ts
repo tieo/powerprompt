@@ -20,6 +20,12 @@ describe('locate', () => {
     expect(locate(doc, source.length)).toEqual({ scene: 'end', step: 0 });
   });
 
+  it('keeps the scene on its closing line: the label after `]` belongs to the scene it closes', () => {
+    const at = source.indexOf('<y2038>');
+    expect(locate(doc, at, source)?.scene).toBe('y2038');
+    expect(locate(doc, at + '<y2038>'.length, source)?.scene).toBe('y2038');
+  });
+
   it('moves to the #state of a step and back to the same spot', () => {
     for (const s of doc.scenes)
       for (let k = 0; k < Math.max(1, s.states); k++) {

@@ -74,6 +74,15 @@ describe('layout', () => {
     expect(L.thumb).toBeGreaterThan(150);
     expect(L.tiles).toBeGreaterThanOrEqual(4);
   });
+  it('keeps the steps and a row of other scenes on screen together at every window size', () => {
+    // "states and scenes should be visible at the same time"
+    for (const [w, h] of [[1100, 700], [1440, 900], [1680, 1050], [1956, 1222], [2048, 1100], [2560, 1300], [2560, 1440], [3840, 2000]])
+      for (const steps of [1, 2, 3, 5]) {
+        const L = previewLayout(w - editorWidth(w, null) - 32, h - 45 - 16, steps, 12);
+        expect(L.tiles, `${w}x${h}, ${steps} steps`).toBeGreaterThanOrEqual(2);
+        if (steps >= 2) expect(L.thumb, `${w}x${h}, ${steps} steps`).toBeGreaterThan(0);
+      }
+  });
   it('centres the neighbours on the current scene', () => {
     const o = ['a', 'b', 'c', 'd', 'e', 'f'];
     expect(neighbours(o, 'd', 2)).toEqual(['c', 'e']);

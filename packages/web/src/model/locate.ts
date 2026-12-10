@@ -15,14 +15,20 @@ const states = (s: Scene): Element[] =>
 const lineStart = (r: Range) => r.start - (r.col - 1);
 
 /**
- * The scene holding the offset, else the next scene after it (a chapter header or a blank line belongs to what
+ * The scene holding the offset (with the rest of its closing line, given the source), else the next scene after it (a chapter header or a blank line belongs to what
  * follows), else the last scene; within it the last `#state` whose line starts at or before the offset.
  */
-export function locate(doc: Document, offset: number): Spot | null {
+export function locate(doc: Document, offset: number, source?: string): Spot | null {
   const scenes = doc.scenes;
   if (!scenes.length) return null;
+  // The rest of the scene's closing line (its label, as in `] <y2038>`) belongs to the scene.
+  const end = (s: Scene) => {
+    if (source == null) return s.range.end;
+    const nl = source.indexOf('\n', s.range.end);
+    return nl < 0 ? source.length : nl;
+  };
   const scene =
-    scenes.find((s) => offset >= lineStart(s.range) && offset <= s.range.end) ??
+    scenes.find((s) => offset >= lineStart(s.range) && offset <= end(s)) ??
     scenes.find((s) => lineStart(s.range) > offset) ??
     scenes[scenes.length - 1];
   let step = 0;

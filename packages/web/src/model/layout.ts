@@ -21,12 +21,15 @@ export function previewLayout(width: number, height: number, steps: number, othe
   const P = Math.max(0, width);
   const H = Math.max(0, height - TOOLBAR);
   const reserve = steps >= 2 ? 96 + GAP : 0;
-  const stage = Math.max(0, Math.floor(Math.min(P, ((H - reserve - 140) * 16) / 9)));
+  // One row of other scenes always stays on screen with the steps: the smallest row, tiles of at least 120 px.
+  const cols = Math.max(1, Math.min(12, others, Math.floor((P + 8) / 128)));
+  const rowMin = others ? RAIL_HEAD + Math.round((Math.floor((P - (cols - 1) * 8) / cols) * 9) / 16) + TILE_NAME : 0;
+  const stage = Math.max(0, Math.floor(Math.min(P, ((H - reserve - rowMin - GAP) * 16) / 9)));
   let left = H - Math.round((stage * 9) / 16) - GAP;
   let thumb = 0;
   if (steps >= 2) {
     const byW = (P - ARROWS - (steps - 1) * 10) / steps;
-    const th = Math.max(60, Math.min((byW * 9) / 16, left * 0.55, 220));
+    const th = Math.max(60, Math.min((byW * 9) / 16, left * 0.55, left - GAP - rowMin, 220));
     thumb = Math.floor((th * 16) / 9);
     left -= Math.round(th) + GAP;
   }

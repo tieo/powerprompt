@@ -100,6 +100,8 @@ test('a first visit with an empty talk kept in this browser opens the example; O
   await expect.poll(() => page.evaluate(() => (window as any).pp.get().source)).toBe('');
   await page.waitForTimeout(1500);
   await page.reload();
+  // The app sets window.pp once it has started; read it only after the stage is there.
+  await expect(page.getByTestId('stage')).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window as any).pp.get().name)).toBe('clocks');
   await page.getByRole('button', { name: /every action$/ }).click();
   await page.getByRole('menuitem', { name: /New talk/ }).click();
