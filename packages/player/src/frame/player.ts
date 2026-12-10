@@ -3,7 +3,8 @@
 // Every frame is a function of (scene, step, t): the scene is mounted fresh, each earlier step runs to its full
 // duration (its `after:`, or the settle time) and the next step starts, then the clock runs to t. A live next() takes
 // the same path from wherever the current step is, so a still at (scene, step, t) is the frame the live run showed at
-// t after reaching that step by next(). Previous and jump land on the same frames once their crossfade has ended.
+// t after reaching that step by next(). Previous, jump and a live move into the next scene land on the same frames
+// once their crossfade has ended.
 import type { Document, Scene } from '@powerprompt/syntax';
 import alertIcon from 'lucide-static/icons/triangle-alert.svg';
 import { duration, entryTime, isForward, makePlan, move, type Move, type Plan, type Pos } from '../core/plan.js';
@@ -56,6 +57,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000}
   width:36px;height:36px;border-radius:50%;background:#2a1a00;color:#ffb020;box-shadow:0 0 0 2px #ffb020}
 .pp-fault svg{width:20px;height:20px}
 .pp-fault[hidden]{display:none}
+:root[data-pp-move]::view-transition-group(*),:root[data-pp-move]::view-transition-old(*),
+:root[data-pp-move]::view-transition-new(*){animation-duration:var(--pp-move-ms);animation-timing-function:cubic-bezier(.2,.7,.2,1)}
 `;
 
 const FRAME_MS = 1000 / 60;
@@ -125,7 +128,7 @@ export class FramePlayer {
     this.faultEl.innerHTML = alertIcon;
     this.faultEl.hidden = true;
     d.body.append(this.viewport, this.faultEl);
-    this.clocked = new Clocked(d);
+    this.clocked = new Clocked(d, () => this.playing);
     this.vt.onError = (e, phase) => this.mount?.fail(phase, e);
     this.vt.afterEach = () => this.clocked.sync(this.vt.now);
     this.installTime();
@@ -185,6 +188,7 @@ export class FramePlayer {
     this.size = opts.size ?? { width: 1280, height: 720 };
     this.plan = makePlan(doc, opts.settleMs ?? 60000);
     this.playing = opts.playing !== false;
+    this.win.document.documentElement.style.setProperty('--pp-move-ms', `${opts.moveMs ?? 700}ms`);
     this.fit();
     for (const s of doc.scenes) {
       const r = results[s.id];
@@ -271,8 +275,8 @@ export class FramePlayer {
     const last = Math.floor(target / FRAME_MS + 1e-9);
     let k = this.frame + 1;
     if (settling) {
-      const horizon = Math.floor((E + FRAME_HORIZON_MS) / FRAME_MS);
-      for (; k <= Math.min(last, horizon); k++) this.runFrame(m, k, E);
+      const horizon = Math.min(last, Math.floor((E + FRAME_HORIZON_MS) / FRAME_MS));
+      for (; k <= horizon; k++) this.runFrame(m, (k = this.skipIdle(m, k, horizon)), E);
       if (k <= last) {
         this.runFrame(m, last, E);
         k = last + 1;
@@ -280,12 +284,20 @@ export class FramePlayer {
     } else {
       // A jump beyond MAX_FRAMES runs the last of them only; no still or live run reaches that within a step.
       if (last - k > MAX_FRAMES) k = last - MAX_FRAMES;
-      for (; k <= last; k++) this.runFrame(m, k, E);
+      for (; k <= last; k++) this.runFrame(m, (k = this.skipIdle(m, k, last)), E);
     }
     this.advanceTimers(m, target);
     this.t = t;
     m.tickCounters(t, duration(this.plan, this.pos.scene, this.pos.step));
     this.clocked.sync(this.vt.now);
+  }
+
+  /** The next grid frame from `k` on (up to `end`) where anything runs: frames with no frame callback, frame
+   *  listener or count under way, and no timer due since the last, change nothing and are passed over. */
+  private skipIdle(m: Mount, k: number, end: number): number {
+    if (this.vt.pendingFrames || !m.idleFrames) return k;
+    const due = Math.ceil(this.vt.nextDue() / FRAME_MS - 1e-9);
+    return Math.max(k, Math.min(end, due));
   }
 
   private runFrame(m: Mount, k: number, E: number) {
@@ -409,7 +421,13 @@ export class FramePlayer {
     const useView = mode === 'view' && (cross || !forward || result?.viewTransition !== false);
     const ids = mode === 'none' ? new Set<string>() : this.carried(target);
     const s0 = this.real.now();
-    if (forward) this.settle();
+    // When the move began: a timed step's due time, the input's own time, else now. Live, the new step's clock
+    // starts there, so the frames the move paints show the time since its input, as a still at that t does.
+    const begun = startAt ?? inputAt ?? s0;
+    // Live, a move into the next scene leaves the old one at once: settling it would only change the picture it
+    // fades out from (to its step's end) and cost its timers' work before the move can start. A still settles, so
+    // its frames stay a function of (scene, step, t).
+    if (forward && !(cross && this.playing)) this.settle();
     const settleMs = this.real.now() - s0;
 
     let workMs = 0;
@@ -419,8 +437,9 @@ export class FramePlayer {
       else if (forward && cross) this.attach(this.newMount(target.scene), target.scene);
       else this.replay(target, 0);
       if (useView) this.nameCarried(ids);
-      // A timed step starts at the real moment its predecessor ran out, so time is neither lost nor gained.
-      const tStart = startAt == null ? 0 : Math.max(0, this.real.now() - startAt);
+      // A timed step starts at the real moment its predecessor ran out, a live move at its input, so time is
+      // neither lost nor gained.
+      const tStart = this.playing ? Math.max(0, this.real.now() - begun) : 0;
       this.wallAnchor = this.real.now();
       this.tAnchor = tStart;
       this.clocked.viewTransitionAt = this.vt.now;
@@ -431,16 +450,28 @@ export class FramePlayer {
 
     if (useView) {
       this.nameCarried(ids);
+      // A move to another scene, back or by a jump takes the move's duration and easing; a step forward keeps the
+      // scene's own.
+      const root = this.win.document.documentElement;
+      if (cross || !forward) root.dataset.ppMove = '';
+      else delete root.dataset.ppMove;
       const tr = (this.win.document as unknown as { startViewTransition(cb: () => void): ViewTransition }).startViewTransition(update);
       this.transition = tr;
       tr.ready.then(
-        () => this.clocked.sync(this.vt.now),
+        () => {
+          this.clocked.sync(this.vt.now);
+          if (this.transition !== tr || !this.playing) return;
+          this.syncTime();
+          this.clocked.align(entryTime(this.plan, this.pos.scene, this.pos.step) + this.t);
+        },
         (e: unknown) => this.mount && this.sink.warning({ kind: 'view-transition-skipped', scene: this.mount.scene.id, detail: String((e as Error)?.message ?? e) }),
       );
       tr.finished
         .catch(() => {})
         .finally(() => {
-          if (this.transition === tr) this.transition = null;
+          if (this.transition !== tr) return;
+          this.transition = null;
+          delete root.dataset.ppMove;
         });
       await tr.updateCallbackDone.catch(() => {});
     } else {

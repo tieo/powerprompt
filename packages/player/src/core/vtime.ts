@@ -60,6 +60,13 @@ export class VirtualTime {
     return this.frames.size;
   }
 
+  /** When the earliest timer is due, or Infinity. */
+  nextDue(): number {
+    let due = Infinity;
+    for (const t of this.timers.values()) if (t.due < due) due = t.due;
+    return due;
+  }
+
   private earliest(until: number): Timer | null {
     let best: Timer | null = null;
     for (const t of this.timers.values())

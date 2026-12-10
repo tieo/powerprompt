@@ -12,6 +12,10 @@ terms:
   patch: a model edits the scene's current code from the source diff
   redesign: a model designs the scene from scratch
   final generation: a clean redesign of every scene, before export or present
+  scene-move: the stage moving to another scene, from the editor cursor, a click or key past a scene's last step,
+    or present mode: elements under one label in both scenes morph from their old box to the new one, the rest
+    crossfades, over 700 ms; the first changed frame is painted within 100 ms of the input and frames in between
+    show the move, also while the page around the stage is busy
 
 storage:
   talk: a folder holding <name>.typ and .powerprompt/ (one JSON per scene version, settings, spend);
@@ -54,7 +58,8 @@ screens:
         within 100 ms; a change that needs a model marks its scenes stale at once and starts their
         update 2 s after typing stops (when automatic updates are on and under the limit)
       type again in a scene that is updating: its run is cancelled and restarts 2 s after typing stops
-      move cursor: the stage shows the scene and step under the cursor within 100 ms, no model call
+      move cursor: the stage shows the scene and step under the cursor within 100 ms, no model call; a move to
+        another scene animates (scene-move)
       select text in editor: selection only; the stage follows the selection's start
       paste in editor: as typing
       Ctrl+S: writes the talk to its folder now and links it (see folder-link); with no folder yet, asks for one;
@@ -64,7 +69,7 @@ screens:
       Alt+O: opens the overview
       Ctrl+Enter: Present from the current scene and step
       Esc in editor: nothing, on purpose
-      click stage: next step
+      click stage: next step; past the last step, the next scene, animated (scene-move)
       click step thumbnail: the stage shows that step, the cursor moves to its #state
       click neighbouring scene: the stage shows it, the cursor moves to its #scene line
       wheel on stage: nothing, on purpose
@@ -171,7 +176,8 @@ screens:
   present:
     frames: [7]
     inputs:
-      right, space, click, page down, a presenter remote: next step; left, page up: previous
+      right, space, click, page down, a presenter remote: next step; left, page up: previous; a move to another
+        scene animates (scene-move)
       Esc: back to the workspace on the scene and step shown
       F: fullscreen toggle
 

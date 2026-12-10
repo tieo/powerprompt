@@ -39,6 +39,9 @@ export interface PlayerOptions {
   transition?: TransitionMode;
   /** Duration of the FLIP hand-over in ms. Default 400. */
   flipMs?: number;
+  /** Duration of a view-transition move to another scene, back or by a jump, in ms: carried elements morph, the rest
+   *  crossfades. Default 700. */
+  moveMs?: number;
   /** Whether the clock runs from the start. Default true. */
   playing?: boolean;
   /** A URL serving `frameHtml()`; the frame loads from there in place of srcdoc. */

@@ -8,7 +8,7 @@ export type Command =
   | { cmd: 'prev' }
   | { cmd: 'first' }
   | { cmd: 'last' }
-  | { cmd: 'go'; scene: number | string; step: number }
+  | { cmd: 'go'; scene: number | string; step: number; at?: number }
   | { cmd: 'play' }
   | { cmd: 'pause' }
   | { cmd: 'seek'; t: number }

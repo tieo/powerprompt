@@ -38,7 +38,9 @@ export interface Player {
   prev(): Promise<Position>;
   first(): Promise<Position>;
   last(): Promise<Position>;
-  go(scene: string | number, step?: number): Promise<Position>;
+  /** `at`: when the input that asked for the move happened, as `performance.timeOrigin + performance.now()`; live,
+   *  the move's clock starts there. */
+  go(scene: string | number, step?: number, at?: number): Promise<Position>;
   play(): Promise<Position>;
   pause(): Promise<Position>;
   /** Shows the current step at t ms on the paused clock. */
@@ -91,6 +93,7 @@ export function createPlayer(container: HTMLElement, options: PlayerOptions): Pl
   const pending = new Map<number, { resolve(v: unknown): void; reject(e: Error): void }>();
   const handlers: { [K in keyof PlayerEvents]: Handler<K>[] } = { state: [], fault: [], warning: [] };
   let booted!: () => void;
+  let isBooted = false;
   const boot = new Promise<void>((r) => (booted = r));
 
   const onMessage = (ev: MessageEvent) => {
@@ -98,8 +101,10 @@ export function createPlayer(container: HTMLElement, options: PlayerOptions): Pl
     const m = ev.data as FromFrame;
     if (!m || m.ch !== CH) return;
     if ('event' in m) {
-      if (m.event === 'boot') booted();
-      else for (const fn of handlers[m.event] as ((d: unknown) => void)[]) fn(m.data);
+      if (m.event === 'boot') {
+        isBooted = true;
+        booted();
+      } else for (const fn of handlers[m.event] as ((d: unknown) => void)[]) fn(m.data);
     } else if ('reply' in m) {
       const p = pending.get(m.reply);
       if (!p) return;
@@ -110,15 +115,17 @@ export function createPlayer(container: HTMLElement, options: PlayerOptions): Pl
   };
   win.addEventListener('message', onMessage);
 
-  const send = <T>(c: Command): Promise<T> =>
-    boot.then(
-      () =>
-        new Promise<T>((resolve, reject) => {
-          const rid = nextId++;
-          pending.set(rid, { resolve: resolve as (v: unknown) => void, reject });
-          frame.contentWindow!.postMessage({ ...c, ch: CH, rid }, '*');
-        }),
-    );
+  const post = <T>(c: Command) =>
+    new Promise<T>((resolve, reject) => {
+      const rid = nextId++;
+      // A frame removed by destroy() has no window; the command fails as every pending one did.
+      if (!frame.contentWindow) return reject(new Error('player destroyed'));
+      pending.set(rid, { resolve: resolve as (v: unknown) => void, reject });
+      frame.contentWindow.postMessage({ ...c, ch: CH, rid }, '*');
+    });
+  // Once the frame has booted a command leaves at once, in the caller's task: a microtask later it would wait behind
+  // whatever the host queued meanwhile, such as a render of the page around the frame.
+  const send = <T>(c: Command): Promise<T> => (isBooted ? post<T>(c) : boot.then(() => post<T>(c)));
 
   const { keys, frameUrl: _frameUrl, ...frameOptions } = options;
   const onKey = (ev: KeyboardEvent) => {
@@ -141,7 +148,7 @@ export function createPlayer(container: HTMLElement, options: PlayerOptions): Pl
     prev: () => send({ cmd: 'prev' }),
     first: () => send({ cmd: 'first' }),
     last: () => send({ cmd: 'last' }),
-    go: (scene, step = 0) => send({ cmd: 'go', scene, step }),
+    go: (scene, step = 0, at) => send({ cmd: 'go', scene, step, at }),
     play: () => send({ cmd: 'play' }),
     pause: () => send({ cmd: 'pause' }),
     seek: (t) => send({ cmd: 'seek', t }),

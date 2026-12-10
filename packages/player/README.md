@@ -62,8 +62,13 @@ Every frame is a function of (scene, step, t). The frame gives scene code the pl
 browser's: `setTimeout`, `setInterval`, `requestAnimationFrame`, `performance.now`, `Date` and `Math.random` (seeded
 per scene) all run on it, and every CSS animation, transition, Web Animation and view transition is paused and set
 from it. Moving past a step runs it to its full duration first (its `after:`, else `settleMs`), so a still of
-(scene, step, t) shows the frame the live run showed at t after reaching that step with next. Previous and jump land
-on the same frames once their crossfade ended.
+(scene, step, t) shows the frame the live run showed at t after reaching that step with next. Previous, jump and a
+live move into the next scene land on the same frames once their crossfade ended: live, the old scene fades out from
+the frame on screen, not settled first.
+
+A move to another scene, back or by a jump is a view transition of `moveMs` (default 700 ms): an element under one
+label in both scenes morphs from its old box to its new one, the rest crossfades. Live, its clock starts at the
+input, and its animations run on the compositor, so they keep moving while the main thread is busy.
 
 A state advances by itself after its duration, `#state(after: "2s")` in the source, which the parser hands over in
 ms.

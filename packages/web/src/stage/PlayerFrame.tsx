@@ -20,6 +20,14 @@ export const setFrameUrl = (url: string | undefined) => {
 /** How far into a step a still is taken: entrances have ended, counts have landed. */
 export const SETTLED_MS = 4000;
 
+/** How long the stage's move to another scene takes. */
+export const MOVE_MS = 700;
+
+/** When thumbnails follow a move: after the stage's move has played. Building their players shares the main
+ *  thread with the stage's frame (browsers keep sandboxed frames of one site in process), so building them at once
+ *  held the move's first frames back by 100 to 250 ms. */
+export const THUMBS_AFTER_MS = MOVE_MS + 100;
+
 export function usePlayer(
   doc: Document,
   results: Record<string, SceneResult>,
@@ -42,6 +50,7 @@ export function usePlayer(
       libs: libsFor(f.results),
       keys: false,
       playing: f.playing,
+      moveMs: MOVE_MS,
       start: f.start ?? undefined,
       frameUrl: FRAME_URL,
     });

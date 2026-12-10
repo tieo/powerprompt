@@ -13,6 +13,10 @@ import { StageSync } from './sync';
 
 const W = 1280;
 
+/** Runs `fn` once the main thread is idle, within 300 ms. */
+const whenIdle = (fn: () => void) =>
+  typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 300 }) : setTimeout(fn, 0);
+
 /**
  * A player that shows the spot under the cursor, live: words arrive through the player's update path, moves
  * through go, and a click or key in the frame moves the cursor to where the player went.
@@ -23,24 +27,54 @@ export function useLive(store: Store) {
   const spot = useApp(store, (s) => s.spot);
   const sync = useRef<StageSync | null>(null);
   const sent = useRef({ doc: good, results });
+  /** When the store's subscription last handed a move to the player. */
+  const askedAt = useRef(0);
+  /** The spot the player moved to by itself, for the cursor to follow. */
+  const follow = useRef<{ scene: string; step: number } | null>(null);
+  const followPlayer = () => {
+    const to = follow.current;
+    follow.current = null;
+    if (!to) return;
+    store.goTo(to);
+    // Where the cursor cannot follow (a model the player has not taken yet), the player goes back to the cursor.
+    void sync.current?.show(store.get().spot);
+    // A click gave the frame focus; keys belong to the stage around it, which handles them for the workspace.
+    if (document.activeElement?.tagName === 'IFRAME') host.current?.closest<HTMLElement>('[tabindex]')?.focus();
+  };
   const onState = (e: StateEvent) => {
     // The player's own split of a move: running the old step to its end, and applying the new one.
     const cost = e as StateEvent & { settleMs?: number; workMs?: number };
     if (e.cause === 'api' && cost.settleMs != null) store.metrics.moveCost.push({ settle: cost.settleMs, work: cost.workMs ?? 0 });
     if (e.cause === 'api' || e.cause === 'load') return;
     sync.current?.moved({ scene: e.scene, step: e.step });
-    store.goTo({ scene: e.scene, step: e.step });
-    // Where the cursor cannot follow (a model the player has not taken yet), the player goes back to the cursor.
-    void sync.current?.show(store.get().spot);
-    // A click gave the frame focus; keys belong to the stage around it, which handles them for the workspace.
-    if (document.activeElement?.tagName === 'IFRAME') host.current?.closest<HTMLElement>('[tabindex]')?.focus();
+    // The cursor follows when the main thread is idle: the frame shares it, and the page's render of the new spot
+    // (30 ms and more) would otherwise hold back the first frames of the move the player just started.
+    const first = !follow.current;
+    follow.current = { scene: e.scene, step: e.step };
+    if (first) whenIdle(followPlayer);
   };
   const { host, player } = usePlayer(good, results, spot, { playing: true, onState });
   useEffect(() => {
     if (!player) return;
     const s = (sync.current = new StageSync(player));
     s.moved(store.get().spot ?? { scene: '', step: 0 });
-    return () => s.reset();
+    // A move goes to the player the moment the store takes it, before React renders the page around it: the frame
+    // shares the page's main thread in browsers that keep sandboxed frames in process, so that render would come
+    // first. A new model goes in through the effect below, which moves after it.
+    let last = store.get().spot;
+    const off = store.subscribe(() => {
+      const st = store.get();
+      if (st.spot === last) return;
+      last = st.spot;
+      if (st.good !== sent.current.doc || st.results !== sent.current.results) return;
+      askedAt.current = performance.now();
+      // The move's clock starts at this input, which runs the store's listeners in its own task.
+      void s.show(st.spot, performance.timeOrigin + askedAt.current);
+    });
+    return () => {
+      off();
+      s.reset();
+    };
   }, [player, store]);
   useEffect(() => {
     const s = sync.current;
@@ -59,7 +93,7 @@ export function useLive(store: Store) {
       }
       // The cursor may have moved while the model went in; the spot to show is the one wanted now.
       const moved = !docChanged && !resultsChanged && store.moveAt > 0;
-      const asked = performance.now();
+      const asked = moved && askedAt.current >= store.moveAt ? askedAt.current : performance.now();
       await s.show(store.get().spot);
       if (moved) {
         // From the cursor move to the player standing on the new step, split at the moment the stage asked the player.

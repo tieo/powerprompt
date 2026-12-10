@@ -5,14 +5,16 @@ import type { Document } from '@powerprompt/syntax';
 import { sameSpot, type Spot } from '../model/locate';
 
 export interface Movable {
-  go(scene: string, step: number): Promise<{ scene: string; step: number }>;
+  go(scene: string, step: number, at?: number): Promise<{ scene: string; step: number }>;
   update(doc: Document): Promise<unknown>;
 }
 
 export class StageSync {
   private target: Spot | null = null;
+  /** When the input that asked for the target happened (performance.timeOrigin + performance.now()). */
+  private targetAt: number | undefined;
   private shown: Spot | null = null;
-  private moving = false;
+  private running: Promise<void> | null = null;
   private gen = 0;
 
   constructor(private player: Movable) {}
@@ -27,9 +29,16 @@ export class StageSync {
     return this.player.update(doc);
   }
 
-  show(spot: Spot | null): Promise<void> {
+  /** Resolves once the player stands on the spot wanted last, or gave up on it. */
+  show(spot: Spot | null, at?: number): Promise<void> {
+    if (spot !== this.target) this.targetAt = at;
     this.target = spot;
-    return this.pump();
+    if (this.running) return this.running;
+    const p: Promise<void> = this.pump().finally(() => {
+      if (this.running === p) this.running = null;
+    });
+    this.running = p;
+    return p;
   }
 
   /** The player moved by itself (a click on the stage, a timed step). */
@@ -38,32 +47,27 @@ export class StageSync {
   }
 
   private async pump(): Promise<void> {
-    if (this.moving) return;
-    this.moving = true;
     const gen = ++this.gen;
-    try {
-      while (this.target && !sameSpot(this.shown, this.target) && gen === this.gen) {
-        const want = this.target;
-        let got: Spot;
-        try {
-          got = await this.player.go(want.scene, want.step);
-        } catch (e) {
-          console.error('stage move failed', want, e);
-          return;
-        }
-        this.shown = { scene: got.scene, step: got.step };
-        // The player could not land there (a scene without a result yet, a step count it clamps): stop asking.
-        if (!sameSpot(this.shown, want) && sameSpot(this.target, want)) return;
+    while (this.target && !sameSpot(this.shown, this.target) && gen === this.gen) {
+      const want = this.target;
+      let got: Spot;
+      try {
+        got = await this.player.go(want.scene, want.step, this.targetAt);
+      } catch (e) {
+        console.error('stage move failed', want, e);
+        return;
       }
-    } finally {
-      if (gen === this.gen) this.moving = false;
+      if (gen !== this.gen) return;
+      this.shown = { scene: got.scene, step: got.step };
+      // The player could not land there (a scene without a result yet, a step count it clamps): stop asking.
+      if (!sameSpot(this.shown, want) && sameSpot(this.target, want)) return;
     }
   }
 
   /** Drops what is in flight, for a new player. */
   reset() {
     this.gen++;
-    this.moving = false;
+    this.running = null;
     this.shown = null;
   }
 }

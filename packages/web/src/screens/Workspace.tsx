@@ -4,6 +4,7 @@ import { Editor } from '../editor/Editor';
 import { useApp, type Store } from '../app/store';
 import { GAP, previewLayout } from '../model/layout';
 import { editorWidth } from '../model/settings';
+import { THUMBS_AFTER_MS } from '../stage/PlayerFrame';
 import { Rail } from '../stage/Rail';
 import { Stage } from '../stage/Stage';
 import { Strip } from '../stage/Strip';
@@ -37,7 +38,7 @@ export function useBox<T extends HTMLElement>() {
 }
 
 /** The value after it has held still for `ms`: thumbnails follow typing without refilling on every key. */
-function useSettled<T>(v: T, ms: number): T {
+export function useSettled<T>(v: T, ms: number): T {
   const [s, setS] = useState(v);
   useEffect(() => {
     const t = setTimeout(() => setS(v), ms);
@@ -114,6 +115,11 @@ function Preview({ store }: { store: Store }) {
   const thumbsDoc = useSettled(good, 300);
   const thumbsResults = useSettled(results, 300);
   const scene = good.scenes.find((s) => s.id === spot?.scene);
+  // The steps and the scenes around follow a move to another scene once the stage's move has played; until then
+  // they show the scene before it, dimmed and out of reach.
+  const settledScene = useSettled(scene?.id, THUMBS_AFTER_MS);
+  const thumbScene = settledScene && thumbsDoc.scenes.some((s) => s.id === settledScene) ? settledScene : scene?.id;
+  const behind = thumbScene !== scene?.id;
   const L = paneLayout(box, scene?.states ?? 0, good.scenes.length - 1);
   // The host's models (VS Code) stand where the endpoint form goes: words preview while they are listed or missing.
   const models = access ? access.state === 'ready' : !!endpoint;
@@ -129,9 +135,9 @@ function Preview({ store }: { store: Store }) {
         <>
           <Toolbar store={store} />
           <Stage store={store} width={L.stage} />
-          <Strip store={store} doc={thumbsDoc} results={thumbsResults} scene={scene.id} width={L.thumb} />
+          <Strip store={store} doc={thumbsDoc} results={thumbsResults} scene={thumbScene!} width={L.thumb} behind={behind} />
           {models ? (
-            <Rail store={store} doc={thumbsDoc} results={thumbsResults} scene={scene.id} count={L.tiles} width={L.tile} />
+            <Rail store={store} doc={thumbsDoc} results={thumbsResults} scene={thumbScene!} count={L.tiles} width={L.tile} behind={behind} />
           ) : access ? (
             <HostModelsState store={store} />
           ) : (

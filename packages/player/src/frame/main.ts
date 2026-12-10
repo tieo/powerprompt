@@ -36,6 +36,8 @@ async function run(m: ToFrame): Promise<unknown> {
       return player.input(
         { type: 'go', scene: typeof m.scene === 'number' ? m.scene : sceneIndex(m.scene), step: m.step },
         'api',
+        // The host's input time on this frame's clock: both count from the same epoch at different origins.
+        typeof m.at === 'number' ? Math.min(realNow(), m.at - performance.timeOrigin) : undefined,
       );
     case 'play':
       return player.play();

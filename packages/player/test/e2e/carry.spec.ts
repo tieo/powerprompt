@@ -74,3 +74,37 @@ test('smoke fixtures carried across two scenes by their shared label', async ({ 
   expect(groups.some((g) => /::view-transition-group\(pp-staaten-/.test(g!))).toBe(true);
   await expectSound(page);
 });
+
+test('a move to another scene morphs over moveMs; live, its animations run on the compositor, paused they keep the clock', async ({ page }) => {
+  await start(page, { doc, results, transition: 'view', moveMs: 700 });
+  await call(page, 'next');
+  const vt = () =>
+    frameOf(page).evaluate(() =>
+      document
+        .getAnimations()
+        .filter((a) => (a.effect as KeyframeEffect).pseudoElement?.startsWith('::view-transition-group'))
+        .map((a) => ({ name: (a.effect as KeyframeEffect).pseudoElement, state: a.playState, ms: a.effect!.getTiming().duration })),
+    );
+  await expect.poll(async () => (await vt()).length).toBeGreaterThan(0);
+  const live = await vt();
+  expect(live.some((a) => /pp-hero-/.test(a.name!))).toBe(true);
+  for (const a of live) expect(a).toMatchObject({ state: 'running', ms: 700 });
+  await call(page, 'pause');
+  const paused = await vt();
+  // Paused within the 700 ms the move takes: still on screen, now on the player's clock.
+  expect(paused.length).toBeGreaterThan(0);
+  for (const a of paused) expect(a.state).toBe('paused');
+});
+
+test('a step forward within a scene keeps the default view-transition duration', async ({ page }) => {
+  await start(page, { doc, results, transition: 'view', playing: false, moveMs: 700 });
+  await call(page, 'still', 1, 1, 50);
+  const ms = await frameOf(page).evaluate(() =>
+    document
+      .getAnimations()
+      .filter((a) => (a.effect as KeyframeEffect).pseudoElement?.startsWith('::view-transition-group'))
+      .map((a) => a.effect!.getTiming().duration),
+  );
+  expect(ms.length).toBeGreaterThan(0);
+  for (const d of ms) expect(d).not.toBe(700);
+});

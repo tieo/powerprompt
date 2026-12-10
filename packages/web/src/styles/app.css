@@ -203,6 +203,7 @@ button { font: inherit; color: inherit; }
 .strip .th.on .stg { box-shadow: 0 0 0 2px var(--acc); }
 .strip .th .n { position: absolute; left: 5px; bottom: 5px; min-width: 18px; height: 18px; border-radius: 4px; background: rgba(10, 12, 14, .8); color: #e3e6ea; font: 600 11px/18px var(--mono); text-align: center; }
 .strip .th .dot { position: absolute; right: 5px; top: 5px; width: 9px; height: 9px; border-radius: 50%; background: #f2b53a; box-shadow: 0 0 0 2px rgba(10, 12, 14, .8); }
+.strip[aria-busy], .rail[aria-busy], .nextstill[aria-busy] .stg { opacity: .4; transition: opacity .15s; }
 .rail { width: 100%; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
 .rail .rh { display: flex; align-items: center; gap: 8px; height: 16px; font-size: 12px; color: var(--muted); }
 .rail .rh .ln2 { flex: 1; height: 1px; background: var(--line); }

@@ -8,7 +8,7 @@ import { Badge } from './Badge';
 import { Still } from './PlayerFrame';
 
 /** The scenes around the one on stage (it is left out, since the stage shows it), each on its last step. */
-export function Rail({ store, doc, results, scene, count, width }: { store: Store; doc: Document; results: Record<string, SceneResult>; scene: string; count: number; width: number }) {
+export function Rail({ store, doc, results, scene, count, width, behind = false }: { store: Store; doc: Document; results: Record<string, SceneResult>; scene: string; count: number; width: number; behind?: boolean }) {
   const updates = useApp(store, (s) => s.updates);
   const problems = useApp(store, (s) => s.problems);
   const order = doc.scenes.map((s) => s.id);
@@ -16,7 +16,7 @@ export function Rail({ store, doc, results, scene, count, width }: { store: Stor
   const k = order.indexOf(scene);
   if (!ids.length) return null;
   return (
-    <div className="rail" data-testid="neighbours">
+    <div className="rail" data-testid="neighbours" aria-busy={behind || undefined} inert={behind}>
       <div className="rh">
         <span>Scenes</span>
         <span className="ln2" />

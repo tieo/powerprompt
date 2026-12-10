@@ -135,6 +135,16 @@ export class Mount {
     this.filling = false;
   }
 
+  /** Whether a frame does nothing here: no frame listener, and no count of the current step under way. */
+  get idleFrames(): boolean {
+    if (this.listeners.frame?.length) return false;
+    for (const s of this.slots.values()) {
+      const c = this.counters.get(s.id);
+      if (c && c.step === this.step && s.progress < 1) return false;
+    }
+    return true;
+  }
+
   /** Sets every count of the current step to `t` ms into a step lasting `stateMs`; at the end each shows its words. */
   tickCounters(t: number, stateMs: number) {
     let refilled = false;
