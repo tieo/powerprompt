@@ -50,8 +50,8 @@ test('move cursor: the stage shows the scene and step under it within 100 ms @ti
   await open(page, { fixture: '', line: '150' });
   await cursorTo(page, 150);
   expect(await spot(page)).toEqual({ scene: 'truetime', step: 0 });
-  // Line 152 wraps, so the fifth press lands on line 154, the second #state.
-  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown');
+  // Down to line 154, the second #state; how many presses that takes depends on where the host's font wraps line 152.
+  for (let i = 0; i < 8 && (await cursorLine(page)) < 154; i++) await page.keyboard.press('ArrowDown');
   expect(await cursorLine(page)).toBe(154);
   await expect(page.getByTestId('stage')).toHaveAttribute('aria-label', 'Scene truetime, step 2');
   await expect(page.locator('.strip .th.on')).toHaveAccessibleName('Step 2');
