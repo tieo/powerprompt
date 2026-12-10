@@ -7,21 +7,16 @@
 //   node test/browser.mjs <job> --build ...         any job after building first
 // Each other job needs `pnpm build` first; NODE_PATH and PLAYWRIGHT_BROWSERS_PATH already set are kept.
 import { spawnSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-// Playwright and its browsers from one nixpkgs, since the browsers' revision must be the one @playwright/test
-// expects: both already in the store, else both built from the repository's pinned nixpkgs (a host may lack them,
-// or a garbage collection may have taken one).
+// Playwright and its browsers from the repository's pinned nixpkgs, so the browsers' revision is always the one
+// @playwright/test expects; once built, nix answers from the store at once. Scanning /nix/store instead paired
+// whichever copies of each a host happened to hold, sorted by hash.
 function playwright() {
-  const find = (re) => readdirSync('/nix/store').filter((n) => re.test(n) && !n.endsWith('.drv')).sort().pop();
-  const test = find(/-playwright-test-[\d.]+$/);
-  const browsers = find(/-playwright-browsers$/);
-  if (test && browsers) return { test: join('/nix/store', test), browsers: join('/nix/store', browsers) };
   const r = spawnSync('nix', ['build', '--no-link', '--print-out-paths', '--inputs-from', join(here, '../../..'), 'nixpkgs#playwright-test', 'nixpkgs#playwright-driver.browsers'], { encoding: 'utf8' });
-  if (r.status !== 0) throw new Error(`playwright not in /nix/store and nix build failed: ${r.stderr.slice(-300)}`);
+  if (r.status !== 0) throw new Error(`nix build of playwright failed: ${r.stderr.slice(-300)}`);
   const [t, b] = r.stdout.trim().split('\n');
   return { test: t, browsers: b };
 }

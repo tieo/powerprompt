@@ -140,7 +140,7 @@ function Column({ title, v, doc, scene, step, results, action }: { title: string
     <div className="cmpc">
       <div className="hd">
         <span className="t">{title}</span>
-        <span className="s">{new Date(v.at).toLocaleString()}</span>
+        <span className="s">{new Date(v.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</span>
         <div className="spacer" />
         {action}
       </div>
