@@ -230,7 +230,6 @@ function Chart({ vs, sel, cur, onPick }: { vs: Version[]; sel: number | null; cu
         <text x={l + 6} y={sy(REFS.best) - 6} className="ct">
           best model average {REFS.best}
         </text>
-        <polyline points={pts.map((p) => `${lx(p.v.costUsd!)},${sy(p.v.score!)}`).join(' ')} className="cpath" />
         {pts.map((p) => (
           <g key={p.i} onClick={() => p.i !== cur && onPick(p.i)} className={p.i === cur ? '' : 'pick'}>
             <circle cx={lx(p.v.costUsd!)} cy={sy(p.v.score!)} r={p.i === sel ? 7 : 5} className={`cown${p.i === sel ? ' con' : ''}`} />
