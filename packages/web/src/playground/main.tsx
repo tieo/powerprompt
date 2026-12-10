@@ -39,10 +39,11 @@ interface Entry {
   show: (s: Store) => ReactNode;
 }
 
-function makeStore(s: Setup): Store {
+function makeStore(s: Setup, theme: 'dark' | 'light'): Store {
   const f = { ...fixtureOf(s.fixture ?? []), ...s.extra };
   if (s.cursorLine) f.cursorLine = s.cursorLine;
   const store = new Store({ talk: EXAMPLE, fixture: f, storage: null });
+  store.setSettings({ theme });
   if (s.generator) store.generator = fakeGenerator(s.generator === 'fail' ? { ms: 3000, fail: '429 Too Many Requests: rate limit reached for requests' } : { ms: 12_000 });
   if (s.edit) store.edit(s.edit(store.get().source), store.get().cursor);
   if (s.screen) store.show(s.screen);
@@ -136,8 +137,8 @@ function RailBox({ store, count, width }: { store: Store; count: number; width: 
   return <div className="pv" style={{ paddingTop: 16 }}>{spot && <Rail store={store} doc={doc} results={results} scene={spot.scene} count={count} width={width} />}</div>;
 }
 
-function Frame({ e }: { e: Entry }) {
-  const store = useMemo(() => makeStore(e.setup), [e]);
+function Frame({ e, theme }: { e: Entry; theme: 'dark' | 'light' }) {
+  const store = useMemo(() => makeStore(e.setup, theme), [e, theme]);
   useEffect(() => () => store.destroy(), [store]);
   const ref = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
@@ -187,7 +188,7 @@ function Playground() {
       </nav>
       <main className="pg-main" key={group}>
         {(GROUPS[group] ?? []).map((e) => (
-          <Frame key={e.name} e={e} />
+          <Frame key={e.name} e={e} theme={theme} />
         ))}
       </main>
     </div>

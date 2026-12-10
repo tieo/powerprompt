@@ -34,6 +34,7 @@ test('arrow keys move the highlight, Enter runs the action and closes', async ({
   await expect(page.getByRole('menuitem', { name: /Theme/ })).toHaveAttribute('data-focused', 'true');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('menu')).toHaveCount(0);
+  // The tests run in the dark scheme, so Theme switches to light.
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
 

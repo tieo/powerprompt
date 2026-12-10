@@ -35,7 +35,7 @@ export const TopBar = forwardRef<HTMLButtonElement, { store: Store; present?: bo
         <Tip text="Presents from this step (Ctrl Enter)">
           <Button className="btn pri" isDisabled={!hasScenes} onPress={() => store.show('present')}>
             <Play size={14} aria-hidden />
-            Present
+            <span className="lbl">Present</span>
           </Button>
         </Tip>
       )}
@@ -53,7 +53,7 @@ export function Activity({ store }: { store: Store }) {
     <Tip text="Shows every scene with its update">
       <Button className="act" onPress={() => store.show('overview')} data-testid="activity">
         <LoaderCircle size={14} className="spin" aria-hidden />
-        <span>{updates.cause || 'Updating'}</span>
+        <span className="cause">{updates.cause || 'Updating'}</span>
         <span className="segs" aria-hidden>
           {r.ids.map((id) => {
             const p = updates.scenes[id].phase;

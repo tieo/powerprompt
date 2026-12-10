@@ -5,6 +5,7 @@ import { Menu, type Actions } from '../chrome/Menu';
 import { TopBar } from '../chrome/TopBar';
 import { byKeys, keyOf, type ActionId } from '../model/actions';
 import { money } from '../model/format';
+import { shownTheme } from '../model/settings';
 import { Overview } from '../screens/Overview';
 import { Present } from '../screens/Present';
 import { Settings } from '../screens/Settings';
@@ -14,8 +15,16 @@ import type { Talks } from './talk';
 
 /** What each action does, whether it can run now, and the value the menu shows beside it. */
 export function useActions(store: Store, talks: Talks | null): Actions {
-  const s = useApp(store, (x) => x);
+  // Only what the actions depend on; the cursor and the text change on every key and need no new action list.
+  const good = useApp(store, (x) => x.good);
+  const spot = useApp(store, (x) => x.spot);
+  const updates = useApp(store, (x) => x.updates);
+  const problems = useApp(store, (x) => x.problems);
+  const settings = useApp(store, (x) => x.settings);
+  const spend = useApp(store, (x) => x.spend);
+  const screen = useApp(store, (x) => x.screen);
   return useMemo(() => {
+    const s = { good, spot, updates, problems, settings, spend, screen };
     const has = s.good.scenes.length > 0;
     const running = Object.values(s.updates.scenes).some((u) => u.phase === 'running' || (u.phase === 'stale' && u.due != null));
     const canRun = !!store.generator && !!s.settings.endpoint;
@@ -55,14 +64,14 @@ export function useActions(store: Store, talks: Talks | null): Actions {
       help: null,
     };
     const value = (id: ActionId): string | null => {
-      if (id === 'theme') return s.settings.theme === 'dark' ? 'Dark' : 'Light';
+      if (id === 'theme') return shownTheme(s.settings.theme, matchMedia('(prefers-color-scheme: dark)').matches) === 'dark' ? 'Dark' : 'Light';
       if (id === 'endpoint') return s.settings.endpoint || 'none';
       if (id === 'auto-updates') return s.settings.auto ? `${money(s.settings.dailyLimitUsd)} a day` : 'off';
       if (id === 'spend') return money(s.spend.usd);
       return null;
     };
     return { run: (id) => run[id]?.(), enabled: (id) => !!run[id], value };
-  }, [s, store, talks]);
+  }, [good, spot, updates, problems, settings, spend, screen, store, talks]);
 }
 
 export function App({ store, talks }: { store: Store; talks: Talks | null }) {
@@ -74,7 +83,8 @@ export function App({ store, talks }: { store: Store; talks: Talks | null }) {
   const [dropping, setDropping] = useState(false);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
+    if (theme === 'system') delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = theme;
   }, [theme]);
 
   // Shortcuts of the menu, anywhere; keys the editor or an open dialog took for themselves come in prevented.

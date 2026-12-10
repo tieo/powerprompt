@@ -37,7 +37,8 @@ export const Present = memo(function Present({ store }: { store: Store }) {
   const k = doc.scenes.indexOf(scene);
   const next = stepFrom(doc, spot, 1);
   const notes = scene.elements.filter((e) => e.kind === 'notes').map((e) => e.words?.plain ?? '').join('\n\n');
-  const w = Math.max(0, Math.min(main.width, ((main.height - 24) * 16) / 9));
+  // The column's box less its padding (24 px left and top).
+  const w = Math.max(0, Math.min(main.width - 24, ((main.height - 24) * 16) / 9));
   const elapsed = Math.floor((now - started) / 1000);
   return (
     <div className="pres" data-testid="present" tabIndex={-1}>

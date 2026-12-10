@@ -2,7 +2,8 @@
 // updates with their daily limit, the theme and the editor's width.
 
 export type Action = 'patch' | 'redesign' | 'final';
-export type Theme = 'dark' | 'light';
+/** `system` follows the operating system's scheme until one is chosen. */
+export type Theme = 'system' | 'dark' | 'light';
 
 export interface Settings {
   /** Base URL of an OpenAI compatible API; relative ("v1") resolves against the page. Empty: none saved yet. */
@@ -31,7 +32,7 @@ export const DEFAULTS: Settings = {
   models: { patch: '', redesign: '', final: '' },
   auto: true,
   dailyLimitUsd: 0.5,
-  theme: 'dark',
+  theme: 'system',
   editorWidth: null,
 };
 
@@ -77,3 +78,6 @@ export function editorWidth(windowWidth: number, chosen: number | null): number 
   const w = chosen ?? Math.round(Math.min(720, Math.max(440, windowWidth * 0.35)));
   return Math.round(Math.max(280, Math.min(w, windowWidth - 360)));
 }
+
+/** The scheme on screen: the chosen one, else the system's. */
+export const shownTheme = (t: Theme, systemDark: boolean): 'dark' | 'light' => (t === 'system' ? (systemDark ? 'dark' : 'light') : t);

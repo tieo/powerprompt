@@ -9,7 +9,7 @@ export function Badge({ update, problems, long }: { update?: SceneUpdate; proble
     return (
       <span className="cst work">
         <LoaderCircle size={12} className="spin" aria-hidden />
-        {update.way === 'patch' ? 'Patch' : 'Redesign'}
+        <span className="t">{update.way === 'patch' ? 'Patch' : 'Redesign'}</span>
       </span>
     );
   if (update?.phase === 'failed') {
@@ -17,7 +17,7 @@ export function Badge({ update, problems, long }: { update?: SceneUpdate; proble
     return (
       <span className="cst err">
         <CircleX size={12} aria-hidden />
-        {long ? short(update.message) : code ?? 'Failed'}
+        <span className="t">{long ? short(update.message) : code ?? 'Failed'}</span>
       </span>
     );
   }
@@ -25,21 +25,21 @@ export function Badge({ update, problems, long }: { update?: SceneUpdate; proble
     return (
       <span className="cst stale">
         <CircleDashed size={12} aria-hidden />
-        Out of date
+        <span className="t">Out of date</span>
       </span>
     );
   if (problems.length)
     return (
       <span className="cst prob">
         <TriangleAlert size={12} aria-hidden />
-        {problems.length === 1 ? '1 problem' : `${problems.length} problems`}
+        <span className="t">{problems.length === 1 ? '1 problem' : `${problems.length} problems`}</span>
       </span>
     );
   if (update?.phase === 'done')
     return (
       <span className="cst done">
         <Check size={12} aria-hidden />
-        Updated
+        <span className="t">Updated</span>
       </span>
     );
   return null;

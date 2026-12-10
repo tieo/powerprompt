@@ -21,8 +21,15 @@ const env = {
 };
 const [job, ...args] = process.argv.slice(2);
 const run = (cmd, cwd = join(here, '..')) => process.exit(spawnSync(process.execPath, cmd, { stdio: 'inherit', env, cwd }).status ?? 1);
-if (job === 'e2e') run([join(env.NODE_PATH, '@playwright/test/cli.js'), 'test', '-c', 'playwright.config.ts', ...args], join(here, 'e2e'));
-else if (job === 'layout') run([join(here, 'layout-check.mjs'), join(here, 'layout.config.mjs'), args[0] ?? 'layout-out']);
+// Timed tests run alone after the rest, so other workers do not load the host while they measure.
+if (job === 'e2e') {
+  const cli = [join(env.NODE_PATH, '@playwright/test/cli.js'), 'test', '-c', 'playwright.config.ts'];
+  const opts = { stdio: 'inherit', env, cwd: join(here, 'e2e') };
+  const a = spawnSync(process.execPath, [...cli, '--grep-invert', '@timing', ...args], opts).status;
+  const b = spawnSync(process.execPath, [...cli, '--grep', '@timing', '--workers=1', ...args], opts).status;
+  process.exit(a || b || 0);
+}
+if (job === 'layout') run([join(here, 'layout-check.mjs'), join(here, 'layout.config.mjs'), args[0] ?? 'layout-out']);
 else if (job === 'selftest') run([join(here, 'layout-check.mjs'), '--selftest', args[0] ?? 'layout-out/selftest']);
 else if (job === 'shots') run([join(here, 'shots.mjs'), ...args]);
 else {

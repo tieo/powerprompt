@@ -28,6 +28,7 @@ export default {
     ['.top', '.body'],
     ['.ed', '.pv'],
     ['.pres .cur', '.pres .side'],
+    ['.pres .stg.big', '.pres .side'],
   ],
   siblings: ['.pv > *', '.rail .row > *', '.strip > *', '.cards > *', '.top > *', '.sh > *', '.menu .cols > *'],
   cutAllowed: '.mbtn .nm, .ssel .nm, .tn .nm, .card .nm, .cst, .menu .it .lbl, .menu .it .val, .stchip .msg, .stchip .est, .rad .id, .chl .l, .pres .sn, .slist .nm, .cm-line',

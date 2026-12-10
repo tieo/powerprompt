@@ -55,7 +55,15 @@ export function useLive(store: Store) {
         if (ms > 100) console.warn(`words reached the stage after ${Math.round(ms)} ms`);
       }
       // The cursor may have moved while the model went in; the spot to show is the one wanted now.
+      const moved = !docChanged && !resultsChanged && store.moveAt > 0;
       await s.show(store.get().spot);
+      if (moved) {
+        // From the cursor move to the player standing on the new step.
+        const ms = performance.now() - store.moveAt;
+        store.moveAt = 0;
+        store.metrics.moveMs.push(ms);
+        if (ms > 100) console.warn(`the stage reached the cursor after ${Math.round(ms)} ms`);
+      }
     })().catch((e) => console.error('stage update failed', e));
   }, [player, good, results, spot]);
   return host;
@@ -144,7 +152,8 @@ export function UpdateChip({ store, scene, update, missing }: { store: Store; sc
   const name = runModel ? modelName(runModel) : '';
   let body: React.ReactNode;
   if (update?.phase === 'stale' && update.due != null) {
-    const left = Math.max(0, update.due - now);
+    // `now` ticks once a second; the countdown reads the clock itself so it never shows more than is left.
+    const left = Math.max(0, update.due - Math.max(now, Date.now()));
     body = (
       <>
         <Ring f={1 - left / 2000} />
@@ -290,7 +299,8 @@ function Mark({ store, p, k, open, lit }: { store: Store; p: Problem; k: number;
       <Button
         ref={ref}
         className="otag"
-        style={ring ? { right: W * k - (cx - r) + 8, top: cy - 11 } : { left: x * k - 4, top: y * k - 30 }}
+        // A ring's tag sits left of it where its words fit (about 7 px a letter at 12 px), else right, so it stays on the stage.
+        style={ring ? (cx - r - 8 >= p.title.length * 7 + 30 ? { right: W * k - (cx - r) + 8, top: cy - 11 } : { left: cx + r + 8, top: cy - 11 }) : { left: Math.max(0, x * k - 4), top: Math.max(0, y * k - 30) }}
         onPress={() => store.openProblem(open ? null : p.id)}
         onHoverStart={hoverOn}
         onHoverEnd={hoverOff}

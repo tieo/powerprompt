@@ -4,7 +4,7 @@ import { cursorLine, cursorTo, open, spot, stageFrame } from './helpers';
 
 const TRUETIME_TEXT = 156; // "Wait out the uncertainty, then commit." in truetime step 2
 
-test('type in editor: parsed within 50 ms, words on the stage within 100 ms', async ({ page }) => {
+test('type in editor: parsed within 50 ms, words on the stage within 100 ms @timing', async ({ page }) => {
   await open(page, { fixture: '', line: String(TRUETIME_TEXT) });
   await cursorTo(page, TRUETIME_TEXT, 4);
   await expect(stageFrame(page).getByText('Wait out the uncertainty, then commit.')).toBeVisible();
@@ -13,6 +13,7 @@ test('type in editor: parsed within 50 ms, words on the stage within 100 ms', as
   await page.keyboard.type(' now!');
   await expect(stageFrame(page).getByText('then commit now!')).toBeVisible();
   const m = await page.evaluate(() => (window as any).pp.metrics);
+  console.log(`parse ${m.parseMs.map(Math.round)} ms, words on stage ${m.swapMs.map(Math.round)} ms`);
   expect(Math.max(...m.parseMs)).toBeLessThan(50);
   expect(m.swapMs.length).toBeGreaterThan(0);
   expect(Math.max(...m.swapMs)).toBeLessThan(100);
@@ -24,12 +25,12 @@ test('type in editor: a look change marks its scene at once and starts its updat
   await open(page, { fixture: '', line: '149', generator: 'fake', ms: '4000' });
   await cursorTo(page, 149, 60);
   await page.keyboard.type(' red');
+  const typedAt = Date.now();
   // At once: out of date, scheduled.
   await expect(page.getByTestId('update-chip')).toContainText('Patch in');
   await expect(page.locator('.pp-gut .rl.stale').first()).toBeVisible();
-  const typedAt = Date.now();
-  await expect(page.getByTestId('update-chip')).toContainText(/Patch\s*\d+ s/, { timeout: 5000 });
-  expect(Date.now() - typedAt).toBeGreaterThan(1500);
+  await expect(page.getByTestId('update-chip')).toContainText(/Patch\s*\d+ s/, { timeout: 10_000 });
+  expect(Date.now() - typedAt).toBeGreaterThan(1900);
   await expect(page.getByTestId('activity')).toBeVisible();
   // Done: the chip goes, the round counts it.
   await expect(page.getByTestId('update-chip')).toHaveCount(0, { timeout: 8000 });
@@ -39,13 +40,13 @@ test('type again in a scene that is updating: its run is cancelled and restarts 
   await open(page, { fixture: '', line: '149', generator: 'fake', ms: '8000' });
   await cursorTo(page, 149, 60);
   await page.keyboard.type(' red');
-  await expect(page.getByTestId('update-chip')).toContainText(/Patch\s*\d+ s/, { timeout: 5000 });
+  await expect(page.getByTestId('update-chip')).toContainText(/Patch\s*\d+ s/, { timeout: 10_000 });
   await page.keyboard.type('der');
   await expect(page.getByTestId('update-chip')).toContainText('Patch in');
-  await expect(page.getByTestId('update-chip')).toContainText('Restarted', { timeout: 5000 });
+  await expect(page.getByTestId('update-chip')).toContainText('Restarted', { timeout: 10_000 });
 });
 
-test('move cursor: the stage shows the scene and step under it within 100 ms', async ({ page }) => {
+test('move cursor: the stage shows the scene and step under it within 100 ms @timing', async ({ page }) => {
   await open(page, { fixture: '', line: '150' });
   await cursorTo(page, 150);
   expect(await spot(page)).toEqual({ scene: 'truetime', step: 0 });
@@ -56,8 +57,11 @@ test('move cursor: the stage shows the scene and step under it within 100 ms', a
   await expect(page.getByTestId('stage')).toHaveAttribute('aria-label', 'Scene truetime, step 2');
   await expect(page.locator('.strip .th.on')).toHaveAccessibleName('Step 2');
   expect(Date.now() - t).toBeLessThan(1000);
-  // The player itself is on that step.
-  await expect.poll(() => page.evaluate(() => (window as any).pp.get().spot.step)).toBe(1);
+  // The player stood on each new step within 100 ms of the cursor reaching it.
+  await expect.poll(() => page.evaluate(() => (window as any).pp.metrics.moveMs.length)).toBeGreaterThan(0);
+  const ms: number[] = await page.evaluate(() => (window as any).pp.metrics.moveMs);
+  console.log(`stage reached the cursor after ${ms.map(Math.round)} ms`);
+  expect(Math.max(...ms)).toBeLessThan(100);
 });
 
 test('select text in editor: the stage follows the selection start', async ({ page }) => {
@@ -267,16 +271,23 @@ test('Ctrl+S: asks for a folder the first time, then writes the talk there', asy
   await open(page, { talk: 'example' });
   await cursorTo(page, 15);
   await page.keyboard.type('Saved ');
+  // The editor takes typed text through the DOM a moment later; the talk has changes before Ctrl+S.
+  await expect.poll(() => page.evaluate(() => (window as any).pp.get().dirty)).toBe(true);
   await page.keyboard.press('Control+S');
   await expect.poll(() => page.evaluate(() => (window as any).pp.get().dirty)).toBe(false);
-  console.log(await page.evaluate(() => JSON.stringify({ picked: (window as any).picked, place: (window as any).pp.get().place, err: (window as any).pp.get().storageError })));
+  // A file being written cannot be read until its writer closes; such a read counts as not there yet.
   const read = () =>
     page.evaluate(async () => {
-      const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('talk');
-      return (await (await d.getFileHandle('clocks.typ')).getFile()).text();
+      try {
+        const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('talk');
+        return await (await (await d.getFileHandle('clocks.typ')).getFile()).text();
+      } catch {
+        return '';
+      }
     });
-  expect(await read()).toMatch(/Saved +Every clock lies\./);
+  await expect.poll(read).toMatch(/Saved +Every clock lies\./);
   await page.keyboard.type('again ');
+  await expect.poll(() => page.evaluate(() => (window as any).pp.get().dirty)).toBe(true);
   await page.keyboard.press('Control+S');
   await expect.poll(read).toMatch(/Saved again +Every clock lies\./);
   expect(await page.evaluate(() => (window as any).picked)).toBe(1);

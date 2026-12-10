@@ -8,7 +8,7 @@ import { errorsOf, needOf } from '../model/edit';
 import type { Run } from '../model/estimates';
 import type { Generator } from '../model/generate';
 import { locate, offsetOf, stepFrom, type Spot } from '../model/locate';
-import { DEFAULTS, loadSettings, loadSpend, saveSettings, today, underLimit, type Settings, type Spend } from '../model/settings';
+import { DEFAULTS, loadSettings, shownTheme, loadSpend, saveSettings, today, underLimit, type Settings, type Spend } from '../model/settings';
 import { idle, step as updateStep, type Policy, type UpdateEvent, type Updates } from '../model/updates';
 import { FIXTURE_NOW, type Fixture, type Problem } from '../fixtures/states';
 import { currentResults, type StoredTalk, type Version } from '../storage/files';
@@ -76,7 +76,8 @@ export class Store {
   private clockOffset = 0;
   /** When the last edit came, and how long parses and word swaps took, for the budgets in spec/ui.yaml. */
   editAt = 0;
-  metrics = { parseMs: [] as number[], swapMs: [] as number[] };
+  moveAt = 0;
+  metrics = { parseMs: [] as number[], swapMs: [] as number[], moveMs: [] as number[] };
 
   constructor(init: { talk: StoredTalk; fixture?: Fixture; settings?: Settings; storage?: Storage | null; place?: AppState['place'] }) {
     const store = init.storage ?? null;
@@ -228,6 +229,7 @@ export class Store {
     if (cursor === this.state.cursor) return;
     const spot = locate(this.state.good, cursor);
     const same = spot?.scene === this.state.spot?.scene && spot?.step === this.state.spot?.step;
+    if (!same) this.moveAt = performance.now();
     this.set(same ? { cursor } : { cursor, spot });
   }
 
@@ -311,8 +313,9 @@ export class Store {
     this.armTimer();
   }
 
-  toggleTheme() {
-    this.setSettings({ theme: this.state.settings.theme === 'dark' ? 'light' : 'dark' });
+  /** Switches to the other scheme than the one on screen, which then stays chosen. */
+  toggleTheme(systemDark = matchMedia('(prefers-color-scheme: dark)').matches) {
+    this.setSettings({ theme: shownTheme(this.state.settings.theme, systemDark) === 'dark' ? 'light' : 'dark' });
   }
 
   // ---- the talk ----
