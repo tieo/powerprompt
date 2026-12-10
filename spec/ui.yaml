@@ -82,7 +82,10 @@ screens:
     content: every action grouped (Talk, Edit, View, Present, Export, Settings, Help), each with its
       shortcut and, for settings, its current value
     inputs:
-      click talk name or icon, Ctrl+K: opens; with Ctrl+K the search is focused
+      click talk name or icon: opens below it, the search focused
+      click Search actions, Ctrl+K: opens over the Search actions button, its search field where the button was
+        and focused
+      while open: the top bar's Search actions button is hidden in place, so one search field shows
       type: filters every group to matching actions; no match shows an empty list with the query
       arrow up/down: moves the highlight; Enter runs it and closes
       Esc, click outside: closes, focus back where it was
@@ -141,6 +144,8 @@ screens:
 
   first-run:
     frames: [9]
+    talk: a first visit (no talk kept in this browser) opens the example talk with its finished scenes; New talk
+      in the menu starts an empty one
     state: no endpoint saved; the stage area holds the endpoint form; the editor already works and
       word previews show without a model
     on open: the page's own relative v1/ is asked for its models first, with a spinner in the form's place;

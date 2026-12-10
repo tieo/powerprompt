@@ -172,6 +172,13 @@ test('click the scene name: the scene list, filterable, Enter jumps', async ({ p
   await expect.poll(() => spot(page)).toEqual({ scene: 'leap-end', step: 0 });
 });
 
+test('first visit: the example talk with its finished scenes, on the stage at once', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.getByTestId('stage')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as any).pp.get().name)).toBe('clocks');
+  await expect.poll(() => page.evaluate(() => Object.keys((window as any).pp.get().results).length)).toBeGreaterThan(10);
+});
+
 test('first run on a host that answers at v1/: its models are taken without asking, one per action', async ({ page }) => {
   await page.route('**/v1/models', (r) =>
     r.fulfill({ json: { data: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'gpt-6-sol'].map((id) => ({ id })) } }),

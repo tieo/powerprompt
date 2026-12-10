@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
 import { Store, type Overlay } from './app/store';
-import { EMPTY_TALK, Talks } from './app/talk';
+import { Talks } from './app/talk';
 import { EXAMPLE } from './fixtures/example';
 import { fakeGenerator } from './fixtures/generator';
 import { fixtureOf } from './fixtures/states';
@@ -10,7 +10,7 @@ import { browserCompute, browserHost } from './generate/host';
 import './styles/app.css';
 
 // ?fixture=working,problem shows those states on the measured talk and leaves this browser's own talk and settings
-// alone; ?talk=example opens the measured talk; otherwise the talk last open comes back.
+// alone; ?talk=example opens the measured talk; otherwise the talk last open comes back, and on a first visit the example talk.
 const q = new URLSearchParams(location.search);
 const fixture = q.get('fixture');
 const storage = (() => {
@@ -56,7 +56,9 @@ async function start() {
     }, 500);
     return;
   }
-  const store = new Store({ talk: q.get('talk') === 'example' ? EXAMPLE : EMPTY_TALK, storage });
+  // A first visit opens the example talk with its finished scenes, so the app shows what it makes before anything is
+  // written; the talk last open replaces it, and New talk in the menu starts an empty one.
+  const store = new Store({ talk: EXAMPLE, storage });
   store.generator = endpointGenerator(store);
   const talks = new Talks(store);
   if (q.get('talk') !== 'example') await talks.restore();

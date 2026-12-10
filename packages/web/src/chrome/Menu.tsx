@@ -12,11 +12,24 @@ export interface Actions {
 }
 
 /** Every action, grouped, with its shortcut; its search field is the Ctrl+K palette. */
-export function Menu({ store, trigger, actions }: { store: Store; trigger: RefObject<HTMLElement | null>; actions: Actions }) {
+/** The menu drops from the talk name; the palette (the Search actions button, Ctrl+K) opens over that button, so its
+ *  search field sits where the user clicked. */
+export function Menu({ store, trigger, searchTrigger, actions }: { store: Store; trigger: RefObject<HTMLElement | null>; searchTrigger: RefObject<HTMLElement | null>; actions: Actions }) {
   const overlay = useApp(store, (s) => s.overlay);
   const open = overlay === 'menu' || overlay === 'palette';
+  const atSearch = overlay === 'palette' && searchTrigger.current != null;
+  const anchor = atSearch ? searchTrigger : trigger;
+  const h = atSearch ? searchTrigger.current!.getBoundingClientRect().height : 0;
   return (
-    <Popover triggerRef={trigger} isOpen={open} onOpenChange={(o) => !o && store.close()} placement="bottom start" className="menu" offset={4} data-testid="menu">
+    <Popover
+      triggerRef={anchor}
+      isOpen={open}
+      onOpenChange={(o) => !o && store.close()}
+      placement={atSearch ? 'bottom end' : 'bottom start'}
+      className="menu"
+      offset={atSearch ? -h - 8 : 4}
+      data-testid="menu"
+    >
       <Dialog aria-label="Actions">
         <MenuBody key={overlay} palette={overlay === 'palette'} store={store} actions={actions} />
       </Dialog>

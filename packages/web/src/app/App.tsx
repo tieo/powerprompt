@@ -83,6 +83,7 @@ export function App({ store, talks }: { store: Store; talks: Talks | null }) {
   const screen = useApp(store, (s) => s.screen);
   const dirty = useApp(store, (s) => s.dirty);
   const menuRef = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLButtonElement>(null);
   const actions = useActions(store, talks);
   const [dropping, setDropping] = useState(false);
 
@@ -143,14 +144,14 @@ export function App({ store, talks }: { store: Store; talks: Talks | null }) {
         if (f && talks) void talks.drop(f);
       }}
     >
-      {screen !== 'present' && <TopBar store={store} ref={menuRef} present={screen === 'workspace' || screen === 'versions'} />}
+      {screen !== 'present' && <TopBar store={store} ref={menuRef} searchRef={searchRef} present={screen === 'workspace' || screen === 'versions'} />}
       <div className="screen" hidden={screen !== 'workspace'}>
         <Workspace store={store} />
       </div>
       {screen === 'overview' && <Overview store={store} />}
       {screen === 'present' && <Present store={store} />}
       {screen === 'versions' && <Versions store={store} />}
-      <Menu store={store} trigger={menuRef} actions={actions} />
+      <Menu store={store} trigger={menuRef} searchTrigger={searchRef} actions={actions} />
       <Settings store={store} />
       <Spend store={store} />
       <FinalGeneration store={store} />

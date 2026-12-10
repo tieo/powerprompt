@@ -1,3 +1,4 @@
+import type React from 'react';
 import { forwardRef, useRef, useState } from 'react';
 import { Button, Dialog, Keyboard, ListBox, ListBoxItem, Popover, Select, SelectValue } from 'react-aria-components';
 import { ChevronDown, Coins, Play, RefreshCw, Search } from 'lucide-react';
@@ -10,7 +11,7 @@ import { CircleDashed, LoaderCircle, Logo } from '../ui/icons';
 import { Tip } from '../ui/Tip';
 
 /** The talk's name (the menu), the update round while one runs, the limit when reached, search, Present. */
-export const TopBar = forwardRef<HTMLButtonElement, { store: Store; present?: boolean }>(function TopBar({ store, present = true }, menuRef) {
+export const TopBar = forwardRef<HTMLButtonElement, { store: Store; present?: boolean; searchRef?: React.Ref<HTMLButtonElement> }>(function TopBar({ store, present = true, searchRef }, menuRef) {
   const name = useApp(store, (s) => s.name);
   const dirty = useApp(store, (s) => s.dirty);
   const menuOpen = useApp(store, (s) => s.overlay === 'menu' || s.overlay === 'palette');
@@ -26,7 +27,9 @@ export const TopBar = forwardRef<HTMLButtonElement, { store: Store; present?: bo
       <div className="spacer" />
       <Activity store={store} />
       <Limit store={store} />
-      <Button className="srch" onPress={() => store.open('palette')} aria-label="Search actions">
+      {/* While the panel is open its own search field is the one to type in; this button keeps its place so the bar
+          does not shift, and the palette opens over it. */}
+      <Button ref={searchRef} className="srch" style={menuOpen ? { visibility: 'hidden' } : undefined} onPress={() => store.open('palette')} aria-label="Search actions">
         <Search size={14} aria-hidden />
         <span className="l">Search actions</span>
         <Keyboard className="kbd">Ctrl K</Keyboard>
