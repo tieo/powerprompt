@@ -3,7 +3,7 @@
 // Components read through useApp and call the methods; nothing else writes the state.
 import { useSyncExternalStore } from 'react';
 import type { SceneResult } from '@powerprompt/player';
-import { diff, parse, type Diagnostic, type Document } from '@powerprompt/syntax';
+import { diff, parse, type Diagnostic, type Diff, type Document } from '@powerprompt/syntax';
 import { errorsOf, needOf } from '../model/edit';
 import type { Run } from '../model/estimates';
 import type { Basis, Generator } from '../model/generate';
@@ -13,8 +13,8 @@ import { idle, step as updateStep, type Policy, type UpdateEvent, type Updates }
 import { FIXTURE_NOW, type Fixture, type Problem } from '../fixtures/states';
 import { currentResults, type StoredTalk, type Version } from '../storage/files';
 
-export type Screen = 'workspace' | 'overview' | 'present';
-export type Overlay = null | 'menu' | 'palette' | 'settings' | 'scenes' | 'rename' | 'replace';
+export type Screen = 'workspace' | 'overview' | 'present' | 'versions';
+export type Overlay = null | 'menu' | 'palette' | 'settings' | 'scenes' | 'rename' | 'replace' | 'regenerate' | 'updates' | 'spend' | 'final';
 
 export interface EditorApi {
   moveCursor(offset: number): void;
@@ -112,7 +112,7 @@ export class Store {
       cursor,
       spot: locate(good, cursor),
       results: f.fresh ? {} : results,
-      versions: f.fresh ? {} : init.talk.versions,
+      versions: f.fresh ? {} : withEarlier(init.talk.versions, f.versions),
       runs: f.fresh ? [] : init.talk.runs,
       updates: shiftTimes(f.updates ?? idle, this.clockOffset),
       problems: f.problems ?? [],
@@ -166,13 +166,26 @@ export class Store {
   }
 
   private dispatch(e: UpdateEvent) {
-    const r = updateStep(this.state.updates, e, this.policy());
+    const prev = this.state.updates;
+    const r = updateStep(prev, e, this.policy());
+    if (this.afterFinal && (e.type === 'finished' || e.type === 'failed' || e.type === 'cancel')) {
+      const left = this.afterFinal.ids.filter((id) => r.state.scenes[id]?.phase === 'running');
+      if (!left.length) {
+        const allDone = this.afterFinal.ids.every((id) => r.state.scenes[id]?.phase === 'done');
+        if (allDone && this.afterFinal.then === 'present') queueMicrotask(() => this.show('present'));
+        this.afterFinal = null;
+      }
+    }
     for (const id of r.abort) {
       this.runs.get(id)?.abort();
       this.runs.delete(id);
     }
     if (r.state !== this.state.updates) this.set({ updates: r.state });
-    for (const s of r.start) void this.run(s.id, s.way, s.model);
+    for (const s of r.start) {
+      const was = prev.scenes[s.id];
+      const why = this.afterFinal?.ids.includes(s.id) ? 'Final generation' : was?.phase === 'stale' && was.why ? was.why : s.way === 'redesign' ? 'Redesign' : 'Update';
+      void this.run(s.id, s.way, s.model, why);
+    }
     this.armTimer();
   }
 
@@ -186,7 +199,7 @@ export class Store {
     }
   }
 
-  private async run(id: string, way: 'patch' | 'redesign', model: string) {
+  private async run(id: string, way: 'patch' | 'redesign', model: string, why?: string) {
     const g = this.generator;
     if (!g) return;
     const ac = new AbortController();
@@ -201,7 +214,7 @@ export class Store {
       // A run that was cancelled or replaced while it ran may still answer; only the run the scene holds counts.
       if (ac.signal.aborted || this.runs.get(id) !== ac) return;
       this.basis.set(id, basis);
-      const v: Version = { result: out.result, model: out.model, way, costUsd: out.costUsd, ms: out.ms, at: new Date().toISOString() };
+      const v: Version = { result: out.result, model: out.model, way, costUsd: out.costUsd, ms: out.ms, at: new Date().toISOString(), score: out.score, why };
       const day = today();
       const spend = { day, usd: (this.state.spend.day === day ? this.state.spend.usd : 0) + (out.costUsd ?? 0) };
       this.set({
@@ -231,7 +244,8 @@ export class Store {
     const doc = parseOrEmpty(source, prev);
     this.metrics.parseMs.push(performance.now() - t0);
     const errors = errorsOf(doc);
-    const need = needOf(doc, errors.length ? null : diff(prev, doc));
+    const d = errors.length ? null : diff(prev, doc);
+    const need = needOf(doc, d);
     if (need.kind === 'parse-error') {
       // The last good model stays on stage; the cursor still picks the step in it.
       this.set({ source, doc, errors, cursor, spot: locate(prev, cursor), dirty: true });
@@ -240,8 +254,29 @@ export class Store {
     const removed = prev.scenes.filter((s) => !doc.scenes.some((n) => n.id === s.id)).map((s) => s.id);
     this.set({ source, doc, good: doc, errors: [], cursor, spot: locate(doc, cursor), dirty: true, problems: this.state.problems.filter((p) => !removed.includes(p.scene)) });
     if (removed.length) this.dispatch({ type: 'removed', ids: removed });
-    if (need.kind !== 'none') this.dispatch({ type: 'edited', stale: need.kind === 'model' ? need.stale : [], cause: causeOf(prev, doc, need.kind === 'model' ? need.stale : []), now: this.now() });
+    if (need.kind === 'none' || !d) return;
+    const stale = need.kind === 'model' ? need.stale : [];
+    this.recordSwaps(d.scenes.filter((c) => !stale.includes(c.id) && (c.words || c.elements.some((e) => e.words))).map((c) => c.id));
+    this.dispatch({ type: 'edited', stale, cause: causeOf(prev, doc, stale), why: whyOf(d, stale), now: this.now() });
   }
+
+  /** Word changes cost nothing and need no model; each pause in typing counts as one swap of the scenes it touched. */
+  private recordSwaps(ids: string[]) {
+    if (!ids.length) return;
+    const now = Date.now();
+    const runs = [...this.state.runs];
+    for (const id of ids) {
+      const last = this.lastSwap.get(id);
+      if (last != null && now - last.at < 2000) {
+        last.at = now;
+        continue;
+      }
+      runs.push({ scene: id, way: 'swap', model: '', costUsd: 0, ms: 0 });
+      this.lastSwap.set(id, { at: now });
+    }
+    if (runs.length !== this.state.runs.length) this.set({ runs });
+  }
+  private lastSwap = new Map<string, { at: number }>();
 
   /** The cursor moved in the editor (or the selection's start). */
   cursorAt(cursor: number) {
@@ -318,11 +353,32 @@ export class Store {
     this.dispatch({ type: 'cancel', id: scene });
     this.set({ details: null });
   }
-  updateNow(ids?: string[], way: 'patch' | 'redesign' = 'patch') {
+  updateNow(ids?: string[], way: 'patch' | 'redesign' = 'patch', model?: string) {
     const stale = ids ?? Object.entries(this.state.updates.scenes).filter(([, u]) => u.phase === 'stale' || u.phase === 'failed').map(([id]) => id);
-    this.dispatch({ type: 'update-now', ids: stale, now: this.now(), way });
+    this.dispatch({ type: 'update-now', ids: stale, now: this.now(), way, model });
     this.set({ details: null, problem: null });
   }
+  /** Makes an earlier version current; the current one stays a version. */
+  restoreVersion(scene: string, index: number) {
+    const vs = this.state.versions[scene] ?? [];
+    const v = vs[index];
+    if (!v || index === vs.length - 1) return;
+    const copy: Version = { ...v, at: new Date().toISOString(), restores: index, costUsd: 0, ms: 0 };
+    this.set({ versions: { ...this.state.versions, [scene]: [...vs, copy] }, results: { ...this.state.results, [scene]: v.result }, dirty: true });
+    this.basis.set(scene, { doc: this.state.good, source: this.state.source });
+  }
+
+  /** What to do once a final generation has finished every scene. */
+  private afterFinal: { ids: string[]; then: 'present' | 'stay' } | null = null;
+
+  /** Redesigns every scene from a clean start with `model`, then presents or stays. */
+  finalGeneration(model: string, then: 'present' | 'stay') {
+    const ids = this.state.good.scenes.map((s) => s.id);
+    this.afterFinal = { ids, then };
+    this.set({ overlay: null });
+    this.dispatch({ type: 'update-now', ids, now: this.now(), way: 'redesign', model });
+  }
+
   // ---- settings ----
 
   setSettings(patch: Partial<Settings>) {
@@ -416,6 +472,18 @@ function shiftTimes(u: Updates, by: number): Updates {
   return { ...u, scenes };
 }
 
+/** Per scene that needs a model, what changed, in the words of the update list: "scene look", "chapter look". */
+function whyOf(d: Diff, stale: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const c of d.scenes) {
+    if (!stale.includes(c.id)) continue;
+    const el = c.elements.find((e) => e.look || e.structure);
+    out[c.id] =
+      c.status === 'added' ? 'new scene' : d.file.look && c.context ? 'talk look' : c.context ? 'chapter look' : c.look ? 'scene look' : el?.look ? 'element look' : c.structure || el ? 'structure' : 'change';
+  }
+  return out;
+}
+
 /** What started a round of updates, in the words of the top bar: "Chapter 3 look", "Talk look", "gps". */
 function causeOf(prev: Document, next: Document, stale: string[]): string {
   if (!stale.length) return '';
@@ -432,4 +500,12 @@ function causeOf(prev: Document, next: Document, stale: string[]): string {
 
 export function useApp<T>(store: Store, pick: (s: AppState) => T): T {
   return useSyncExternalStore(store.subscribe, () => pick(store.get()));
+}
+
+/** Fixture versions go before the stored ones, so the stored result stays current. */
+function withEarlier(vs: Record<string, Version[]>, earlier?: Record<string, Version[]>): Record<string, Version[]> {
+  if (!earlier) return vs;
+  const out = { ...vs };
+  for (const [id, e] of Object.entries(earlier)) out[id] = [...e, ...(vs[id] ?? [])];
+  return out;
 }

@@ -7,7 +7,7 @@ export type Way = 'patch' | 'redesign';
 
 export type SceneUpdate =
   /** Needs a model. `due`: when its run starts by itself; null: it waits for Update. */
-  | { phase: 'stale'; due: number | null; restarted?: boolean }
+  | { phase: 'stale'; due: number | null; restarted?: boolean; why?: string }
   | { phase: 'running'; way: Way; model: string; startedAt: number; restarted?: boolean }
   /** The run failed; the scene keeps its last good result. `message` is the endpoint's own. */
   | { phase: 'failed'; message: string; at: number }
@@ -31,9 +31,9 @@ export interface Policy {
 }
 
 export type UpdateEvent =
-  | { type: 'edited'; stale: string[]; cause: string; now: number }
+  | { type: 'edited'; stale: string[]; cause: string; now: number; why?: Record<string, string> }
   | { type: 'tick'; now: number }
-  | { type: 'update-now'; ids: string[]; now: number; way?: Way }
+  | { type: 'update-now'; ids: string[]; now: number; way?: Way; model?: string }
   | { type: 'cancel'; id: string }
   | { type: 'finished'; id: string; now: number }
   | { type: 'failed'; id: string; message: string; now: number }
@@ -61,7 +61,7 @@ export function step(s: Updates, e: UpdateEvent, p: Policy): Step {
       for (const id of e.stale) {
         const u = scenes[id];
         if (u?.phase === 'running') abort.push(id);
-        scenes[id] = { phase: 'stale', due, restarted: u?.phase === 'running' || (u?.phase === 'stale' && u.restarted) };
+        scenes[id] = { phase: 'stale', due, restarted: u?.phase === 'running' || (u?.phase === 'stale' && u.restarted), why: e.why?.[id] ?? (u?.phase === 'stale' ? u.why : undefined) };
       }
       // Typing anywhere holds back every scheduled run until it stops.
       for (const [id, u] of Object.entries(scenes)) if (u.phase === 'stale' && u.due != null) scenes[id] = { ...u, due };
@@ -80,7 +80,7 @@ export function step(s: Updates, e: UpdateEvent, p: Policy): Step {
     case 'update-now': {
       if (!p.canGenerate) return { state: s, start, abort };
       const way = e.way ?? 'patch';
-      const model = way === 'patch' ? p.model : p.redesignModel;
+      const model = e.model ?? (way === 'patch' ? p.model : p.redesignModel);
       for (const id of e.ids) {
         const u = scenes[id];
         // A patch runs on what is out of date or failed; a redesign on any scene not already running.

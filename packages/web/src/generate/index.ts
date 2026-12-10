@@ -38,6 +38,7 @@ export function createGenerator(d: GeneratorDeps): Generator {
       const model = forModel(req.doc, scene);
       const usage: Record<string, Usage> = {};
       let result;
+      let score: number | undefined;
       if (req.way === 'patch' && req.current) {
         const before = req.basis?.doc.scenes.find((s) => s.id === req.scene) ?? null;
         const changes = req.basis ? (diff(req.basis.doc, req.doc).scenes.find((c) => c.id === req.scene) ?? null) : null;
@@ -74,9 +75,10 @@ export function createGenerator(d: GeneratorDeps): Generator {
         const r = await redesign({ endpoint: e, model: req.model, critic: req.critic, scene: model, host: d.host, compute: d.compute, signal });
         Object.assign(usage, r.usage);
         result = r.result;
+        if (r.scores.length) score = Math.max(...r.scores);
       }
       const costs = Object.entries(usage).map(([m, u]) => costOf(m, u));
-      return { result, costUsd: costs.some((c) => c == null) ? null : costs.reduce((a: number, c) => a + (c as number), 0), ms: Date.now() - t0, model: req.model };
+      return { result, costUsd: costs.some((c) => c == null) ? null : costs.reduce((a: number, c) => a + (c as number), 0), ms: Date.now() - t0, model: req.model, score };
     },
   };
 }

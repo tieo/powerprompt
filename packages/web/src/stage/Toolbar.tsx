@@ -4,6 +4,7 @@ import { ChevronDown, History, LayoutGrid, RefreshCw, Search } from 'lucide-reac
 import { useApp, type Store } from '../app/store';
 import { modelName } from '../model/format';
 import { Tip } from '../ui/Tip';
+import { Regenerate } from '../chrome/Regenerate';
 
 /** Above the stage: the overview, the scene list, and what is done to the scene on stage. */
 export function Toolbar({ store }: { store: Store }) {
@@ -11,6 +12,9 @@ export function Toolbar({ store }: { store: Store }) {
   const order = useApp(store, (s) => s.good.scenes);
   const model = useApp(store, (s) => s.settings.models.redesign);
   const canRun = useApp(store, (s) => !!store.generator && !!s.settings.endpoint);
+  const versions = useApp(store, (s) => (s.spot ? (s.versions[s.spot.scene]?.length ?? 0) : 0));
+  const regen = useApp(store, (s) => s.overlay === 'regenerate');
+  const chevron = useRef<HTMLButtonElement>(null);
   const k = order.findIndex((s) => s.id === spot?.scene);
   return (
     <div className="sh">
@@ -21,20 +25,23 @@ export function Toolbar({ store }: { store: Store }) {
       </Tip>
       {spot && <SceneList store={store} label={spot.scene} index={k + 1} total={order.length} />}
       <div className="spacer" />
-      <Button className="btn ghost" isDisabled>
-        <History size={15} aria-hidden />
-        Versions
-      </Button>
+      <Tip text="Shows every result of this scene (Alt V)">
+        <Button className="btn ghost" isDisabled={!versions} onPress={() => store.show('versions')}>
+          <History size={15} aria-hidden />
+          Versions
+        </Button>
+      </Tip>
       <span className="split">
         <Button className="btn" isDisabled={!canRun || !spot} onPress={() => spot && store.updateNow([spot.scene], 'redesign')}>
           <RefreshCw size={14} aria-hidden />
           Regenerate
         </Button>
-        <Button className="btn" isDisabled aria-label="Regenerate with another model">
+        <Button ref={chevron} className={`btn${regen ? ' on' : ''}`} isDisabled={!canRun || !spot} aria-label="Regenerate with a choice of scope, way and model" onPress={() => store.open(regen ? null : 'regenerate')}>
           {model ? modelName(model) : 'Model'}
           <ChevronDown size={13} aria-hidden />
         </Button>
       </span>
+      <Regenerate store={store} trigger={chevron} />
     </div>
   );
 }

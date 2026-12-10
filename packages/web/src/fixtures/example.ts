@@ -4,7 +4,7 @@ import type { Run } from '../model/estimates';
 import type { StoredTalk, Version } from '../storage/files';
 import clocks from './clocks.json';
 
-const meta = clocks.meta as Record<string, { model: string; wallMs: number; costUsd: number }>;
+const meta = clocks.meta as Record<string, { model: string; wallMs: number; costUsd: number; criticScores: number[] }>;
 
 export const EXAMPLE: StoredTalk = {
   name: clocks.talk,
@@ -12,7 +12,7 @@ export const EXAMPLE: StoredTalk = {
   versions: Object.fromEntries(
     Object.entries(clocks.results).map(([id, result]) => [
       id,
-      [{ result, model: meta[id].model, way: 'redesign', costUsd: meta[id].costUsd, ms: meta[id].wallMs, at: '2026-12-01T00:00:00Z' } satisfies Version],
+      [{ result, model: meta[id].model, way: 'redesign', costUsd: meta[id].costUsd, ms: meta[id].wallMs, at: '2026-12-01T00:00:00Z', score: meta[id].criticScores.at(-1), why: 'First design' } satisfies Version],
     ]),
   ),
   runs: [

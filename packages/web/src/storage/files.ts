@@ -11,6 +11,12 @@ export interface Version {
   ms: number;
   /** ISO time it was made. */
   at: string;
+  /** The critic's overall score of the result, where a critic saw it. */
+  score?: number;
+  /** What it was made for ("scene look", "First design"). */
+  why?: string;
+  /** The version it restores, by 0-based index, when it is a restore. */
+  restores?: number;
 }
 
 export interface StoredTalk {

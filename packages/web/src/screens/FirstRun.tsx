@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Button, Form, Input, Label, Radio, RadioGroup, TextField } from 'react-aria-components';
+import { Button, Form, Input, Label, RadioGroup, TextField } from 'react-aria-components';
+import { Choice } from '../ui/Choice';
 import { KeyRound, Plug } from 'lucide-react';
 import type { Store } from '../app/store';
 import { modelName } from '../model/format';
@@ -47,11 +48,11 @@ export function Setup({ store, compact }: { store: Store; compact?: boolean }) {
           <Label>Default model</Label>
           <div className="radios">
             {models.map((m) => (
-              <Radio key={m} value={m} className="rad">
+              <Choice key={m} value={m} className="rad">
                 <span className="o" />
                 {modelName(m)}
                 <span className="id">{m}</span>
-              </Radio>
+              </Choice>
             ))}
           </div>
         </RadioGroup>

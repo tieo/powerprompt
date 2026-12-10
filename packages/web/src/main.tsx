@@ -1,10 +1,12 @@
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
-import { Store } from './app/store';
+import { Store, type Overlay } from './app/store';
 import { EMPTY_TALK, Talks } from './app/talk';
 import { EXAMPLE } from './fixtures/example';
 import { fakeGenerator } from './fixtures/generator';
 import { fixtureOf } from './fixtures/states';
+import { createGenerator } from './generate';
+import { browserCompute, browserHost } from './generate/host';
 import './styles/app.css';
 
 // ?fixture=working,problem shows those states on the measured talk and leaves this browser's own talk and settings
@@ -19,6 +21,18 @@ const storage = (() => {
   }
 })();
 
+/** The generator that talks to the endpoint in settings; a relative endpoint ("v1") resolves against the page. */
+function endpointGenerator(store: Store) {
+  return createGenerator({
+    endpoint: () => {
+      const s = store.get().settings;
+      return { url: new URL(s.endpoint.replace(/\/*$/, '/'), location.href).href.replace(/\/$/, ''), apiKey: s.apiKey };
+    },
+    host: browserHost(() => store.get().good),
+    compute: browserCompute(),
+  });
+}
+
 async function start() {
   const root = createRoot(document.getElementById('root')!);
   if (fixture != null) {
@@ -27,21 +41,23 @@ async function start() {
     if (q.get('line')) f.cursorLine = Number(q.get('line'));
     const store = new Store({ talk: EXAMPLE, fixture: f, storage });
     // ?generator=fake: runs answer after ?ms (default 10 s) with the current result, or fail with ?fail.
-    if (q.get('generator') === 'fake') store.generator = fakeGenerator({ ms: Number(q.get('ms') ?? 10_000), fail: q.get('fail') ?? undefined });
+    store.generator =
+      q.get('generator') === 'fake' ? fakeGenerator({ ms: Number(q.get('ms') ?? 10_000), fail: q.get('fail') ?? undefined }) : endpointGenerator(store);
     (window as unknown as { pp: Store }).pp = store;
     root.render(<App store={store} talks={null} />);
     // ?screen=overview|present, ?open=menu|palette|settings|scenes and ?problem=<id> open those once the stage is there.
     const screen = q.get('screen');
-    if (screen === 'overview' || screen === 'present') store.show(screen);
+    if (screen === 'overview' || screen === 'present' || screen === 'versions') store.show(screen);
     const overlay = q.get('open');
     const problem = q.get('problem');
     setTimeout(() => {
-      if (overlay === 'menu' || overlay === 'palette' || overlay === 'settings' || overlay === 'scenes') store.open(overlay);
+      if (overlay && ['menu', 'palette', 'settings', 'scenes', 'regenerate', 'updates', 'spend', 'final'].includes(overlay)) store.open(overlay as Overlay);
       if (problem) store.openProblem(problem);
     }, 500);
     return;
   }
   const store = new Store({ talk: q.get('talk') === 'example' ? EXAMPLE : EMPTY_TALK, storage });
+  store.generator = endpointGenerator(store);
   const talks = new Talks(store);
   if (q.get('talk') !== 'example') await talks.restore();
   talks.watch();

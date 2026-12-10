@@ -9,6 +9,9 @@ import { shownTheme } from '../model/settings';
 import { Overview } from '../screens/Overview';
 import { Present } from '../screens/Present';
 import { Settings } from '../screens/Settings';
+import { Spend } from '../screens/Spend';
+import { FinalGeneration } from '../screens/FinalGeneration';
+import { Versions } from '../screens/Versions';
 import { Workspace } from '../screens/Workspace';
 import { useApp, type Store } from './store';
 import type { Talks } from './talk';
@@ -23,8 +26,9 @@ export function useActions(store: Store, talks: Talks | null): Actions {
   const settings = useApp(store, (x) => x.settings);
   const spend = useApp(store, (x) => x.spend);
   const screen = useApp(store, (x) => x.screen);
+  const versions = useApp(store, (x) => x.versions);
   return useMemo(() => {
-    const s = { good, spot, updates, problems, settings, spend, screen };
+    const s = { good, spot, updates, problems, settings, spend, screen, versions };
     const has = s.good.scenes.length > 0;
     const running = Object.values(s.updates.scenes).some((u) => u.phase === 'running' || (u.phase === 'stale' && u.due != null));
     const canRun = !!store.generator && !!s.settings.endpoint;
@@ -44,14 +48,14 @@ export function useActions(store: Store, talks: Talks | null): Actions {
       'next-step': has ? () => store.stepBy(1) : null,
       'prev-step': has ? () => store.stepBy(-1) : null,
       regenerate: canRun && s.spot ? () => store.updateNow([s.spot!.scene], 'redesign') : null,
-      'regenerate-with': null,
-      versions: null,
+      'regenerate-with': canRun && s.spot ? () => store.open('regenerate') : null,
+      versions: s.spot && (s.versions[s.spot.scene]?.length ?? 0) > 0 ? () => store.show('versions') : null,
       'next-problem': s.problems.length ? () => store.nextProblem() : null,
       'update-now': canRun && Object.values(s.updates.scenes).some((u) => u.phase === 'stale' || u.phase === 'failed') ? () => store.updateNow() : null,
       'cancel-update': running && s.spot && s.updates.scenes[s.spot.scene] ? () => store.cancel(s.spot!.scene) : null,
       present: has ? () => store.show('present') : null,
       'open-on-phone': null,
-      'final-generation': null,
+      'final-generation': has ? () => store.open('final') : null,
       'export-pdf': null,
       'export-pptx': null,
       'export-confluence': null,
@@ -59,7 +63,7 @@ export function useActions(store: Store, talks: Talks | null): Actions {
       endpoint: () => store.open('settings'),
       models: () => store.open('settings'),
       'auto-updates': () => store.open('settings'),
-      spend: null,
+      spend: () => store.open('spend'),
       shortcuts: () => store.open('menu'),
       help: null,
     };
@@ -71,7 +75,7 @@ export function useActions(store: Store, talks: Talks | null): Actions {
       return null;
     };
     return { run: (id) => run[id]?.(), enabled: (id) => !!run[id], value };
-  }, [good, spot, updates, problems, settings, spend, screen, store, talks]);
+  }, [good, spot, updates, problems, settings, spend, screen, versions, store, talks]);
 }
 
 export function App({ store, talks }: { store: Store; talks: Talks | null }) {
@@ -100,7 +104,7 @@ export function App({ store, talks }: { store: Store; talks: Talks | null }) {
         return;
       }
       if (store.get().screen === 'present') return;
-      if (k === 'Esc' && store.get().screen === 'overview' && !store.get().overlay) {
+      if (k === 'Esc' && (store.get().screen === 'overview' || store.get().screen === 'versions') && !store.get().overlay) {
         e.preventDefault();
         store.show('workspace');
         return;
@@ -139,14 +143,17 @@ export function App({ store, talks }: { store: Store; talks: Talks | null }) {
         if (f && talks) void talks.drop(f);
       }}
     >
-      {screen !== 'present' && <TopBar store={store} ref={menuRef} present={screen === 'workspace'} />}
+      {screen !== 'present' && <TopBar store={store} ref={menuRef} present={screen === 'workspace' || screen === 'versions'} />}
       <div className="screen" hidden={screen !== 'workspace'}>
         <Workspace store={store} />
       </div>
       {screen === 'overview' && <Overview store={store} />}
       {screen === 'present' && <Present store={store} />}
+      {screen === 'versions' && <Versions store={store} />}
       <Menu store={store} trigger={menuRef} actions={actions} />
       <Settings store={store} />
+      <Spend store={store} />
+      <FinalGeneration store={store} />
       <Rename store={store} />
       <Replace store={store} talks={talks} />
       <StorageError store={store} />

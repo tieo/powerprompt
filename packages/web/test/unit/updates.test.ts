@@ -35,6 +35,8 @@ describe('updates', () => {
     expect(step(s, { type: 'update-now', ids: ['a', 'b'], now: 1 }, on).start.map((x) => x.id)).toEqual(['a', 'b']);
     // A redesign by hand runs on a scene that needed nothing, with the redesign model.
     expect(step(idle, { type: 'update-now', ids: ['c'], now: 1, way: 'redesign' }, on).start).toEqual([{ id: 'c', way: 'redesign', model: 'r' }]);
+    // A model picked for one run overrides the action's model for that run only.
+    expect(step(idle, { type: 'update-now', ids: ['c'], now: 1, way: 'redesign', model: 'x' }, on).start).toEqual([{ id: 'c', way: 'redesign', model: 'x' }]);
   });
 
   it('keeps the failure with the endpoint message and counts the round', () => {

@@ -3,6 +3,7 @@
 // and in the app with ?fixture=<name>[,<name>].
 import type { SceneResult } from '@powerprompt/player';
 import type { Updates } from '../model/updates';
+import type { Version } from '../storage/files';
 import clocks from './clocks.json';
 
 export interface Problem {
@@ -33,6 +34,8 @@ export interface Fixture {
   talkName?: string;
   /** The 1-based line the cursor starts on. */
   cursorLine?: number;
+  /** Versions before the measured one, per scene (the measured result stays current). */
+  versions?: Record<string, Version[]>;
 }
 
 const t0 = 1_000_000;
@@ -131,3 +134,19 @@ export function fixtureOf(names: string[]): Fixture {
   }
   return out;
 }
+
+// Versions of gps: two earlier patches from the measured edit history and runs of other models. The other models'
+// results are the measured Haiku result restyled, with made-up scores and costs, to show the comparison.
+const at = (d: number) => new Date(Date.UTC(2026, 11, d, 10)).toISOString();
+const restyle = (css: string): Version['result'] => ({ ...gps, css: gps.css + '\n' + css });
+FIXTURES.versions = {
+  cursorLine: 42,
+  versions: {
+    gps: [
+      { result: restyle('#gps{background:#ECE6D8}#gps .art{transform:translate(30px,10px)}'), model: 'claude-sonnet-5-5', way: 'redesign', costUsd: 0.61, ms: 131_000, at: at(2), score: 7.2, why: 'Redesign' },
+      { result: restyle('#gps .art{transform:translateX(70px)}'), model: 'gemini-3-pro', way: 'redesign', costUsd: 0.38, ms: 98_000, at: at(3), score: 5.9, why: 'Redesign' },
+      { result: restyle('#gps{filter:invert(1) hue-rotate(180deg)}'), model: 'claude-opus-5-5', way: 'redesign', costUsd: 1.84, ms: 221_000, at: at(4), score: 7.6, why: 'Redesign' },
+      { result: restyle('#clocks-gps-e3{font-size:48px}'), model: 'claude-haiku-5-5', way: 'patch', costUsd: 0.003, ms: 9_637, at: at(5), score: 6.2, why: 'span look' },
+    ],
+  },
+};

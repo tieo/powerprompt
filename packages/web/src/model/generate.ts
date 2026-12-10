@@ -30,6 +30,8 @@ export interface Generated {
   costUsd: number | null;
   ms: number;
   model: string;
+  /** The critic's overall score of the result. */
+  score?: number;
 }
 
 export interface Generator {

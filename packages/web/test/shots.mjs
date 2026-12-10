@@ -29,7 +29,10 @@ try {
   // The mock's frames at their own size: its canvas moved so the frame sits at the top left of a 1440 by 900 view.
   const m = await (await browser.newContext({ viewport: { width: 1440, height: 948 }, deviceScaleFactor: 1 })).newPage();
   await m.goto('file://' + MOCK);
-  for (const [i, x, y] of [[0, 0, 0], [1, 1580, 0], [2, 3160, 0], [4, 1580, 1180]]) {
+  // Frame numbers as the mock's captions name them, at their places on its canvas.
+  const FRAMES = { 1: [0, 0], 2: [1580, 0], 3: [3160, 0], 4: [1580, 1180], 5: [3160, 1180], 13: [0, 6080], 14: [1580, 6080], 15: [3160, 6080], 16: [0, 7260], 17: [1580, 7260] };
+  for (const [n, [x, y]] of Object.entries(FRAMES)) {
+    const i = Number(n) - 1;
     await m.evaluate(([x, y]) => {
       const c = document.getElementById('canvas');
       c.style.transition = 'none';
