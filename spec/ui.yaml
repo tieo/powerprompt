@@ -1,0 +1,145 @@
+# Web client UI: screens, the state each is in, and what every input does there.
+# The decided look is mocks/web/direction-f.html (frame numbers below refer to it).
+# Each input lists its expected result, "nothing, on purpose" included; the probe in
+# packages/web/test fires every input listed here in the real client and fails where the
+# result differs.
+
+terms:
+  talk: the .typ source and everything generated from it
+  scene: one #scene; the unit a model designs
+  step: one #state of a scene; one click
+  swap: a words-only change, applied without a model
+  patch: a model edits the scene's current code from the source diff
+  redesign: a model designs the scene from scratch
+  final generation: a clean redesign of every scene, before export or present
+
+storage:
+  talk: a folder holding <name>.typ and .powerprompt/ (one JSON per scene version, settings, spend);
+        opened with the File System Access API where the browser has it, else kept in IndexedDB with
+        import and export of the folder as a zip
+  settings: per browser (endpoint, models per action, daily limit, theme)
+
+screens:
+
+  workspace:
+    frames: [1, 2, 10, 11, 12, 13]
+    layout: >
+      top bar (talk name, update progress while any, search actions, Present); editor on the left,
+      35 % of the width, 440 to 720 px; preview on the right: scene toolbar, stage as wide as the
+      pane and top-aligned, the scene's steps as thumbnails, then a row of neighbouring scenes
+      filling the rest of the height
+    states:
+      at-rest: no update running, no problem; nothing but the editor and the preview shows status
+      updating: one or more scenes waiting or running; top bar item with one segment per scene,
+        a rail in the editor gutter beside each, marks on the editor scrollbar, a chip on the stage
+        of the scene on stage ("Patch in 1 s · Haiku 5.5 · ~$0.003 · ~10 s", then elapsed time)
+      problem: a check failed on the scene on stage (cut off, missing word, text not in the source,
+        look not followed); a mark on the stage where it is, a wavy underline and chip on its source
+        line, a badge on its thumbnails
+      failed: the model call failed; the scene keeps its last good result, its tile and gutter show
+        the failure with the endpoint's own message
+      limit-reached: automatic updates stopped at the daily limit; amber meter in the top bar,
+        stale scenes marked, an Update action with count and estimate
+      no-result: a scene without any result yet shows its words on a plain stage and waits for its
+        first update
+      parse-error: the source does not parse; the last good preview stays, the error is marked on
+        its source line, nothing is sent to a model
+    inputs:
+      type in editor: parse within 50 ms of the keystroke; word-only changes show on the stage
+        within 100 ms; a change that needs a model marks its scenes stale at once and starts their
+        update 2 s after typing stops (when automatic updates are on and under the limit)
+      type again in a scene that is updating: its run is cancelled and restarts 2 s after typing stops
+      move cursor: the stage shows the scene and step under the cursor within 100 ms, no model call
+      select text in editor: selection only; the stage follows the selection's start
+      paste in editor: as typing
+      Ctrl+S: writes the talk to its folder; with no folder yet, asks for one
+      Ctrl+Z / Ctrl+Shift+Z: editor undo and redo; the stage follows like typing
+      Ctrl+K: opens the menu with its search focused
+      Alt+O: opens the overview
+      Ctrl+Enter: Present from the current scene and step
+      Esc in editor: nothing, on purpose
+      click stage: next step
+      click step thumbnail: the stage shows that step, the cursor moves to its #state
+      click neighbouring scene: the stage shows it, the cursor moves to its #scene line
+      wheel on stage: nothing, on purpose
+      right/left arrow, space with the stage focused: next and previous step; past the last step,
+        the next scene
+      click scene name in the scene toolbar: the scene list, filterable, Enter jumps
+      click Versions: the versions view of this scene
+      click Regenerate: redesigns this scene with the redesign model
+      click Regenerate model chevron: the regenerate menu (frame 14)
+      click update chip on stage: the update's details (model, estimate, elapsed), with Cancel
+      click problem mark on stage: the problem popover (what, how much, Redesign scene, Ignore)
+      click problem chip in the source: the same popover, anchored on the stage
+      hover problem mark: highlights the element on the stage and its source line
+      drag the split between editor and preview: resizes both; the stage keeps 16:9; kept per browser
+      drop a .typ file on the window: opens it as a new talk; with unsaved changes, asks first
+      browser back: nothing, on purpose (the app is one page)
+      window resize: the layout recomputes once per frame; no size read from content feeds back
+
+  menu:
+    frames: [3, 4]
+    content: every action grouped (Talk, Edit, View, Present, Export, Settings, Help), each with its
+      shortcut and, for settings, its current value
+    inputs:
+      click talk name or icon, Ctrl+K: opens; with Ctrl+K the search is focused
+      type: filters every group to matching actions; no match shows an empty list with the query
+      arrow up/down: moves the highlight; Enter runs it and closes
+      Esc, click outside: closes, focus back where it was
+      hover a row: highlights it; no tooltip
+
+  regenerate-menu:
+    frames: [14]
+    content: scope (scene, chapter, talk), patch or redesign, every model the endpoint offers with
+      its estimate per scene from past runs ("no estimate yet" without one), the default marked
+    inputs:
+      pick a model other than the default: applies to this run only, the button names the model
+      Enter or the button: starts the run, the menu closes, the scene shows updating
+      Esc: closes, nothing runs
+
+  versions:
+    frames: [5]
+    content: every result of the scene with its model, path, time, cost and score; side by side
+      with the current one; restore
+    inputs:
+      click a version: compares it with the current one
+      Restore: makes it current; the previous current stays a version
+      Esc or back arrow: the workspace, same scene and step
+
+  overview:
+    frames: [6]
+    content: all scenes by chapter with their status
+    inputs:
+      click a scene: the workspace on that scene; Esc: back
+
+  present:
+    frames: [7]
+    inputs:
+      right, space, click, page down, a presenter remote: next step; left, page up: previous
+      Esc: back to the workspace on the scene and step shown
+      F: fullscreen toggle
+
+  settings:
+    frames: [16]
+    content: a model per action (patch, scene redesign, final generation) with estimates, automatic
+      updates on or off, the daily limit and today's spend, the endpoint and the models it reports
+    inputs:
+      change a model: saved at once, used from the next run
+      change the limit: saved at once; lowering it under today's spend stops automatic updates
+      endpoint field: checked on blur by listing its models; the result shows as a count or the
+        endpoint's own error
+
+  final-generation:
+    frames: [17]
+    inputs:
+      Generate: redesigns every scene with the chosen model, then Present, Export or Stay as picked
+      Esc: closes, nothing runs
+
+  spend:
+    frames: [15]
+    content: this talk, today, per model, split into swap, patch and redesign
+
+  first-run:
+    frames: [9]
+    state: no endpoint saved; the stage area holds the endpoint form; the editor already works and
+      word previews show without a model
