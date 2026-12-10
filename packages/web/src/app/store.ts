@@ -6,9 +6,9 @@ import type { SceneResult } from '@powerprompt/player';
 import { diff, parse, type Diagnostic, type Document } from '@powerprompt/syntax';
 import { errorsOf, needOf } from '../model/edit';
 import type { Run } from '../model/estimates';
-import type { Generator } from '../model/generate';
+import type { Basis, Generator } from '../model/generate';
 import { locate, offsetOf, stepFrom, type Spot } from '../model/locate';
-import { DEFAULTS, loadSettings, shownTheme, loadSpend, saveSettings, today, underLimit, type Settings, type Spend } from '../model/settings';
+import { DEFAULTS, loadSettings, saveSpend, shownTheme, loadSpend, saveSettings, today, underLimit, type Settings, type Spend } from '../model/settings';
 import { idle, step as updateStep, type Policy, type UpdateEvent, type Updates } from '../model/updates';
 import { FIXTURE_NOW, type Fixture, type Problem } from '../fixtures/states';
 import { currentResults, type StoredTalk, type Version } from '../storage/files';
@@ -70,6 +70,8 @@ export class Store {
   editor: EditorApi | null = null;
   generator: Generator | null = null;
   private runs = new Map<string, AbortController>();
+  /** Per scene, the model and source its current result was made from, which a patch edits from. */
+  private basis = new Map<string, Basis>();
   private timer: ReturnType<typeof setInterval> | null = null;
   /** Settings changed by fixtures stay in memory, so tests and the playground leave the browser's own alone. */
   private persist: boolean;
@@ -77,7 +79,7 @@ export class Store {
   /** When the last edit came, and how long parses and word swaps took, for the budgets in spec/ui.yaml. */
   editAt = 0;
   moveAt = 0;
-  metrics = { parseMs: [] as number[], swapMs: [] as number[], moveMs: [] as number[] };
+  metrics = { parseMs: [] as number[], swapMs: [] as number[], moveMs: [] as number[], moveSplit: [] as { render: number; player: number }[], moveCost: [] as { settle: number; work: number }[] };
 
   constructor(init: { talk: StoredTalk; fixture?: Fixture; settings?: Settings; storage?: Storage | null; place?: AppState['place'] }) {
     const store = init.storage ?? null;
@@ -127,7 +129,14 @@ export class Store {
       storageError: null,
     };
     this.storage = store;
+    this.resetBasis();
     this.armTimer();
+  }
+
+  /** The loaded results count as made from the loaded source. */
+  private resetBasis() {
+    this.basis.clear();
+    for (const sc of this.state.good.scenes) this.basis.set(sc.id, { doc: this.state.good, source: this.state.source });
   }
 
   private storage: Storage | null;
@@ -183,16 +192,26 @@ export class Store {
     const ac = new AbortController();
     this.runs.set(id, ac);
     try {
-      const out = await g.run({ scene: id, way, model, doc: this.state.good, source: this.state.source, current: this.state.results[id] }, ac.signal);
-      if (ac.signal.aborted) return;
+      const basis = { doc: this.state.good, source: this.state.source };
+      const s = this.state.settings;
+      const out = await g.run(
+        { scene: id, way, model, doc: basis.doc, source: basis.source, current: this.state.results[id], basis: this.basis.get(id), critic: s.models.final || s.models.redesign || model },
+        ac.signal,
+      );
+      // A run that was cancelled or replaced while it ran may still answer; only the run the scene holds counts.
+      if (ac.signal.aborted || this.runs.get(id) !== ac) return;
+      this.basis.set(id, basis);
       const v: Version = { result: out.result, model: out.model, way, costUsd: out.costUsd, ms: out.ms, at: new Date().toISOString() };
+      const day = today();
+      const spend = { day, usd: (this.state.spend.day === day ? this.state.spend.usd : 0) + (out.costUsd ?? 0) };
       this.set({
         results: { ...this.state.results, [id]: out.result },
         versions: { ...this.state.versions, [id]: [...(this.state.versions[id] ?? []), v] },
         runs: [...this.state.runs, { scene: id, way, model: out.model, costUsd: out.costUsd, ms: out.ms }],
-        spend: { day: today(), usd: (this.state.spend.day === today() ? this.state.spend.usd : 0) + out.costUsd },
+        spend,
         dirty: true,
       });
+      if (this.persist) saveSpend(this.storage, spend);
       this.dispatch({ type: 'finished', id, now: this.now() });
     } catch (e) {
       if (ac.signal.aborted) return;
@@ -371,6 +390,7 @@ export class Store {
       screen: 'workspace',
     });
     this.editor?.setText(t.source);
+    this.resetBasis();
     this.armTimer();
   }
 

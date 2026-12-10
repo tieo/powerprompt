@@ -71,6 +71,14 @@ export function loadSpend(store: Pick<Storage, 'getItem'> | null, day = today())
   }
 }
 
+export function saveSpend(store: Pick<Storage, 'setItem'> | null, s: Spend) {
+  try {
+    store?.setItem(SPEND, JSON.stringify(s));
+  } catch (e) {
+    console.error('spend not saved', e);
+  }
+}
+
 export const underLimit = (s: Settings, spend: Spend) => spend.usd < s.dailyLimitUsd;
 
 /** Editor share of the window: 35 %, at least 440 and at most 720 px, and never more than the window leaves. */

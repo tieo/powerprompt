@@ -12,7 +12,7 @@ export const Present = memo(function Present({ store }: { store: Store }) {
   const doc = useApp(store, (s) => s.good);
   const results = useApp(store, (s) => s.results);
   const spot = useApp(store, (s) => s.spot);
-  const host = useLive(store);
+  const { host } = useLive(store);
   const [started] = useState(Date.now());
   const now = useNow(true);
   const [mainRef, main] = useBox<HTMLDivElement>();
@@ -82,7 +82,7 @@ export const Present = memo(function Present({ store }: { store: Store }) {
         {next && side.width > 0 && (
           <Button className="nextstill" aria-label="Next step" onPress={() => store.stepBy(1)}>
             <span className="stg">
-              <Still doc={doc} results={results} scene={next.scene} step={next.step} width={side.width - 28} />
+              <Still key={next.scene} doc={doc} results={results} scene={next.scene} step={next.step} width={side.width - 28} />
             </span>
           </Button>
         )}

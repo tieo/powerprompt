@@ -6,6 +6,8 @@ export async function open(page: Page, query: Record<string, string> = { fixture
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('./?' + new URLSearchParams(query).toString());
   await expect(page.getByTestId('stage')).toBeVisible();
+  // The stage's player has started; until then a move waits for it, which the timing checks are not about.
+  await expect(page.locator('[data-testid=stage][data-ready]')).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => page.evaluate(() => (window as any).pp.get().spot !== null)).toBe(true);
   return errors;
 }

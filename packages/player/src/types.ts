@@ -41,6 +41,8 @@ export interface PlayerOptions {
   flipMs?: number;
   /** Whether the clock runs from the start. Default true. */
   playing?: boolean;
+  /** A URL serving `frameHtml()`; the frame loads from there in place of srcdoc. */
+  frameUrl?: string;
   /** Bind next and previous keys on the host document too, for hosts where the frame has no focus. Default true. */
   keys?: boolean;
   /** Where to start. Default the first step of the first scene. */
@@ -144,5 +146,23 @@ export interface Inspection {
   /** Word elements in the document that belong to no element of the current scene, and scene roots beyond one. */
   orphans: string[];
   roots: number;
+  faults: number;
+}
+
+/** A word element of the current step on the stage, in stage pixels. */
+export interface WordBox {
+  id: string;
+  box: { x: number; y: number; w: number; h: number };
+  /** Letters (lines for code) the element shows, and how many of them are more than half hidden by the stage's edge
+   *  or by a clipping ancestor. */
+  letters: number;
+  cut: number;
+  /** Visible at this step: displayed, not hidden, not transparent. */
+  shown: boolean;
+}
+
+export interface Measurement {
+  position: Position;
+  words: WordBox[];
   faults: number;
 }

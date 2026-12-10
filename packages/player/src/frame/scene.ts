@@ -8,6 +8,7 @@ import { rand, random } from '../core/rand.js';
 import type { SceneResult, WarningKind } from '../types.js';
 import { fill, shownLines } from './fill.js';
 import { geometryOf, type Geometry, type GeometryOptions } from './geometry.js';
+import { wordElements } from '../core/words.js';
 
 export interface MountContext {
   doc: globalThis.Document;
@@ -23,8 +24,6 @@ export interface MountContext {
 
 type Listener = (detail: Record<string, unknown>) => void;
 
-/** Elements whose words the player shows: every kind but notes, which are never on screen. */
-const shows = (e: Element) => e.kind !== 'notes' && e.words != null;
 
 /** What a render may not carry: external loads and CSS `content` strings, which put words on screen the player
  *  did not insert. */
@@ -95,7 +94,7 @@ export class Mount {
     else for (const w of inspectResult(result)) ctx.warn(w.kind, undefined, w.detail);
 
     const byId = new Map<string, Element[]>();
-    for (const e of scene.elements) if (shows(e)) (byId.get(e.id) ?? byId.set(e.id, []).get(e.id)!).push(e);
+    for (const e of wordElements(scene)) (byId.get(e.id) ?? byId.set(e.id, []).get(e.id)!).push(e);
     for (const [id, entries] of byId) {
       let node = this.find(id);
       if (!node) {
@@ -326,7 +325,7 @@ export class Mount {
   patch(scene: Scene) {
     this.scene = scene;
     const byId = new Map<string, Element[]>();
-    for (const e of scene.elements) if (shows(e)) (byId.get(e.id) ?? byId.set(e.id, []).get(e.id)!).push(e);
+    for (const e of wordElements(scene)) (byId.get(e.id) ?? byId.set(e.id, []).get(e.id)!).push(e);
     for (const [id, entries] of byId) {
       const s = this.slots.get(id);
       if (s) s.entries = entries;
@@ -361,12 +360,12 @@ export class Mount {
 
 /** The element ids of a scene that show words. */
 export function wordIds(scene: Scene): Set<string> {
-  return new Set(scene.elements.filter(shows).map((e) => e.id));
+  return new Set(wordElements(scene).map((e) => e.id));
 }
 
 /** Ids carried within a scene: one label with words in more than one state. */
 export function carriedWithin(scene: Scene): Set<string> {
   const n = new Map<string, number>();
-  for (const e of scene.elements) if (shows(e)) n.set(e.id, (n.get(e.id) ?? 0) + 1);
+  for (const e of wordElements(scene)) n.set(e.id, (n.get(e.id) ?? 0) + 1);
   return new Set([...n].filter(([, c]) => c > 1).map(([id]) => id));
 }

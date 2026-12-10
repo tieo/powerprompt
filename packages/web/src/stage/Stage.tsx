@@ -24,6 +24,9 @@ export function useLive(store: Store) {
   const sync = useRef<StageSync | null>(null);
   const sent = useRef({ doc: good, results });
   const onState = (e: StateEvent) => {
+    // The player's own split of a move: running the old step to its end, and applying the new one.
+    const cost = e as StateEvent & { settleMs?: number; workMs?: number };
+    if (e.cause === 'api' && cost.settleMs != null) store.metrics.moveCost.push({ settle: cost.settleMs, work: cost.workMs ?? 0 });
     if (e.cause === 'api' || e.cause === 'load') return;
     sync.current?.moved({ scene: e.scene, step: e.step });
     store.goTo({ scene: e.scene, step: e.step });
@@ -56,17 +59,20 @@ export function useLive(store: Store) {
       }
       // The cursor may have moved while the model went in; the spot to show is the one wanted now.
       const moved = !docChanged && !resultsChanged && store.moveAt > 0;
+      const asked = performance.now();
       await s.show(store.get().spot);
       if (moved) {
-        // From the cursor move to the player standing on the new step.
-        const ms = performance.now() - store.moveAt;
+        // From the cursor move to the player standing on the new step, split at the moment the stage asked the player.
+        const end = performance.now();
+        const ms = end - store.moveAt;
+        store.metrics.moveSplit.push({ render: asked - store.moveAt, player: end - asked });
         store.moveAt = 0;
         store.metrics.moveMs.push(ms);
         if (ms > 100) console.warn(`the stage reached the cursor after ${Math.round(ms)} ms`);
       }
     })().catch((e) => console.error('stage update failed', e));
   }, [player, good, results, spot]);
-  return host;
+  return { host, ready: !!player };
 }
 
 /** The scene under the cursor with its update and problems. */
@@ -75,7 +81,8 @@ export function Stage({ store, width }: { store: Store; width: number }) {
   const spot = useApp(store, (s) => s.spot);
   const update = useApp(store, (s) => (s.spot ? s.updates.scenes[s.spot.scene] : undefined));
   const problems = useApp(store, (s) => s.problems);
-  const host = useLive(store);
+  const { host, ready } = useLive(store);
+  const box = useRef<HTMLDivElement>(null);
   const height = Math.round((width * 9) / 16);
   const here = problems.filter((p) => p.scene === spot?.scene && p.step === spot?.step);
   const stale = update?.phase === 'stale' || update?.phase === 'running';
@@ -97,11 +104,13 @@ export function Stage({ store, width }: { store: Store; width: number }) {
       aria-label={spot ? `Scene ${spot.scene}, step ${spot.step + 1}` : 'Stage'}
       onKeyDown={onKey}
       data-testid="stage"
+      data-ready={ready || undefined}
+      ref={box}
     >
       <div className="sc" ref={host} style={{ width, height }} />
       {update?.phase === 'running' && <Progress update={update} store={store} />}
       {spot && (update || missing) && <UpdateChip store={store} scene={spot.scene} update={update} missing={missing} />}
-      {here.length > 0 && <ProblemMarks store={store} problems={here} k={width / W} />}
+      {here.length > 0 && <ProblemMarks store={store} problems={here} k={width / W} stage={box} />}
     </div>
   );
 }
@@ -263,19 +272,19 @@ function UpdateDetails({ store, scene, update, model, est }: { store: Store; sce
 }
 
 /** Problems drawn where they are on the stage, each opening its popover. */
-function ProblemMarks({ store, problems, k }: { store: Store; problems: Problem[]; k: number }) {
+function ProblemMarks({ store, problems, k, stage }: { store: Store; problems: Problem[]; k: number; stage: React.RefObject<HTMLDivElement | null> }) {
   const open = useApp(store, (s) => s.problem);
   const hover = useApp(store, (s) => s.hover);
   return (
     <div className="ov">
       {problems.map((p) => (
-        <Mark key={p.id} store={store} p={p} k={k} open={open === p.id} lit={hover === p.id} />
+        <Mark key={p.id} store={store} p={p} k={k} open={open === p.id} lit={hover === p.id} stage={stage} />
       ))}
     </div>
   );
 }
 
-function Mark({ store, p, k, open, lit }: { store: Store; p: Problem; k: number; open: boolean; lit: boolean }) {
+function Mark({ store, p, k, open, lit, stage }: { store: Store; p: Problem; k: number; open: boolean; lit: boolean; stage: React.RefObject<HTMLDivElement | null> }) {
   const ref = useRef<HTMLButtonElement>(null);
   // The popover hangs under the marked area, so the mark stays visible beside it.
   const area = useRef<HTMLDivElement>(null);
@@ -309,7 +318,17 @@ function Mark({ store, p, k, open, lit }: { store: Store; p: Problem; k: number;
         <TriangleAlert size={13} aria-hidden />
         {p.title}
       </Button>
-      <Popover triggerRef={area} isOpen={open} onOpenChange={(o) => !o && store.openProblem(null)} placement="bottom end" className="pop" offset={8}>
+      {/* Kept inside the stage: below the mark where it fits, else above it. */}
+      <Popover
+        triggerRef={area}
+        isOpen={open}
+        onOpenChange={(o) => !o && store.openProblem(null)}
+        placement="bottom end"
+        className="pop"
+        offset={6}
+        containerPadding={4}
+        boundaryElement={stage.current ?? undefined}
+      >
         <Dialog aria-label={p.title}>
           <ProblemDetails store={store} p={p} />
         </Dialog>

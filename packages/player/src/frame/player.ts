@@ -12,6 +12,8 @@ import { VirtualTime } from '../core/vtime.js';
 import type {
   Cause,
   DrawingCheck,
+  Measurement,
+  WordBox,
   FaultEvent,
   Inspection,
   PlayerOptions,
@@ -24,6 +26,7 @@ import type {
 import { Clocked } from './anim.js';
 import { inkMask, readBack } from './geometry.js';
 import { carriedWithin, Mount, wordIds } from './scene.js';
+import { domToJpeg } from 'modern-screenshot';
 
 type Options = Omit<PlayerOptions, 'keys'>;
 
@@ -56,6 +59,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000}
 `;
 
 const FRAME_MS = 1000 / 60;
+
+type Box = { x: number; y: number; w: number; h: number };
+/** The overlap of two boxes, or null. */
+function cross(a: Box, b: Box): Box | null {
+  const x = Math.max(a.x, b.x);
+  const y = Math.max(a.y, b.y);
+  const w = Math.min(a.x + a.w, b.x + b.w) - x;
+  const h = Math.min(a.y + a.h, b.y + b.h) - y;
+  return w > 0 && h > 0 ? { x, y, w, h } : null;
+}
 const FRAME_HORIZON_MS = 500;
 const MAX_FRAMES = 36000;
 
@@ -129,9 +142,15 @@ export class FramePlayer {
   }
 
   /** Scene code sees the player's clock and seeded randomness in place of the browser's. */
+  /** The browser's own timers and clock, which the scene code no longer sees. */
+  private native: Record<string, unknown> = {};
+
   private installTime() {
     const w = this.win;
     const vt = this.vt;
+    for (const k of ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'Date'])
+      this.native[k] = (w as unknown as Record<string, unknown>)[k];
+    this.native.now = w.performance.now;
     w.setTimeout = ((fn: unknown, d?: number, ...a: unknown[]) => vt.setTimeout(fn, d, a)) as typeof w.setTimeout;
     w.setInterval = ((fn: unknown, d?: number, ...a: unknown[]) => vt.setTimeout(fn, d, a, true)) as typeof w.setInterval;
     w.clearTimeout = ((id: unknown) => vt.clear(id)) as typeof w.clearTimeout;
@@ -366,7 +385,13 @@ export class FramePlayer {
     for (const id of ids) {
       const n = this.mount?.slots.get(id)?.node;
       if (!n) continue;
-      if (getComputedStyle(n).viewTransitionName === 'none' || n.style.viewTransitionName) n.style.viewTransitionName = vtName(id);
+      if (getComputedStyle(n).viewTransitionName !== 'none' && !n.style.viewTransitionName) continue;
+      const name = vtName(id);
+      n.style.viewTransitionName = name;
+      // Scene code may have cloned the element (a torn copy, a reflection) with the name it carried then; a name
+      // held twice aborts the transition, so only the word element keeps it.
+      for (const o of this.win.document.querySelectorAll<HTMLElement>('[style*="view-transition-name"]'))
+        if (o !== n && o.style.viewTransitionName === name) o.style.viewTransitionName = '';
     }
   }
 
@@ -656,6 +681,68 @@ export class FramePlayer {
     const roots = d.querySelectorAll('[data-pp-scene]').length;
     if (roots !== 1) orphans.push(`${roots} scene roots`);
     return { position: this.position(), words: this.mount?.readback() ?? [], orphans, roots, faults: this.faults };
+  }
+
+  /** Where each word element of the current step is on the stage and how many of its letters are cut off: by the
+   *  stage's edge or by an ancestor that clips. Elements hidden at this step (no opacity, not displayed) count as
+   *  not shown and are not checked. */
+  measure(): Measurement {
+    const m = this.mount;
+    if (!m) return { position: this.position(), words: [], faults: this.faults };
+    const v = this.viewport.getBoundingClientRect();
+    const k = this.scale;
+    const toStage = (r: DOMRect) => ({ x: (r.x - v.x) / k, y: (r.y - v.y) / k, w: r.width / k, h: r.height / k });
+    const stage = { x: 0, y: 0, w: this.size.width, h: this.size.height };
+    const clips: [Element, ReturnType<typeof toStage>][] = [];
+    const words = [...m.slots.values()].map((slot): WordBox => {
+      const n = slot.node;
+      let opacity = 1;
+      let hidden = false;
+      clips.length = 0;
+      for (let e: Element | null = n; e && e !== m.root.parentElement; e = e.parentElement) {
+        const cs = this.win.getComputedStyle(e);
+        opacity *= Number(cs.opacity);
+        if (cs.display === 'none' || cs.visibility === 'hidden') hidden = true;
+        if (e !== n && cs.overflow !== 'visible' && cs.overflow !== '') clips.push([e, toStage(e.getBoundingClientRect())]);
+      }
+      const box = toStage(n.getBoundingClientRect());
+      const shown = !hidden && opacity > 0.05 && box.w > 0 && box.h > 0;
+      const parts = [...n.querySelectorAll('.pp-ch')];
+      const units = parts.length ? parts : [...n.querySelectorAll('.pp-line')];
+      let cut = 0;
+      if (shown)
+        for (const u of units) {
+          const r = toStage(u.getBoundingClientRect());
+          if (r.w * r.h === 0) continue;
+          let vis = cross(r, stage);
+          for (const [, c] of clips) vis = vis && cross(vis, c);
+          if (!vis || vis.w * vis.h < 0.5 * r.w * r.h) cut++;
+        }
+      return { id: slot.id, box, letters: units.length, cut, shown };
+    });
+    return { position: this.position(), words, faults: this.faults };
+  }
+
+  /** The stage as a JPEG, drawn from the page itself (the frame has no screenshot of its own). */
+  async capture(scale = 0.5): Promise<string> {
+    const m = this.mount;
+    if (!m) throw new Error('no scene');
+    // The capture library waits on the browser's timers, which the paused player clock would never fire.
+    const w = this.win as unknown as Record<string, unknown>;
+    const swapped: Record<string, unknown> = {};
+    for (const [k, f] of Object.entries(this.native)) {
+      if (k === 'now') continue;
+      swapped[k] = w[k];
+      w[k] = f;
+    }
+    const now = Object.getOwnPropertyDescriptor(this.win.performance, 'now');
+    Object.defineProperty(this.win.performance, 'now', { value: this.native.now, configurable: true });
+    try {
+      return await domToJpeg(m.root, { width: this.size.width, height: this.size.height, scale, quality: 0.8 });
+    } finally {
+      Object.assign(w, swapped);
+      if (now) Object.defineProperty(this.win.performance, 'now', now);
+    }
   }
 
   /** Reads the words back from a drawing marked `data-pp-draws="<id>"` (a canvas or an SVG) and compares its ink

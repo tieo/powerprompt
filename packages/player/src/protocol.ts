@@ -17,6 +17,8 @@ export type Command =
   | { cmd: 'update'; doc: unknown; results?: unknown }
   | { cmd: 'position' }
   | { cmd: 'inspect' }
+  | { cmd: 'measure' }
+  | { cmd: 'capture'; scale?: number }
   | { cmd: 'checkDrawing'; id: string }
   | { cmd: 'key'; key: string };
 

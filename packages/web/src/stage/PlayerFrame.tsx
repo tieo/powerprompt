@@ -1,9 +1,12 @@
 // A player in the page: the stage, a step thumbnail or a neighbouring scene. Each is its own player instance on
 // the talk's model and results; a still is paused on a settled frame of its step.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPlayer, type Player, type SceneResult, type StateEvent } from '@powerprompt/player';
 import type { Document } from '@powerprompt/syntax';
 import { LIBS } from './libs';
+
+/** The player's frame, served beside the page (vite.config.ts), relative so any base path works. */
+export const FRAME_URL = './player-frame.html';
 
 /** How far into a step a still is taken: entrances have ended, counts have landed. */
 export const SETTLED_MS = 4000;
@@ -26,10 +29,11 @@ export function usePlayer(
     const p = createPlayer(host.current!, {
       doc: f.doc,
       results: f.results,
-      libs: LIBS,
+      libs: libsFor(f.results),
       keys: false,
       playing: f.playing,
       start: f.start ?? undefined,
+      frameUrl: FRAME_URL,
     });
     p.frame.tabIndex = -1;
     const off = p.on('state', (e) => onState.current?.(e));
@@ -47,8 +51,19 @@ export function usePlayer(
   return { host, player };
 }
 
+/** Only the libraries the results name: each is evaluated in every frame that receives it. */
+function libsFor(results: Record<string, SceneResult>): Record<string, string> {
+  const names = new Set(Object.values(results).flatMap((r) => r?.libs ?? []));
+  // Flip comes with gsap.
+  if (names.has('gsap')) names.add('Flip');
+  return Object.fromEntries(Object.entries(LIBS).filter(([k]) => names.has(k)));
+}
+
 /** A paused frame of one scene and step, kept in step with the talk. */
-export function Still({ doc, results, scene, step, width }: { doc: Document; results: Record<string, SceneResult>; scene: string; step: number; width: number }) {
+export function Still({ doc, results: all, scene, step, width }: { doc: Document; results: Record<string, SceneResult>; scene: string; step: number; width: number }) {
+  // Only its own scene's result: a still neither carries nor refreshes for the others.
+  const own = all[scene];
+  const results = useMemo(() => (own ? { [scene]: own } : {}), [scene, own]);
   const { host, player } = usePlayer(doc, results, { scene, step }, { playing: false });
   const shown = useRef<string>('');
   // The model the player was made with; later ones go in through update.

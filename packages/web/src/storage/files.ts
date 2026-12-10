@@ -7,7 +7,7 @@ export interface Version {
   result: SceneResult;
   model: string;
   way: 'patch' | 'redesign';
-  costUsd: number;
+  costUsd: number | null;
   ms: number;
   /** ISO time it was made. */
   at: string;

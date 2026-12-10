@@ -6,6 +6,7 @@ import type {
   Document,
   DrawingCheck,
   Inspection,
+  Measurement,
   PlayerEvents,
   PlayerOptions,
   Position,
@@ -16,6 +17,7 @@ export * from './types.js';
 export { expectedLines, toLines, type Line, type Run, type Mark } from './core/lines.js';
 export { makePlan, move, entryTime, duration, type Plan, type Pos, type Move } from './core/plan.js';
 export { rand, random } from './core/rand.js';
+export { wordElements, ownWordsId } from './core/words.js';
 
 declare const __PP_FRAME__: string;
 
@@ -50,6 +52,10 @@ export interface Player {
   position(): Promise<Position>;
   /** Words as shown, orphan elements and fault count, for checks. */
   inspect(): Promise<Inspection>;
+  /** Each word element's box on the stage at the current step and its letters cut off by an edge. */
+  measure(): Promise<Measurement>;
+  /** The stage as it is now, as a JPEG data URL, at `scale` of its size (default 0.5). */
+  capture(scale?: number): Promise<string>;
   /** Reads the words back from a drawing of an element's words (`data-pp-draws`), letter by letter. */
   checkDrawing(id: string): Promise<DrawingCheck>;
   on<K extends keyof PlayerEvents>(type: K, fn: Handler<K>): () => void;
@@ -77,7 +83,10 @@ export function createPlayer(container: HTMLElement, options: PlayerOptions): Pl
   frame.setAttribute('sandbox', 'allow-scripts');
   frame.setAttribute('title', 'presentation');
   frame.style.cssText = 'border:0;width:100%;height:100%;display:block';
-  frame.srcdoc = frameHtml();
+  // Served from a URL of its own (frameHtml() as a file), the sandboxed frame gets a process of its own in browsers
+  // that isolate sandboxed frames; as srcdoc it shares the host page's main thread.
+  if (options.frameUrl) frame.src = options.frameUrl;
+  else frame.srcdoc = frameHtml();
   let nextId = 1;
   const pending = new Map<number, { resolve(v: unknown): void; reject(e: Error): void }>();
   const handlers: { [K in keyof PlayerEvents]: Handler<K>[] } = { state: [], fault: [], warning: [] };
@@ -111,7 +120,7 @@ export function createPlayer(container: HTMLElement, options: PlayerOptions): Pl
         }),
     );
 
-  const { keys, ...frameOptions } = options;
+  const { keys, frameUrl: _frameUrl, ...frameOptions } = options;
   const onKey = (ev: KeyboardEvent) => {
     if (!KEYS.has(ev.key) || ev.defaultPrevented) return;
     const t = ev.target as HTMLElement | null;
@@ -141,6 +150,8 @@ export function createPlayer(container: HTMLElement, options: PlayerOptions): Pl
     update: (doc, results) => send({ cmd: 'update', doc, results }),
     position: () => send({ cmd: 'position' }),
     inspect: () => send({ cmd: 'inspect' }),
+    measure: () => send({ cmd: 'measure' }),
+    capture: (scale) => send({ cmd: 'capture', scale }),
     checkDrawing: (id) => send({ cmd: 'checkDrawing', id }),
     on(type, fn) {
       (handlers[type] as unknown[]).push(fn);

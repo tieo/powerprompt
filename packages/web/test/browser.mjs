@@ -2,6 +2,7 @@
 //   node test/browser.mjs e2e [playwright args]     the inputs of spec/ui.yaml (test/e2e)
 //   node test/browser.mjs layout                    the layout check at 390, 1100 and 1680 wide, light and dark
 //   node test/browser.mjs shots <out> [name=query]  screenshots beside the mock's frames
+//   node test/browser.mjs trace [out.json]          where a cursor move's time goes, from a Chromium trace
 //   node test/browser.mjs all [playwright args]     builds the player and the client first, then e2e
 // Each other job needs `pnpm build` first; NODE_PATH and PLAYWRIGHT_BROWSERS_PATH already set are kept.
 import { spawnSync } from 'node:child_process';
@@ -42,6 +43,7 @@ if (job === 'e2e') {
 if (job === 'layout') run([join(here, 'layout-check.mjs'), join(here, 'layout.config.mjs'), args[0] ?? 'layout-out']);
 else if (job === 'selftest') run([join(here, 'layout-check.mjs'), '--selftest', args[0] ?? 'layout-out/selftest']);
 else if (job === 'shots') run([join(here, 'shots.mjs'), ...args]);
+else if (job === 'trace') run([join(here, 'trace-move.mjs'), ...args]);
 else {
   console.error('usage: node test/browser.mjs e2e|layout|selftest|shots [args]');
   process.exit(2);

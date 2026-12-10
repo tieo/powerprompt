@@ -70,7 +70,7 @@ export const FIXTURES: Record<string, Fixture> = {
         kind: 'cut',
         title: 'Cut off',
         element: 'gps/t1',
-        rect: { x: 905, y: 470, w: 375, h: 34 },
+        rect: { x: 905, y: 472, w: 375, h: 30 },
         letters: { text: CUT_TEXT, shown: 33 },
       },
       {

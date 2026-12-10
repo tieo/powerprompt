@@ -53,6 +53,10 @@ async function run(m: ToFrame): Promise<unknown> {
       return player.position();
     case 'inspect':
       return player.inspect();
+    case 'measure':
+      return player.measure();
+    case 'capture':
+      return player.capture(m.scale);
     case 'checkDrawing':
       return player.checkDrawing(m.id);
     case 'key':

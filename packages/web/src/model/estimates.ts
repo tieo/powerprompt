@@ -7,7 +7,8 @@ export interface Run {
   scene: string;
   way: 'swap' | 'patch' | 'redesign';
   model: string;
-  costUsd: number;
+  /** null when the run's model has no known price. */
+  costUsd: number | null;
   ms: number;
 }
 
@@ -21,7 +22,7 @@ type Range2 = { usd: number[]; ms: number[] };
 const SEED = seed.perScene as Record<'patch' | 'redesign', Record<string, Range2 | undefined>>;
 
 export function estimate(runs: Run[], way: 'patch' | 'redesign', model: string): Estimate | null {
-  const r = runs.filter((x) => x.way === way && x.model === model);
+  const r = runs.filter((x): x is Run & { costUsd: number } => x.way === way && x.model === model && x.costUsd != null);
   if (!r.length) {
     const m = SEED[way][model];
     return m ? { n: 0, usd: [m.usd[0], m.usd[1]], ms: [m.ms[0], m.ms[1]] } : null;
@@ -53,7 +54,7 @@ function span(a: string, b: string): string {
  * whole-talk cost scaled the same way; null without either.
  */
 export function talkEstimate(runs: Run[], model: string, scenes: number): string | null {
-  const own = runs.filter((x) => x.way === 'redesign' && x.model === model);
+  const own = runs.filter((x): x is Run & { costUsd: number } => x.way === 'redesign' && x.model === model && x.costUsd != null);
   if (own.length) return `${money((own.reduce((a, x) => a + x.costUsd, 0) / own.length) * scenes, true)} a talk`;
   const usd = (seed.talk.usd as Record<string, number | undefined>)[model];
   return usd == null ? null : `${money((usd * scenes) / seed.talk.scenes, true)} a talk`;

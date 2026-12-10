@@ -19,7 +19,7 @@ export function Strip({ store, doc, results, scene, width }: { store: Store; doc
       </Button>
       {steps.map((k) => (
         <Button
-          key={k}
+          key={`${scene}:${k}`}
           className={`th${spot?.scene === scene && spot.step === k ? ' on' : ''}`}
           aria-label={`Step ${k + 1}`}
           aria-current={spot?.scene === scene && spot.step === k ? 'step' : undefined}
