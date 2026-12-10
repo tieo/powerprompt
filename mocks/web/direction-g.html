@@ -479,18 +479,23 @@ function player() {
     else apply(k);
     report();
   }
+  function measure() {
+    var out = [];
+    P.marks.forEach(function (m) {
+      var n = root.querySelector(m.sel);
+      if (!n || getComputedStyle(n).visibility === 'hidden') return;
+      var r = n.getBoundingClientRect();
+      if (r.width) out.push({ key: m.key, x: r.left, y: r.top, w: r.width, h: r.height });
+    });
+    parent.postMessage({ pp: P.fid, rects: out }, '*');
+  }
+  // Marks are measured at once and again when every finite animation has ended: a scene off screen holds its
+  // entrance animation until it is shown, and what it moves is somewhere else until then.
   function report() {
     if (!P.marks.length) return;
-    setTimeout(function () {
-      var out = [];
-      P.marks.forEach(function (m) {
-        var n = root.querySelector(m.sel);
-        if (!n || getComputedStyle(n).visibility === 'hidden') return;
-        var r = n.getBoundingClientRect();
-        if (r.width) out.push({ key: m.key, x: r.left, y: r.top, w: r.width, h: r.height });
-      });
-      parent.postMessage({ pp: P.fid, rects: out }, '*');
-    }, P.live ? 900 : 80);
+    measure();
+    var run = (document.getAnimations ? document.getAnimations() : []).filter(function (a) { var t = a.effect && a.effect.getComputedTiming(); return !t || isFinite(t.endTime); });
+    Promise.all(run.map(function (a) { return a.finished.catch(function () {}); })).then(function () { measure(); setTimeout(measure, 120); });
   }
   for (var i = 1; i <= P.step; i++) apply(i);
   report();
