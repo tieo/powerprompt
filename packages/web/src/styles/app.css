@@ -474,7 +474,6 @@ input.inp:focus { outline: none; border-color: var(--acc); }
 .chart .ct.acc { fill: var(--acc); }
 .chart .cref { stroke: var(--acc); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .chart .cbest { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 2 4; }
-.chart .cpath { fill: none; stroke: var(--muted); stroke-width: 1.5; }
 .chart .cown { fill: var(--bg); stroke: var(--text); stroke-width: 2; }
 .chart .con { fill: var(--acc); stroke: var(--acc); stroke-width: 3; stroke-opacity: .35; }
 .chart .pick { cursor: pointer; }

@@ -736,13 +736,33 @@ export class FramePlayer {
       w[k] = f;
     }
     const now = Object.getOwnPropertyDescriptor(this.win.performance, 'now');
+    let sandbox: { remove(): void } | null = null;
     Object.defineProperty(this.win.performance, 'now', { value: this.native.now, configurable: true });
     try {
-      return await domToJpeg(m.root, { width: this.size.width, height: this.size.height, scale, quality: 0.8 });
+      sandbox = this.styleSandbox();
+      const opts = { width: this.size.width, height: this.size.height, scale, quality: 0.8, sandbox };
+      return await domToJpeg(m.root, opts as unknown as { width: number });
     } finally {
+      sandbox?.remove();
       Object.assign(w, swapped);
       if (now) Object.defineProperty(this.win.performance, 'now', now);
     }
+  }
+
+  /** Where the capture library reads each element's default styles. It would make an iframe for that, which this
+   *  frame's opaque origin cannot reach into; a shadow root with every inherited style reset gives the same
+   *  defaults. Shaped as the iframe the library expects (contentWindow.document, getComputedStyle, remove). */
+  private styleSandbox() {
+    const d = this.win.document;
+    const host = d.createElement('div');
+    host.style.cssText = 'all:initial;position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;visibility:hidden';
+    const shadow = host.attachShadow({ mode: 'open' });
+    const body = d.createElement('div');
+    body.style.cssText = 'all:initial';
+    shadow.append(body);
+    d.body.append(host);
+    const doc = { body, createElement: (n: string) => d.createElement(n), createElementNS: (ns: string, n: string) => d.createElementNS(ns, n) };
+    return { contentWindow: { document: doc, getComputedStyle: (e: Element, p?: string | null) => this.win.getComputedStyle(e, p) }, remove: () => host.remove() };
   }
 
   /** Reads the words back from a drawing marked `data-pp-draws="<id>"` (a canvas or an SVG) and compares its ink
