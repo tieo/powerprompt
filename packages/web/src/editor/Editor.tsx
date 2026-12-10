@@ -6,6 +6,7 @@ import { openSearchPanel, search, searchKeymap } from '@codemirror/search';
 import type { Document } from '@powerprompt/syntax';
 import { useApp, type AppState, type Store } from '../app/store';
 import type { Problem } from '../fixtures/states';
+import { replacement } from '../model/sync';
 import type { Updates } from '../model/updates';
 import { NO_MARKS, ppEditor, setMarks, type Marks, type SceneStatus } from './marks';
 
@@ -44,6 +45,10 @@ export function Editor({ store }: { store: Store }) {
       },
       // A new talk starts with its own undo history.
       setText: (text) => v.setState(EditorState.create({ doc: text, extensions })),
+      replace: (text) => {
+        const c = replacement(v.state.doc.toString(), text);
+        if (c) v.dispatch({ changes: c, userEvent: 'input.replace' });
+      },
       undo: () => void undo(v),
       redo: () => void redo(v),
       find: () => void openSearchPanel(v),

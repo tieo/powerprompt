@@ -4,6 +4,7 @@ import { Store, type Overlay } from './app/store';
 import { Talks } from './app/talk';
 import { EXAMPLE, EXAMPLE_TALK } from './fixtures/example';
 import { fakeGenerator } from './fixtures/generator';
+import { fixtureLink } from './fixtures/link';
 import { fixtureOf } from './fixtures/states';
 import { createGenerator } from './generate';
 import { browserCompute, browserHost } from './generate/host';
@@ -43,6 +44,10 @@ async function start() {
     // ?generator=fake: runs answer after ?ms (default 10 s) with the current result, or fail with ?fail.
     store.generator =
       q.get('generator') === 'fake' ? fakeGenerator({ ms: Number(q.get('ms') ?? 10_000), fail: q.get('fail') ?? undefined }) : endpointGenerator(store);
+    // ?link=synced|writing|conflict|reconnect, or failed:<denied|file-gone|folder-gone|error>, shows the talk linked
+    // to a folder in that state.
+    const link = q.get('link');
+    if (link) store.setLink(fixtureLink(link));
     (window as unknown as { pp: Store }).pp = store;
     root.render(<App store={store} talks={null} />);
     // ?screen=overview|present, ?open=menu|palette|settings|scenes and ?problem=<id> open those once the stage is there.
@@ -51,7 +56,7 @@ async function start() {
     const overlay = q.get('open');
     const problem = q.get('problem');
     setTimeout(() => {
-      if (overlay && ['menu', 'palette', 'settings', 'scenes', 'regenerate', 'updates', 'spend', 'final'].includes(overlay)) store.open(overlay as Overlay);
+      if (overlay && ['menu', 'palette', 'settings', 'scenes', 'regenerate', 'updates', 'spend', 'final', 'link'].includes(overlay)) store.open(overlay as Overlay);
       if (problem) store.openProblem(problem);
     }, 500);
     return;

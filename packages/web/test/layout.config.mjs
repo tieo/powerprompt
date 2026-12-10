@@ -22,6 +22,9 @@ export default {
     `${full}&open=spend`,
     `${full}&open=final`,
     '?fixture=versions&screen=versions',
+    `${full}&link=conflict&open=link`,
+    `${full}&link=reconnect`,
+    '?fixture=limit,working&link=failed:error&open=link',
   ],
   waitFor: '.app',
   before: async (page) => {
@@ -36,6 +39,6 @@ export default {
     ['.pres .stg.big', '.pres .side'],
   ],
   siblings: ['.vside > *', '.cmp > *', '.vmain > *', '.pv > *', '.rail .row > *', '.strip > *', '.cards > *', '.top > *', '.sh > *', '.menu .cols > *'],
-  cutAllowed: '.br .nm, .rw .k, .rw .n, .vit .t, .mbtn .nm, .ssel .nm, .tn .nm, .card .nm, .cst, .menu .it .lbl, .menu .it .val, .stchip .msg, .stchip .est, .rad .id, .chl .l, .pres .sn, .slist .nm, .cm-line',
+  cutAllowed: '.flink .fn, .flhead .fn, .br .nm, .rw .k, .rw .n, .vit .t, .mbtn .nm, .ssel .nm, .tn .nm, .card .nm, .cst, .menu .it .lbl, .menu .it .val, .stchip .msg, .stchip .est, .rad .id, .chl .l, .pres .sn, .slist .nm, .cm-line',
   hold: `${full}&line=42`,
 };

@@ -8,6 +8,7 @@ import { Moon, Sun } from 'lucide-react';
 import { App } from '../app/App';
 import { Store, type Overlay } from '../app/store';
 import { TopBar } from '../chrome/TopBar';
+import { fixtureLink } from '../fixtures/link';
 import { Editor } from '../editor/Editor';
 import { EXAMPLE } from '../fixtures/example';
 import { fakeGenerator } from '../fixtures/generator';
@@ -29,6 +30,8 @@ interface Setup {
   screen?: 'overview' | 'present';
   generator?: 'slow' | 'fail';
   edit?: (src: string) => string;
+  /** The talk linked to a folder in this state (fixtures/link.ts). */
+  link?: string;
 }
 
 interface Entry {
@@ -45,6 +48,7 @@ function makeStore(s: Setup, theme: 'dark' | 'light'): Store {
   const store = new Store({ talk: EXAMPLE, fixture: f, storage: null });
   store.setSettings({ theme });
   if (s.generator) store.generator = fakeGenerator(s.generator === 'fail' ? { ms: 3000, fail: '429 Too Many Requests: rate limit reached for requests' } : { ms: 12_000 });
+  if (s.link) store.setLink(fixtureLink(s.link));
   if (s.edit) store.edit(s.edit(store.get().source), store.get().cursor);
   if (s.screen) store.show(s.screen);
   if (s.overlay) store.open(s.overlay);
@@ -82,6 +86,13 @@ const GROUPS: Record<string, Entry[]> = {
     { name: 'Updating', w: 1100, h: 44, setup: { fixture: ['working'] }, show: (s) => <TopBar store={s} /> },
     { name: 'Limit reached', w: 1100, h: 44, setup: { fixture: ['limit'] }, show: (s) => <TopBar store={s} /> },
     { name: 'Long name, unsaved', w: 700, h: 44, setup: { fixture: ['full'], edit: (s) => s + ' ' }, show: (s) => <TopBar store={s} /> },
+    ...['synced', 'writing', 'conflict', 'reconnect', 'failed:denied', 'failed:file-gone', 'failed:folder-gone', 'failed:error'].map((l) => ({
+      name: `Folder ${l.replace(':', ', ')}`,
+      w: 1100,
+      h: 44,
+      setup: { link: l },
+      show: (s: Store) => <TopBar store={s} />,
+    })),
   ],
   Editor: [
     { name: 'At rest', w: 520, h: 420, setup: at(TRUETIME), show: (s) => <Editor store={s} /> },

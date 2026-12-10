@@ -370,13 +370,40 @@ input.inp:focus { outline: none; border-color: var(--acc); }
 .talkbar .sg button.on { background: #3cc3d2; }
 .talkbar .sg.now { outline: 2px solid #3cc3d2; outline-offset: 2px; }
 
+.flink { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 9px; border-radius: 7px; border: 0; background: transparent; color: var(--muted); font-size: 12.5px; cursor: pointer; flex: none; max-width: 240px; min-width: 0; }
+.flink[data-hovered], .flink.on { background: var(--hover); color: var(--text); }
+.flink .fn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.flink .st { flex: none; }
+.flink[data-phase="synced"] .st { color: var(--ok); }
+.flink[data-phase="conflict"] { background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+.flink[data-phase="failed"] { background: var(--err-soft); color: var(--err); font-weight: 600; }
+.flink[data-phase="reconnect"] { border: 1px solid var(--line2); color: var(--text); }
+.flink .rc { font-weight: 600; white-space: nowrap; }
+.flpop { width: min(420px, calc(100vw - 24px)); box-sizing: border-box; min-width: 0; padding: 6px; }
+.flhead { display: flex; align-items: center; gap: 9px; padding: 8px 10px; min-width: 0; }
+.flhead .fn { margin: 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+.flhead .chip { flex: none; font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--hover); color: var(--muted); font-variant-numeric: tabular-nums; }
+.flhead[data-phase="synced"] .chip { color: var(--ok); }
+.flhead[data-phase="conflict"] .chip { background: var(--warn-soft); color: var(--warn); }
+.flhead[data-phase="failed"] .chip { background: var(--err-soft); color: var(--err); }
+.flpop .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px 4px 8px; }
+.flpop .side { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 10px; border-radius: 8px; border: 1px solid var(--line); min-width: 0; }
+.flpop .side .k { font-size: 12px; color: var(--muted); }
+.flpop .side .btn { justify-content: center; }
+.flpop .delta { display: flex; gap: 8px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.flpop .delta .add { color: var(--ok); }
+.flpop .delta .rem { color: var(--err); }
+.flpop .msg { margin: 0 10px 8px; padding: 8px 10px; border-radius: 7px; background: var(--err-soft); color: var(--err); font-size: 12px; overflow-wrap: anywhere; }
+.flpop .fla { display: flex; padding: 0 10px 8px; }
+.flpop .flmore { border-top: 1px solid var(--line); margin: 0 -6px; padding: 6px 6px 0; }
+.flpop .flmore .opt { width: 100%; border: 0; background: transparent; color: var(--text); font-size: 13px; }
 .dropzone { position: absolute; inset: 0; z-index: 50; border: 3px dashed var(--acc); background: var(--acc-soft); pointer-events: none; }
 .banner { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 8px; background: var(--raise); box-shadow: var(--shadow); max-width: calc(100vw - 32px); }
 .banner.err { color: var(--err); }
 
 /* phone width: the preview alone, the editor one step away */
 @media (max-width: 699px) {
-  .act .cause, .act small, .top .btn.pri .lbl, .limchip .meter, .btn.acc .est { display: none; }
+  .act .cause, .act small, .top .btn.pri .lbl, .limchip .meter, .btn.acc .est, .flink .fn { display: none; }
   .top .btn.pri { padding: 0 8px; }
   .sh .btn.ghost, .sh .split .btn:last-child { display: none; }
   .sh .split .btn:first-child { border-radius: 7px; }

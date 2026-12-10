@@ -19,6 +19,11 @@ through a relative `v1` endpoint (OpenAI compatible) unless the settings name an
 | `src/fixtures` | the measured talk from `mocks/web/data.json` and the states generation and checks will produce later |
 | `src/playground` | every component in every state (`playground.html`) |
 
+A talk opened from a folder or saved to one stays synced with it where the browser has folder access (Chromium):
+`src/app/talk.ts` writes the changed files about 1 s after the last change and takes `<name>.typ` changed outside
+into the editor (`FileSystemObserver` where the browser has it, else a check every 2 s while the tab shows); what a
+read of the file means is `reconcile` in `src/model/sync.ts`. Elsewhere the talk stays in IndexedDB with zips.
+
 Generation plugs in through `Generator` in `src/model/generate.ts`: `store.generator` runs a scene's patch or
 redesign and answers with its result, cost and time. Without one, scenes that need a model stay out of date.
 
@@ -26,8 +31,9 @@ redesign and answers with its result, cost and time. Without one, scenes that ne
 
 `?fixture=working,problem` opens the measured talk in those states (`working`, `problem`, `failed`, `limit`, `fresh`,
 `full`), leaving the browser's own talk and settings alone. `&line=155` puts the cursor on a line, `&open=menu`
-(`palette`, `settings`, `scenes`), `&screen=overview` (`present`) and `&problem=gps-cut` open those, and
-`&generator=fake&ms=4000` answers runs after 4 s with the current result (`&fail=<message>` fails them).
+(`palette`, `settings`, `scenes`, `link`), `&screen=overview` (`present`) and `&problem=gps-cut` open those, and
+`&link=synced` (`writing`, `conflict`, `reconnect`, `failed:file-gone` and the other causes) shows the talk linked
+to a folder in that state, and `&generator=fake&ms=4000` answers runs after 4 s with the current result (`&fail=<message>` fails them).
 `?talk=example` opens the measured talk as a talk of its own.
 
 ## Build and test

@@ -12,13 +12,16 @@ import { DEFAULTS, loadSettings, saveSpend, shownTheme, loadSpend, saveSettings,
 import { idle, step as updateStep, type Policy, type UpdateEvent, type Updates } from '../model/updates';
 import { FIXTURE_NOW, type Fixture, type Problem } from '../fixtures/states';
 import { currentResults, type StoredTalk, type Version } from '../storage/files';
+import type { FolderLink } from '../model/sync';
 
 export type Screen = 'workspace' | 'overview' | 'present' | 'versions';
-export type Overlay = null | 'menu' | 'palette' | 'settings' | 'scenes' | 'rename' | 'replace' | 'regenerate' | 'updates' | 'spend' | 'final';
+export type Overlay = null | 'link' | 'menu' | 'palette' | 'settings' | 'scenes' | 'rename' | 'replace' | 'regenerate' | 'updates' | 'spend' | 'final';
 
 export interface EditorApi {
   moveCursor(offset: number): void;
   setText(text: string): void;
+  /** Replaces the text as one edit: the cursor keeps its place, undo brings the text before back. */
+  replace(text: string): void;
   undo(): void;
   redo(): void;
   find(): void;
@@ -57,6 +60,8 @@ export interface AppState {
   pending: StoredTalk | null;
   /** The last thing that went wrong with storage, as its own message. */
   storageError: string | null;
+  /** The folder the talk is synced with, and how that stands; null where it has none. */
+  link: FolderLink | null;
 }
 
 const EMPTY_SOURCE = '';
@@ -127,6 +132,7 @@ export class Store {
       place: init.place ?? null,
       pending: null,
       storageError: null,
+      link: null,
     };
     this.storage = store;
     this.resetBasis();
@@ -406,8 +412,15 @@ export class Store {
     return { name: this.state.name, source: this.state.source, versions: this.state.versions, runs: this.state.runs };
   }
 
-  saved(place: AppState['place']) {
-    this.set({ dirty: false, place, storageError: null });
+  /** The talk was written; with `as` (the state the write was taken from), it stays dirty where it changed since. */
+  saved(place: AppState['place'], as?: AppState) {
+    const s = this.state;
+    const same = !as || (as.source === s.source && as.versions === s.versions && as.runs === s.runs && as.name === s.name);
+    this.set({ dirty: same ? false : s.dirty, place, storageError: null });
+  }
+
+  setLink(link: FolderLink | null) {
+    this.set({ link });
   }
 
   clearStorageError() {

@@ -41,6 +41,8 @@ export interface Session {
   dirty: boolean;
   /** The folder the talk lives in, where the browser can keep one. */
   folder?: FileSystemDirectoryHandle;
+  /** What the folder held at the last sync, so a reload tells changes made outside from changes made here. */
+  synced?: Files;
 }
 
 export const browserStore = (idb: IDBFactory = indexedDB) => ({

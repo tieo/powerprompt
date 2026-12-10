@@ -158,7 +158,7 @@ export function App({ store, talks }: { store: Store; talks: Talks | null }) {
         if (f && talks) void talks.drop(f);
       }}
     >
-      {screen !== 'present' && <TopBar store={store} ref={menuRef} present={screen === 'workspace' || screen === 'versions'} />}
+      {screen !== 'present' && <TopBar store={store} talks={talks} ref={menuRef} present={screen === 'workspace' || screen === 'versions'} />}
       <div className="screen" hidden={screen !== 'workspace'}>
         <Workspace store={store} />
       </div>

@@ -8,11 +8,15 @@ import { underLimit } from '../model/settings';
 import { round } from '../model/updates';
 import { CircleDashed, LoaderCircle, Logo } from '../ui/icons';
 import { Tip } from '../ui/Tip';
+import type { Talks } from '../app/talk';
+import { FolderLink } from './FolderLink';
 
-/** The talk's name (the menu of every action, also Ctrl+K), the update round while one runs, the limit when reached, Present. */
-export const TopBar = forwardRef<HTMLButtonElement, { store: Store; present?: boolean }>(function TopBar({ store, present = true }, menuRef) {
+/** The talk's name (the menu of every action, also Ctrl+K), the update round while one runs, the limit when reached,
+ *  the folder the talk is synced with, Present. */
+export const TopBar = forwardRef<HTMLButtonElement, { store: Store; talks?: Talks | null; present?: boolean }>(function TopBar({ store, talks = null, present = true }, menuRef) {
   const name = useApp(store, (s) => s.name);
-  const dirty = useApp(store, (s) => s.dirty);
+  // With a folder, the folder's own state shows what is not written yet.
+  const dirty = useApp(store, (s) => s.dirty && !s.link);
   const menuOpen = useApp(store, (s) => s.overlay === 'menu' || s.overlay === 'palette');
   const hasScenes = useApp(store, (s) => s.good.scenes.length > 0);
   return (
@@ -28,6 +32,7 @@ export const TopBar = forwardRef<HTMLButtonElement, { store: Store; present?: bo
       <div className="spacer" />
       <Activity store={store} />
       <Limit store={store} />
+      <FolderLink store={store} talks={talks} />
       {present && (
         <Tip text="Presents from this step (Ctrl Enter)">
           <Button className="btn pri" isDisabled={!hasScenes} onPress={() => store.show('present')}>

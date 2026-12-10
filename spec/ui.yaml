@@ -17,6 +17,11 @@ storage:
   talk: a folder holding <name>.typ and .powerprompt/ (one JSON per scene version, settings, spend);
         opened with the File System Access API where the browser has it, else kept in IndexedDB with
         import and export of the folder as a zip
+  folder sync: where the browser has folder access, a talk opened from a folder (Open talk) or saved to one (Ctrl+S)
+        stays linked to it; every change is written there about 1 s after the last one, only the files that changed
+        (a renamed talk's old .typ is removed); <name>.typ changed outside (another editor) reaches the editor; the
+        link and what was last written there come back after a reload. Changes always stay in this browser too, so
+        a state that holds writes back loses nothing
   settings: per browser (endpoint, models per action, daily limit, theme)
 
 screens:
@@ -24,7 +29,7 @@ screens:
   workspace:
     frames: [1, 2, 10, 11, 12, 13]
     layout: >
-      top bar (talk name, update progress while any, search actions, Present); editor on the left,
+      top bar (talk name, update progress while any, the linked folder, Present); editor on the left,
       35 % of the width, 440 to 720 px; preview on the right: scene toolbar, stage as wide as the
       pane and top-aligned, the scene's steps as thumbnails, then a row of neighbouring scenes
       filling the rest of the height
@@ -52,7 +57,8 @@ screens:
       move cursor: the stage shows the scene and step under the cursor within 100 ms, no model call
       select text in editor: selection only; the stage follows the selection's start
       paste in editor: as typing
-      Ctrl+S: writes the talk to its folder; with no folder yet, asks for one
+      Ctrl+S: writes the talk to its folder now and links it (see folder-link); with no folder yet, asks for one;
+        in reconnect, the same as Reconnect folder; without folder access, keeps it in this browser
       Ctrl+Z / Ctrl+Shift+Z: editor undo and redo; the stage follows like typing
       Ctrl+K: opens the menu with its search focused
       Alt+O: opens the overview
@@ -92,6 +98,51 @@ screens:
       arrow up/down: moves the highlight; Enter runs it and closes
       Esc, click outside: closes, focus back where it was
       hover a row: highlights it; no tooltip
+      Open talk: the folder picker where the browser has folder access, the talk in it opens linked to it (see
+        folder-link); else the file picker for a zip; with unsaved changes, asks first
+
+  folder-link:
+    where: the top bar, before Present, while the talk is linked to a folder; never in a browser without folder access
+    states:
+      synced: the folder's name with a folder icon and a check; the folder holds what the editor shows
+      writing: the folder's name with a spinner, from the first change not yet in the folder until it is written
+      conflict: amber, the folder's name with a warning icon; <name>.typ changed in the folder and in the editor since
+        the last sync; the editor keeps its text, nothing is written to the folder until it is resolved
+      reconnect: after a reload the browser wants a click to allow the folder again; the item is one button,
+        "Reconnect folder", with the folder's name; nothing is written until then
+      failed: red, the folder's name with an error icon; the cause is no permission, <name>.typ deleted, the folder
+        moved or deleted, or the browser's own error (a full disk); nothing is written until it is resolved
+    inputs:
+      type in editor, a scene result arrives, rename: writing at once, then synced once the changed files are written,
+        about 1 s after the last change
+      <name>.typ changed outside, editor unchanged since the last sync: the editor takes the file's text within 2 s (at
+        once where the browser reports file changes), the cursor stays on its text, the scenes it changes update as
+        after typing; Ctrl+Z brings back the text before
+      <name>.typ changed outside and in the editor since the last sync: conflict
+      <name>.typ written outside in steps (emptied first, then filled): taken once it stays unchanged for 150 ms, so
+        the editor never shows a step in between
+      <name>.typ changed outside to what the editor shows: synced, nothing written
+      <name>.typ deleted outside: failed (deleted), unless it is back within 300 ms (an editor that saves by deleting
+        and writing anew)
+      <name>.typ back in the folder while failed (deleted): compared as after Reconnect folder, then synced or conflict
+      the folder moved or deleted: failed (folder gone)
+      a write refused (full disk, no permission): failed with the browser's own message
+      click synced or writing: a popover with the folder's name and when it was last written, Choose another
+        folder, Unlink folder
+      click conflict: a popover with each side's changed lines since the last sync, Load the file's version (the
+        editor takes the file's text, Ctrl+Z brings back its own), Keep this version (the file takes the editor's text)
+      click Reconnect folder: the browser's permission prompt; allowed: the folder is compared with the editor as
+        in the rows above, then synced or conflict; refused: failed (no permission)
+      click failed: a popover with the cause and the browser's own message, Try again (Write it again when the file
+        was deleted; Choose another folder in its place when the folder is gone), Choose another folder, Unlink folder
+      Try again: allowed again and compared as after Reconnect folder; still failing: failed with the new cause
+      Write it again: <name>.typ is written from the editor, synced
+      Choose another folder: the folder picker; the whole talk is written there and the link moves to it; a
+        <name>.typ already there with other text: conflict; picker closed: nothing changes
+      Unlink folder: the talk stays in this browser only, the item goes away; Ctrl+S asks for a folder again
+      Esc or click outside the popover: closes it, focus back on the item
+      reload: the link comes back; reconnect where the browser wants the click, else compared and synced at once
+      New talk, drop a .typ file, Import talk from zip: the new talk is not linked; the old folder keeps its files
 
   regenerate-menu:
     frames: [14]
