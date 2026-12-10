@@ -9,6 +9,9 @@ describe('locate', () => {
     expect(locate(doc, lineStart(36))).toEqual({ scene: 'gps', step: 0 });
     // The #scene line itself, before any #state: step 0.
     expect(locate(doc, lineStart(31))).toEqual({ scene: 'gps', step: 0 });
+    // The indentation before a #state belongs to that step.
+    expect(locate(doc, lineStart(40))).toEqual({ scene: 'gps', step: 1 });
+    expect(locate(doc, lineStart(39))).toEqual({ scene: 'gps', step: 0 });
   });
 
   it('gives a chapter header to the scene after it, and the end of the file to the last scene', () => {

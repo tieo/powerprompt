@@ -74,7 +74,9 @@ export class Store {
   /** Settings changed by fixtures stay in memory, so tests and the playground leave the browser's own alone. */
   private persist: boolean;
   private clockOffset = 0;
-  onSave: ((s: AppState) => Promise<void>) | null = null;
+  /** When the last edit came, and how long parses and word swaps took, for the budgets in spec/ui.yaml. */
+  editAt = 0;
+  metrics = { parseMs: [] as number[], swapMs: [] as number[] };
 
   constructor(init: { talk: StoredTalk; fixture?: Fixture; settings?: Settings; storage?: Storage | null; place?: AppState['place'] }) {
     const store = init.storage ?? null;
@@ -203,8 +205,11 @@ export class Store {
 
   /** The editor's text changed: parse within the keystroke, route what changed. */
   edit(source: string, cursor: number) {
+    const t0 = performance.now();
+    this.editAt = t0;
     const prev = this.state.good;
     const doc = parseOrEmpty(source, prev);
+    this.metrics.parseMs.push(performance.now() - t0);
     const errors = errorsOf(doc);
     const need = needOf(doc, errors.length ? null : diff(prev, doc));
     if (need.kind === 'parse-error') {

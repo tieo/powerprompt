@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { EditorSelection, EditorState } from '@codemirror/state';
+import { EditorSelection, EditorState, Prec } from '@codemirror/state';
 import { EditorView, drawSelection, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab, redo, undo } from '@codemirror/commands';
 import { openSearchPanel, search, searchKeymap } from '@codemirror/search';
@@ -23,6 +23,8 @@ export function Editor({ store }: { store: Store }) {
           highlightActiveLine(),
           EditorView.lineWrapping,
           search({ top: true }),
+          // Ctrl+Enter presents (spec/ui.yaml) rather than inserting a blank line.
+          Prec.highest(keymap.of([{ key: 'Mod-Enter', run: () => (store.get().good.scenes.length ? (store.show('present'), true) : false) }])),
           keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
           EditorView.contentAttributes.of({ 'aria-label': 'Source of the talk', spellcheck: 'false' }),
           EditorView.updateListener.of((u) => {

@@ -1,0 +1,35 @@
+// The layout check (test/layout-check.mjs) of every screen, with the very full fixture: a talk twice as long as any
+// real one, a long name, a scene with nine steps, and every update state and problem at once.
+import { serve } from './serve.mjs';
+
+const full = '?fixture=full';
+export default {
+  start: () => serve(),
+  paths: [
+    `${full}&line=42`,
+    `${full}&line=390`,
+    `${full}&line=42&problem=gps-cut`,
+    `${full}&open=menu`,
+    `${full}&open=palette`,
+    `${full}&open=settings`,
+    `${full}&open=scenes`,
+    `${full}&screen=overview`,
+    `${full}&screen=present`,
+    '?fixture=fresh',
+    '?fixture=limit',
+  ],
+  waitFor: '.app',
+  before: async (page) => {
+    // The players and the timed opens settle.
+    await page.waitForTimeout(1500);
+  },
+  cards: '.card-open',
+  regions: [
+    ['.top', '.body'],
+    ['.ed', '.pv'],
+    ['.pres .cur', '.pres .side'],
+  ],
+  siblings: ['.pv > *', '.rail .row > *', '.strip > *', '.cards > *', '.top > *', '.sh > *', '.menu .cols > *'],
+  cutAllowed: '.mbtn .nm, .ssel .nm, .tn .nm, .card .nm, .cst, .menu .it .lbl, .menu .it .val, .stchip .msg, .stchip .est, .rad .id, .chl .l, .pres .sn, .slist .nm, .cm-line',
+  hold: `${full}&line=42`,
+};

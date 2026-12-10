@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useMove } from 'react-aria';
+import { mergeProps, useMove } from 'react-aria';
 import { Editor } from '../editor/Editor';
 import { useApp, type Store } from '../app/store';
 import { GAP, previewLayout } from '../model/layout';
@@ -83,7 +83,8 @@ function Splitter({ store, width, total }: { store: Store; width: number; total:
       aria-valuemin={280}
       aria-valuemax={Math.max(280, total - 360)}
       tabIndex={0}
-      {...moveProps}
+      // Captured, so the drag keeps coming here while the pointer crosses the stage's frame.
+      {...mergeProps(moveProps, { onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => e.currentTarget.setPointerCapture(e.pointerId) })}
       onDoubleClick={() => store.setSettings({ editorWidth: null })}
     />
   );

@@ -42,7 +42,7 @@ function MenuBody({ palette, store, actions }: { palette: boolean; store: Store;
   const hits = search(query).length;
   return (
     <Autocomplete inputValue={query} onInputChange={setQuery} filter={matches}>
-      <SearchField className="q" aria-label="Search actions" autoFocus={palette}>
+      <SearchField className="q" aria-label="Search actions" autoFocus>
         <Search size={16} aria-hidden />
         <Input placeholder="Search actions" />
         <Keyboard className="kbd">{palette ? 'Esc' : 'Ctrl K'}</Keyboard>
@@ -50,7 +50,6 @@ function MenuBody({ palette, store, actions }: { palette: boolean; store: Store;
       <AriaMenu
         className={query.trim() ? 'res' : 'cols'}
         aria-label="Actions"
-        autoFocus={palette ? undefined : 'first'}
         disabledKeys={ALL.filter((a) => !actions.enabled(a.id)).map((a) => a.id)}
         onAction={(id) => {
           store.close();

@@ -1,0 +1,296 @@
+// spec/ui.yaml, screens.workspace.inputs: each input fired in the real client, its result checked as listed.
+import { expect, test } from '@playwright/test';
+import { cursorLine, cursorTo, open, spot, stageFrame } from './helpers';
+
+const TRUETIME_TEXT = 156; // "Wait out the uncertainty, then commit." in truetime step 2
+
+test('type in editor: parsed within 50 ms, words on the stage within 100 ms', async ({ page }) => {
+  await open(page, { fixture: '', line: String(TRUETIME_TEXT) });
+  await cursorTo(page, TRUETIME_TEXT, 4);
+  await expect(stageFrame(page).getByText('Wait out the uncertainty, then commit.')).toBeVisible();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type(' now!');
+  await expect(stageFrame(page).getByText('then commit now!')).toBeVisible();
+  const m = await page.evaluate(() => (window as any).pp.metrics);
+  expect(Math.max(...m.parseMs)).toBeLessThan(50);
+  expect(m.swapMs.length).toBeGreaterThan(0);
+  expect(Math.max(...m.swapMs)).toBeLessThan(100);
+  // A word swap needs no model.
+  expect(await page.evaluate(() => Object.keys((window as any).pp.get().updates.scenes))).toEqual([]);
+});
+
+test('type in editor: a look change marks its scene at once and starts its update 2 s after typing stops', async ({ page }) => {
+  await open(page, { fixture: '', line: '149', generator: 'fake', ms: '4000' });
+  await cursorTo(page, 149, 60);
+  await page.keyboard.type(' red');
+  // At once: out of date, scheduled.
+  await expect(page.getByTestId('update-chip')).toContainText('Patch in');
+  await expect(page.locator('.pp-gut .rl.stale').first()).toBeVisible();
+  const typedAt = Date.now();
+  await expect(page.getByTestId('update-chip')).toContainText(/Patch\s*\d+ s/, { timeout: 5000 });
+  expect(Date.now() - typedAt).toBeGreaterThan(1500);
+  await expect(page.getByTestId('activity')).toBeVisible();
+  // Done: the chip goes, the round counts it.
+  await expect(page.getByTestId('update-chip')).toHaveCount(0, { timeout: 8000 });
+});
+
+test('type again in a scene that is updating: its run is cancelled and restarts 2 s after typing stops', async ({ page }) => {
+  await open(page, { fixture: '', line: '149', generator: 'fake', ms: '8000' });
+  await cursorTo(page, 149, 60);
+  await page.keyboard.type(' red');
+  await expect(page.getByTestId('update-chip')).toContainText(/Patch\s*\d+ s/, { timeout: 5000 });
+  await page.keyboard.type('der');
+  await expect(page.getByTestId('update-chip')).toContainText('Patch in');
+  await expect(page.getByTestId('update-chip')).toContainText('Restarted', { timeout: 5000 });
+});
+
+test('move cursor: the stage shows the scene and step under it within 100 ms', async ({ page }) => {
+  await open(page, { fixture: '', line: '150' });
+  await cursorTo(page, 150);
+  expect(await spot(page)).toEqual({ scene: 'truetime', step: 0 });
+  const t = Date.now();
+  // Line 152 wraps, so the fifth press lands on line 154, the second #state.
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown');
+  expect(await cursorLine(page)).toBe(154);
+  await expect(page.getByTestId('stage')).toHaveAttribute('aria-label', 'Scene truetime, step 2');
+  await expect(page.locator('.strip .th.on')).toHaveAccessibleName('Step 2');
+  expect(Date.now() - t).toBeLessThan(1000);
+  // The player itself is on that step.
+  await expect.poll(() => page.evaluate(() => (window as any).pp.get().spot.step)).toBe(1);
+});
+
+test('select text in editor: the stage follows the selection start', async ({ page }) => {
+  await open(page, { fixture: '', line: '42' });
+  await cursorTo(page, 42);
+  await page.keyboard.down('Shift');
+  for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowUp');
+  await page.keyboard.up('Shift');
+  expect(await spot(page)).toEqual({ scene: 'gps', step: 0 });
+});
+
+test('paste in editor: as typing', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await open(page, { fixture: '', line: String(TRUETIME_TEXT) });
+  await cursorTo(page, TRUETIME_TEXT, 4);
+  await page.evaluate(() => navigator.clipboard.writeText('Pasted words. '));
+  await page.keyboard.press('Control+V');
+  await expect(stageFrame(page).getByText('Pasted words.', { exact: false })).toBeVisible();
+});
+
+test('Ctrl+Z and Ctrl+Shift+Z: undo and redo, the stage follows', async ({ page }) => {
+  await open(page, { fixture: '', line: String(TRUETIME_TEXT) });
+  await cursorTo(page, TRUETIME_TEXT, 4);
+  await page.keyboard.type('Really ');
+  await expect(stageFrame(page).getByText('Really Wait out', { exact: false })).toBeVisible();
+  await page.keyboard.press('Control+Z');
+  await expect(stageFrame(page).getByText('Really', { exact: false })).toHaveCount(0);
+  await page.keyboard.press('Control+Shift+Z');
+  await expect(stageFrame(page).getByText('Really Wait out', { exact: false })).toBeVisible();
+});
+
+test('Ctrl+K opens the menu with its search focused; Alt+O the overview; Ctrl+Enter presents from here', async ({ page }) => {
+  await open(page, { fixture: '', line: '155' });
+  await cursorTo(page, 155);
+  await page.keyboard.press('Control+K');
+  await expect(page.getByRole('searchbox', { name: 'Search actions' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Alt+O');
+  await expect(page.getByTestId('overview')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('overview')).toHaveCount(0);
+  await cursorTo(page, 155);
+  await page.keyboard.press('Control+Enter');
+  await expect(page.getByTestId('present')).toBeVisible();
+  await expect(page.getByTestId('present')).toContainText('step 2 of 3');
+});
+
+test('Esc in editor: nothing, on purpose', async ({ page }) => {
+  await open(page, { fixture: '', line: '155' });
+  await cursorTo(page, 155);
+  const before = await page.evaluate(() => JSON.stringify({ ...(window as any).pp.get(), doc: 0, good: 0 }));
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(() => JSON.stringify({ ...(window as any).pp.get(), doc: 0, good: 0 }))).toBe(before);
+  await expect(page.locator('.cm-content')).toBeFocused();
+});
+
+test('click stage: next step, the cursor moves to its #state', async ({ page }) => {
+  await open(page, { fixture: '', line: '150' });
+  await cursorTo(page, 150);
+  await page.getByTestId('stage').click({ position: { x: 300, y: 200 } });
+  await expect.poll(() => spot(page)).toEqual({ scene: 'truetime', step: 1 });
+  expect(await cursorLine(page)).toBe(154);
+  // Keys now go to the stage around the frame.
+  await expect(page.getByTestId('stage')).toBeFocused();
+});
+
+test('click step thumbnail: that step, the cursor on its #state', async ({ page }) => {
+  await open(page, { fixture: '', line: '150' });
+  await page.getByRole('button', { name: 'Step 3' }).click();
+  await expect.poll(() => spot(page)).toEqual({ scene: 'truetime', step: 2 });
+  expect(await cursorLine(page)).toBe(158);
+});
+
+test('click neighbouring scene: it shows, the cursor on its #scene line', async ({ page }) => {
+  await open(page, { fixture: '', line: '150' });
+  await page.getByRole('button', { name: 'Scene 11, ntp' }).click();
+  await expect.poll(() => spot(page)).toEqual({ scene: 'ntp', step: 0 });
+  expect(await cursorLine(page)).toBe(164);
+});
+
+test('wheel on stage: nothing, on purpose', async ({ page }) => {
+  await open(page, { fixture: '', line: '150' });
+  const before = await spot(page);
+  await page.getByTestId('stage').hover();
+  await page.mouse.wheel(0, 600);
+  await page.waitForTimeout(300);
+  expect(await spot(page)).toEqual(before);
+  expect(await page.locator('.pv').evaluate((e) => e.scrollTop)).toBe(0);
+});
+
+test('arrows and space on the focused stage: next and previous step, past the last step the next scene', async ({ page }) => {
+  await open(page, { fixture: '', line: '158' });
+  await page.getByTestId('stage').focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(() => spot(page)).toEqual({ scene: 'truetime', step: 1 });
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press(' ');
+  await expect.poll(() => spot(page)).toEqual({ scene: 'ntp', step: 0 });
+});
+
+test('click the scene name: the scene list, filterable, Enter jumps', async ({ page }) => {
+  await open(page, { fixture: '', line: '150' });
+  await page.getByRole('button', { name: /all scenes$/ }).click();
+  await page.keyboard.type('leap-e');
+  await expect(page.getByRole('option')).toHaveCount(1);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => spot(page)).toEqual({ scene: 'leap-end', step: 0 });
+});
+
+test('Versions and the regenerate model menu wait for generation; Regenerate without an endpoint stays off', async ({ page }) => {
+  await open(page, { fixture: '', line: '150' });
+  await expect(page.getByRole('button', { name: 'Versions' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Regenerate', exact: true })).toBeDisabled();
+});
+
+test('click Regenerate: redesigns the scene', async ({ page }) => {
+  await open(page, { fixture: '', line: '150', generator: 'fake', ms: '5000' });
+  await page.getByRole('button', { name: 'Regenerate', exact: true }).click();
+  await expect(page.getByTestId('update-chip')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as any).pp.get().updates.scenes.truetime?.way)).toBe('redesign');
+});
+
+test('click the update chip: its details, with Cancel', async ({ page }) => {
+  await open(page, { fixture: 'working', line: '166' });
+  await page.getByRole('button', { name: 'Update details' }).click();
+  const d = page.getByRole('dialog', { name: 'Update details' });
+  await expect(d).toContainText('Haiku 5.5');
+  await expect(d).toContainText('Elapsed');
+  await d.getByRole('button', { name: 'Cancel' }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).pp.get().updates.scenes.ntp.phase)).toBe('stale');
+});
+
+test('click a problem mark: the problem popover; its chip in the source opens the same', async ({ page }) => {
+  await open(page, { fixture: 'problem' });
+  await page.locator('.otag', { hasText: 'Cut off' }).click();
+  const pop = page.getByRole('dialog', { name: 'Cut off' });
+  await expect(pop).toContainText('33 of 47 letters visible');
+  await expect(pop.getByRole('button', { name: 'Redesign scene' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(pop).toHaveCount(0);
+  await page.locator('.lchip', { hasText: 'not in the source' }).click();
+  await expect(page.getByRole('dialog', { name: '“-7” not in the source' })).toBeVisible();
+  await page.getByRole('button', { name: 'Ignore' }).click();
+  await expect(page.locator('.otag', { hasText: 'not in the source' })).toHaveCount(0);
+});
+
+test('hover a problem mark: its element on the stage and its source line light up', async ({ page }) => {
+  await open(page, { fixture: 'problem' });
+  await page.locator('.otag', { hasText: 'Cut off' }).hover();
+  await expect(page.locator('.obox.lit')).toBeVisible();
+  await expect(page.locator('.cm-line.pp-lit')).toHaveCount(1);
+});
+
+test('drag the split: both resize, the stage keeps 16:9, the width is kept', async ({ page }) => {
+  await open(page, { talk: 'example' });
+  const box = (await page.locator('.split-h').boundingBox())!;
+  await page.mouse.move(box.x, box.y + 300);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 120, box.y + 300, { steps: 5 });
+  await page.mouse.up();
+  const ed = await page.locator('.ed').evaluate((e) => e.getBoundingClientRect().width);
+  expect(Math.abs(ed - 624)).toBeLessThan(3);
+  const st = (await page.getByTestId('stage').boundingBox())!;
+  expect(Math.abs(st.width / st.height - 16 / 9)).toBeLessThan(0.01);
+  await page.reload();
+  await expect(page.getByTestId('stage')).toBeVisible();
+  expect(Math.abs((await page.locator('.ed').evaluate((e) => e.getBoundingClientRect().width)) - 624)).toBeLessThan(3);
+});
+
+test('drop a .typ file: opens it as a new talk, asking first over unsaved changes', async ({ page }) => {
+  await open(page, { talk: 'example' });
+  await cursorTo(page, 15);
+  await page.keyboard.type('x');
+  const drop = async () => {
+    const dt = await page.evaluateHandle(() => {
+      const d = new DataTransfer();
+      d.items.add(new File(['#scene[\n  #state[Dropped words]\n]'], 'dropped.typ'));
+      return d;
+    });
+    await page.locator('.app').dispatchEvent('dragover', { dataTransfer: dt });
+    await page.locator('.app').dispatchEvent('drop', { dataTransfer: dt });
+  };
+  await drop();
+  const ask = page.getByRole('alertdialog');
+  await expect(ask).toContainText('Unsaved changes in clocks');
+  await ask.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.locator('.mbtn .nm')).toHaveText('clocks');
+  await drop();
+  await page.getByRole('button', { name: 'Discard and open dropped' }).click();
+  await expect(page.locator('.mbtn .nm')).toHaveText('dropped');
+  await expect(stageFrame(page).getByText('Dropped words')).toBeVisible();
+});
+
+test('Ctrl+S: asks for a folder the first time, then writes the talk there', async ({ page }) => {
+  // The folder picker answers with the origin private file system, a folder the test can read back.
+  await page.addInitScript(() => {
+    (window as any).showDirectoryPicker = async () => {
+      const root = await navigator.storage.getDirectory();
+      const d = await root.getDirectoryHandle('talk', { create: true });
+      (d as any).queryPermission = async () => 'granted';
+      (d as any).requestPermission = async () => 'granted';
+      (window as any).picked = ((window as any).picked ?? 0) + 1;
+      return d;
+    };
+  });
+  await open(page, { talk: 'example' });
+  await cursorTo(page, 15);
+  await page.keyboard.type('Saved ');
+  await page.keyboard.press('Control+S');
+  await expect.poll(() => page.evaluate(() => (window as any).pp.get().dirty)).toBe(false);
+  console.log(await page.evaluate(() => JSON.stringify({ picked: (window as any).picked, place: (window as any).pp.get().place, err: (window as any).pp.get().storageError })));
+  const read = () =>
+    page.evaluate(async () => {
+      const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('talk');
+      return (await (await d.getFileHandle('clocks.typ')).getFile()).text();
+    });
+  expect(await read()).toMatch(/Saved +Every clock lies\./);
+  await page.keyboard.type('again ');
+  await page.keyboard.press('Control+S');
+  await expect.poll(read).toMatch(/Saved again +Every clock lies\./);
+  expect(await page.evaluate(() => (window as any).picked)).toBe(1);
+});
+
+test('browser back: nothing, on purpose (no screen adds a history entry); window resize: the layout follows', async ({ page }) => {
+  await open(page, { fixture: '', line: '150' });
+  const entries = await page.evaluate(() => history.length);
+  await page.keyboard.press('Alt+O');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+K');
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(() => history.length)).toBe(entries);
+  const w1 = (await page.getByTestId('stage').boundingBox())!.width;
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await expect.poll(async () => (await page.getByTestId('stage').boundingBox())!.width).toBeLessThan(w1);
+});

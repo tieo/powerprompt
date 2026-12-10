@@ -47,7 +47,13 @@ export function useLive(store: Store) {
     sent.current = { doc: good, results };
     (async () => {
       if (resultsChanged) await player.update(good, results);
-      else if (docChanged) await s.setDoc(good);
+      else if (docChanged) {
+        await s.setDoc(good);
+        // From the keystroke to the words in the frame's document (update resolves once they are there).
+        const ms = performance.now() - store.editAt;
+        store.metrics.swapMs.push(ms);
+        if (ms > 100) console.warn(`words reached the stage after ${Math.round(ms)} ms`);
+      }
       // The cursor may have moved while the model went in; the spot to show is the one wanted now.
       await s.show(store.get().spot);
     })().catch((e) => console.error('stage update failed', e));

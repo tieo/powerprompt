@@ -30,9 +30,15 @@ async function start() {
     if (q.get('generator') === 'fake') store.generator = fakeGenerator({ ms: Number(q.get('ms') ?? 10_000), fail: q.get('fail') ?? undefined });
     (window as unknown as { pp: Store }).pp = store;
     root.render(<App store={store} talks={null} />);
-    // ?problem=<id> opens that problem's popover once the stage is there.
+    // ?screen=overview|present, ?open=menu|palette|settings|scenes and ?problem=<id> open those once the stage is there.
+    const screen = q.get('screen');
+    if (screen === 'overview' || screen === 'present') store.show(screen);
+    const overlay = q.get('open');
     const problem = q.get('problem');
-    if (problem) setTimeout(() => store.openProblem(problem), 500);
+    setTimeout(() => {
+      if (overlay === 'menu' || overlay === 'palette' || overlay === 'settings' || overlay === 'scenes') store.open(overlay);
+      if (problem) store.openProblem(problem);
+    }, 500);
     return;
   }
   const store = new Store({ talk: q.get('talk') === 'example' ? EXAMPLE : EMPTY_TALK, storage });

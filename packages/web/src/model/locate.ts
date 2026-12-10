@@ -1,6 +1,6 @@
 // Where the cursor is in the talk: the scene and step the stage shows, and the source position of each scene and
 // step, which the stage, the step thumbnails and the scene list move the cursor to.
-import type { Document, Element, Scene } from '@powerprompt/syntax';
+import type { Document, Element, Range, Scene } from '@powerprompt/syntax';
 
 export interface Spot {
   scene: string;
@@ -11,20 +11,23 @@ export interface Spot {
 const states = (s: Scene): Element[] =>
   s.elements.filter((e) => e.kind === 'state').sort((a, b) => a.range.start - b.range.start);
 
+/** Where the line of a call starts: the indentation before `#scene` or `#state` belongs to it. */
+const lineStart = (r: Range) => r.start - (r.col - 1);
+
 /**
  * The scene holding the offset, else the next scene after it (a chapter header or a blank line belongs to what
- * follows), else the last scene; within it the last `#state` starting at or before the offset.
+ * follows), else the last scene; within it the last `#state` whose line starts at or before the offset.
  */
 export function locate(doc: Document, offset: number): Spot | null {
   const scenes = doc.scenes;
   if (!scenes.length) return null;
   const scene =
-    scenes.find((s) => offset >= s.range.start && offset <= s.range.end) ??
-    scenes.find((s) => s.range.start > offset) ??
+    scenes.find((s) => offset >= lineStart(s.range) && offset <= s.range.end) ??
+    scenes.find((s) => lineStart(s.range) > offset) ??
     scenes[scenes.length - 1];
   let step = 0;
   states(scene).forEach((st, i) => {
-    if (st.range.start <= offset) step = i;
+    if (lineStart(st.range) <= offset) step = i;
   });
   return { scene: scene.id, step };
 }
