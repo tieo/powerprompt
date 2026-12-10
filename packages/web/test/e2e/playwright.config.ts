@@ -2,7 +2,9 @@
 // its browsers come from the Nix store (NODE_PATH, PLAYWRIGHT_BROWSERS_PATH), see packages/web/README.md.
 import { defineConfig } from '@playwright/test';
 
-const PORT = 4791;
+// test/browser.mjs picks a free port per run, so runs of several sessions on one host never meet; workers read the
+// same port from the environment the runner set.
+const PORT = Number(process.env.PP_E2E_PORT) || 4791;
 
 export default defineConfig({
   testDir: '.',

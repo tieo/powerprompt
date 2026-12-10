@@ -8,6 +8,7 @@
 //   node test/browser.mjs <job> --build ...         any job after building first
 // Each other job needs `pnpm build` first; NODE_PATH and PLAYWRIGHT_BROWSERS_PATH already set are kept.
 import { spawnSync } from 'node:child_process';
+import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -42,6 +43,16 @@ if (build) {
 }
 const run = (cmd, cwd = join(here, '..')) => process.exit(spawnSync(process.execPath, cmd, { stdio: 'inherit', env, cwd }).status ?? 1);
 // Timed tests run alone after the rest, so other workers do not load the host while they measure.
+if (job === 'e2e' && !process.env.PP_E2E_PORT) {
+  env.PP_E2E_PORT = String(
+    await new Promise((resolve) => {
+      const srv = createServer().listen(0, '127.0.0.1', () => {
+        const { port } = srv.address();
+        srv.close(() => resolve(port));
+      });
+    }),
+  );
+}
 if (job === 'e2e') {
   const cli = [join(env.NODE_PATH, '@playwright/test/cli.js'), 'test', '-c', 'playwright.config.ts'];
   const opts = { stdio: 'inherit', env, cwd: join(here, 'e2e') };

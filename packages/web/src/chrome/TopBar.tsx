@@ -103,9 +103,16 @@ function Limit({ store }: { store: Store }) {
       )}
       {waiting.length > 0 && (
         <>
-          <Button ref={ref} className="btn acc" onPress={() => store.open(open ? null : 'updates')} data-testid="update">
+          <Button
+            ref={ref}
+            className="btn acc"
+            onPress={() => store.open(open ? null : 'updates')}
+            data-testid="update"
+            aria-label={`Update ${waiting.length === 1 ? '1 scene' : `${waiting.length} scenes`}${total ? `, ${total}` : ''}`}
+          >
             <RefreshCw size={14} aria-hidden />
-            Update {waiting.length === 1 ? '1 scene' : `${waiting.length} scenes`}
+            <span className="lbl">Update {waiting.length === 1 ? '1 scene' : `${waiting.length} scenes`}</span>
+            <span className="n" aria-hidden>{waiting.length}</span>
             {total && <span className="est">{total}</span>}
             <ChevronDown size={13} aria-hidden />
           </Button>

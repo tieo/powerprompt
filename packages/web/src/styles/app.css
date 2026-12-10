@@ -404,7 +404,11 @@ input.inp:focus { outline: none; border-color: var(--acc); }
 
 /* phone width: the preview alone, the editor one step away */
 @media (max-width: 699px) {
-  .act .cause, .act small, .top .btn.pri .lbl, .limchip .meter, .btn.acc .est, .flink .fn { display: none; }
+  .act .cause, .act small, .top .btn.pri .lbl, .limchip .meter, .btn.acc .est, .top .btn.acc .lbl, .flink .fn { display: none; }
+  .top .btn.acc .n { display: inline; }
+  /* A model's estimate goes under its name where the row has no room beside it. */
+  .dd .opt, .choice .opt { flex-wrap: wrap; white-space: normal; padding-block: 4px; }
+  .dd .opt .est { margin-left: 24px; padding-left: 0; }
   .top .btn.pri { padding: 0 8px; }
   .sh .btn.ghost, .sh .split .btn:last-child { display: none; }
   .sh .split .btn:first-child { border-radius: 7px; }
@@ -429,6 +433,7 @@ input.inp:focus { outline: none; border-color: var(--acc); }
 .dd.updates { width: min(540px, calc(100vw - 24px)); }
 .dd .gh { font-size: 12px; font-weight: 600; color: var(--muted); padding: 10px 10px 6px; }
 .dd .opt, .choice .opt { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; outline: none; }
+.top .btn.acc .n { display: none; }
 .dd .opt[data-hovered], .dd .opt[data-focus-visible] { background: var(--hover); }
 .dd .opt[data-selected] { background: var(--acc-soft); }
 .dd .opt .o { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--line2); box-sizing: border-box; }
