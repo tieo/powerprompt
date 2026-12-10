@@ -104,6 +104,10 @@ Each needs a screen state:
 3. **Add a state to a scene, add a scene, reorder scenes, remove one.** Undo is always there.
 4. **Mark words as a span and give it a look,** for example the number "9,192,631,770" as "huge number".
 5. **Write notes.**
+5b. **Reuse an element in the next scene so it morphs across.** The same label on an element in two scenes makes the
+   player carry it over: the example shares `<counter>` across 4 scenes. The user asks: "what if i wanna reuse sth in
+   the next scene do we not allow morph?" Today this is invisible. Make reuse, and the transition between scenes and
+   between steps, something the user sees and sets in the UI.
 6. **Lists, headings, a code block** inside a state.
 7. **Jump anywhere in a long talk** (13 scenes here; plan for 60).
 
