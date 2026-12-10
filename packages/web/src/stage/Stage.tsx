@@ -27,6 +27,8 @@ export function useLive(store: Store) {
     if (e.cause === 'api' || e.cause === 'load') return;
     sync.current?.moved({ scene: e.scene, step: e.step });
     store.goTo({ scene: e.scene, step: e.step });
+    // Where the cursor cannot follow (a model the player has not taken yet), the player goes back to the cursor.
+    void sync.current?.show(store.get().spot);
     // A click gave the frame focus; keys belong to the stage around it, which handles them for the workspace.
     if (document.activeElement?.tagName === 'IFRAME') host.current?.closest<HTMLElement>('[tabindex]')?.focus();
   };
@@ -46,7 +48,8 @@ export function useLive(store: Store) {
     (async () => {
       if (resultsChanged) await player.update(good, results);
       else if (docChanged) await s.setDoc(good);
-      await s.show(spot);
+      // The cursor may have moved while the model went in; the spot to show is the one wanted now.
+      await s.show(store.get().spot);
     })().catch((e) => console.error('stage update failed', e));
   }, [player, good, results, spot]);
   return host;

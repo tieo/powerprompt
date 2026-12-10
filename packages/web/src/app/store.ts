@@ -208,7 +208,8 @@ export class Store {
     const errors = errorsOf(doc);
     const need = needOf(doc, errors.length ? null : diff(prev, doc));
     if (need.kind === 'parse-error') {
-      this.set({ source, doc, errors, cursor, dirty: true });
+      // The last good model stays on stage; the cursor still picks the step in it.
+      this.set({ source, doc, errors, cursor, spot: locate(prev, cursor), dirty: true });
       return;
     }
     const removed = prev.scenes.filter((s) => !doc.scenes.some((n) => n.id === s.id)).map((s) => s.id);
