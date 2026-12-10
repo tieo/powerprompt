@@ -10,6 +10,7 @@
     "fixtures": "node scripts/fixtures.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:vscode": "vite build --mode vscode",
     "test": "vitest run",
     "test:e2e": "node test/browser.mjs e2e",
     "test:layout": "node test/browser.mjs layout"

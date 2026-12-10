@@ -9,6 +9,8 @@ export interface SpendSplit {
   runs: number;
   /** Runs whose model has no known price; their cost is in no total. */
   unknown: number;
+  /** Runs a seat paid for (Copilot in VS Code); they cost nothing on top. */
+  included: number;
   byScene: Record<string, number>;
   byKind: Record<Kind, { usd: number; runs: number }>;
   byModel: Record<string, Record<Kind, number>>;
@@ -19,12 +21,14 @@ export function split(runs: Run[], scenes: string[]): SpendSplit {
     total: 0,
     runs: runs.length,
     unknown: 0,
+    included: 0,
     byScene: Object.fromEntries(scenes.map((s) => [s, 0])),
     byKind: { swap: { usd: 0, runs: 0 }, patch: { usd: 0, runs: 0 }, redesign: { usd: 0, runs: 0 } },
     byModel: {},
   };
   for (const r of runs) {
     out.byKind[r.way].runs++;
+    if (r.included) out.included++;
     if (r.costUsd == null) {
       out.unknown++;
       continue;

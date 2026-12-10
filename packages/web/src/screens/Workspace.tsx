@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { mergeProps, useMove } from 'react-aria';
 import { Editor } from '../editor/Editor';
 import { useApp, type Store } from '../app/store';
@@ -9,6 +9,7 @@ import { Stage } from '../stage/Stage';
 import { Strip } from '../stage/Strip';
 import { Toolbar } from '../stage/Toolbar';
 import { Setup } from './FirstRun';
+import { HostModelsState } from './HostModels';
 
 /** Size of an element's own box, read once per frame at most; nothing inside it feeds back into it. */
 export function useBox<T extends HTMLElement>() {
@@ -48,13 +49,23 @@ function useSettled<T>(v: T, ms: number): T {
 /** The preview's layout from the pane's own box, less its padding (16 px each side, 16 px below). */
 export const paneLayout = (box: { width: number; height: number }, steps: number, others: number) => previewLayout(box.width - 32, box.height - 16, steps, others);
 
-export const Workspace = memo(function Workspace({ store }: { store: Store }) {
+/**
+ * The editor column beside the preview. The web page puts the text editor there; VS Code keeps the text in its own
+ * editor and passes `side={null}`, so the preview fills the webview. The UI editor (mocks/web/edit) goes in this slot.
+ */
+export const Workspace = memo(function Workspace({ store, side }: { store: Store; side?: ReactNode }) {
   const [bodyRef, body] = useBox<HTMLDivElement>();
   const chosen = useApp(store, (s) => s.settings.editorWidth);
   const E = body.width ? editorWidth(body.width, chosen) : 0;
+  if (side === null)
+    return (
+      <div className="body" ref={bodyRef} style={{ gridTemplateColumns: '1fr' }}>
+        <Preview store={store} />
+      </div>
+    );
   return (
     <div className="body" ref={bodyRef} style={{ gridTemplateColumns: `${E}px 0 1fr` }}>
-      <Editor store={store} />
+      {side ?? <Editor store={store} />}
       <Splitter store={store} width={E} total={body.width} />
       <Preview store={store} />
     </div>
@@ -99,14 +110,17 @@ function Preview({ store }: { store: Store }) {
   const results = useApp(store, (s) => s.results);
   const spot = useApp(store, (s) => s.spot);
   const endpoint = useApp(store, (s) => s.settings.endpoint);
+  const access = useApp(store, (s) => s.access);
   const thumbsDoc = useSettled(good, 300);
   const thumbsResults = useSettled(results, 300);
   const scene = good.scenes.find((s) => s.id === spot?.scene);
   const L = paneLayout(box, scene?.states ?? 0, good.scenes.length - 1);
-  if (!endpoint && !good.scenes.length)
+  // The host's models (VS Code) stand where the endpoint form goes: words preview while they are listed or missing.
+  const models = access ? access.state === 'ready' : !!endpoint;
+  if (!models && !good.scenes.length)
     return (
       <div className="pv center" ref={ref}>
-        <Setup store={store} />
+        {access ? <HostModelsState store={store} /> : <Setup store={store} />}
       </div>
     );
   return (
@@ -116,8 +130,10 @@ function Preview({ store }: { store: Store }) {
           <Toolbar store={store} />
           <Stage store={store} width={L.stage} />
           <Strip store={store} doc={thumbsDoc} results={thumbsResults} scene={scene.id} width={L.thumb} />
-          {endpoint ? (
+          {models ? (
             <Rail store={store} doc={thumbsDoc} results={thumbsResults} scene={scene.id} count={L.tiles} width={L.tile} />
+          ) : access ? (
+            <HostModelsState store={store} />
           ) : (
             <Setup store={store} compact />
           )}

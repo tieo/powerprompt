@@ -2,6 +2,7 @@
 // values in seed-estimates.json. A model with neither has no estimate; the UI says so rather than guessing.
 import { duration, money } from './format';
 import seed from './seed-estimates.json';
+import type { Pricing } from '../host';
 
 export interface Run {
   scene: string;
@@ -9,6 +10,8 @@ export interface Run {
   model: string;
   /** null when the run's model has no known price. */
   costUsd: number | null;
+  /** Paid by a seat: no per-call price, `costUsd` is 0. */
+  included?: boolean;
   ms: number;
 }
 
@@ -40,10 +43,10 @@ export function basis(e: Estimate): string {
 }
 
 /** "~$0.003 · ~10 s" for a range within 10 %, "$0.17 to $0.30 · 2.5 to 6 min" for a wide one; `times` scales to n scenes. */
-export function estimateText(e: Estimate, times = 1): string {
+export function estimateText(e: Estimate, times = 1, pricing: Pricing = 'metered'): string {
   const [ua, ub] = e.usd.map((v) => v * times);
   const [ma, mb] = e.ms;
-  const cost = ub <= ua * 1.1 ? money((ua + ub) / 2, true) : `${money(ua)} to ${money(ub)}`;
+  const cost = pricing === 'included' ? 'included' : ub <= ua * 1.1 ? money((ua + ub) / 2, true) : `${money(ua)} to ${money(ub)}`;
   const time = mb <= ma * 1.1 ? `~${duration((ma + mb) / 2)}` : span(duration(ma), duration(mb));
   return `${cost} · ${time}`;
 }
@@ -58,9 +61,16 @@ function span(a: string, b: string): string {
  * A final generation of `scenes` scenes: the talk's own redesign runs scaled to its scene count, else the measured
  * whole-talk cost scaled the same way; null without either.
  */
-export function talkEstimate(runs: Run[], model: string, scenes: number): string | null {
+export function talkEstimate(runs: Run[], model: string, scenes: number, pricing: Pricing = 'metered'): string | null {
+  if (pricing === 'included') return 'included';
   const own = runs.filter((x): x is Run & { costUsd: number } => x.way === 'redesign' && x.model === model && x.costUsd != null);
   if (own.length) return `${money((own.reduce((a, x) => a + x.costUsd, 0) / own.length) * scenes, true)} a talk · ${own.length} ${own.length === 1 ? 'run' : 'runs'}`;
   const usd = (seed.talk.usd as Record<string, number | undefined>)[model];
   return usd == null ? null : `${money((usd * scenes) / seed.talk.scenes, true)} a talk · typical`;
+}
+
+/** A cost as the UI shows it: "included" where a seat pays, "cost unknown" without a price, else the amount. */
+export function costText(usd: number | null | undefined, pricing: Pricing, approx = false): string {
+  if (pricing === 'included') return 'included';
+  return usd == null ? 'cost unknown' : money(usd, approx);
 }

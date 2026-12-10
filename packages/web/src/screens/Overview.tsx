@@ -1,7 +1,7 @@
 import { memo, useState } from 'react';
 import { Button, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 import { RefreshCw, X } from 'lucide-react';
-import { useApp, type Store } from '../app/store';
+import { useApp, useCanRun, type Store } from '../app/store';
 import { stepCount } from '../model/locate';
 import { Badge } from '../stage/Badge';
 import { Still } from '../stage/PlayerFrame';
@@ -15,7 +15,7 @@ export const Overview = memo(function Overview({ store }: { store: Store }) {
   const updates = useApp(store, (s) => s.updates);
   const problems = useApp(store, (s) => s.problems);
   const spot = useApp(store, (s) => s.spot);
-  const canRun = useApp(store, (s) => !!store.generator && !!s.settings.endpoint);
+  const canRun = useCanRun(store);
   const [filter, setFilter] = useState<Filter>('all');
   const phase = (id: string) => updates.scenes[id]?.phase;
   const is: Record<Filter, (id: string) => boolean> = {

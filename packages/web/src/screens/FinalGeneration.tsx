@@ -1,7 +1,7 @@
 import { memo, useState } from 'react';
 import { Button, Dialog, Heading, Modal, ModalOverlay, RadioGroup, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 import { FileDown, Play, Sparkles, X } from 'lucide-react';
-import { useApp, type Store } from '../app/store';
+import { offeredModels, useApp, useCanRun, usePricing, type Store } from '../app/store';
 import { Est } from '../chrome/Regenerate';
 import { estimate, talkEstimate } from '../model/estimates';
 import { duration, modelName } from '../model/format';
@@ -26,11 +26,13 @@ function Body({ store }: { store: Store }) {
   const results = useApp(store, (s) => s.results);
   const settings = useApp(store, (s) => s.settings);
   const runs = useApp(store, (s) => s.runs);
-  const canRun = useApp(store, (s) => !!store.generator && !!s.settings.endpoint);
+  const canRun = useCanRun(store);
   const def = settings.models.final || settings.models.redesign;
   const [model, setModel] = useState(def);
   const [then, setThen] = useState<'present' | 'stay'>('present');
-  const models = [...new Set([...settings.endpointModels, settings.models.final, settings.models.redesign].filter(Boolean))];
+  const pricing = usePricing(store);
+  const offered = useApp(store, offeredModels);
+  const models = [...new Set([...offered, settings.models.final, settings.models.redesign].filter(Boolean))];
   const n = doc.scenes.length;
   const time = (m: string) => {
     const e = estimate(runs, 'redesign', m);
@@ -57,7 +59,7 @@ function Body({ store }: { store: Store }) {
         <h4>Model</h4>
         <div className="mlist">
           {models.map((m) => {
-            const t = talkEstimate(runs, m, n);
+            const t = talkEstimate(runs, m, n, pricing);
             return (
               <Choice key={m} value={m} className="opt">
                 <span className="o" />

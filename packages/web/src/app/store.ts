@@ -12,6 +12,7 @@ import { DEFAULTS, loadSettings, saveSpend, shownTheme, loadSpend, saveSettings,
 import { idle, step as updateStep, type Policy, type UpdateEvent, type Updates } from '../model/updates';
 import { FIXTURE_NOW, type Fixture, type Problem } from '../fixtures/states';
 import { currentResults, type StoredTalk, type Version } from '../storage/files';
+import type { HostModels, Pricing } from '../host';
 import type { FolderLink } from '../model/sync';
 
 export type Screen = 'workspace' | 'overview' | 'present' | 'versions';
@@ -26,6 +27,8 @@ export interface EditorApi {
   redo(): void;
   find(): void;
   focus(): void;
+  /** Saves the source where the editor keeps it (VS Code's document); absent where Talks saves. */
+  save?(): void;
 }
 
 export interface AppState {
@@ -62,6 +65,8 @@ export interface AppState {
   storageError: string | null;
   /** The folder the talk is synced with, and how that stands; null where it has none. */
   link: FolderLink | null;
+  /** Models the host provides in place of the endpoint in settings (VS Code); null on the web. */
+  access: HostModels | null;
 }
 
 const EMPTY_SOURCE = '';
@@ -74,6 +79,8 @@ export class Store {
   private listeners = new Set<() => void>();
   editor: EditorApi | null = null;
   generator: Generator | null = null;
+  /** Asks the host for its models again (Retry in the models' state); null where the endpoint in settings serves. */
+  refreshModels: (() => void) | null = null;
   private runs = new Map<string, AbortController>();
   /** Per scene, the model and source its current result was made from, which a patch edits from. */
   private basis = new Map<string, Basis>();
@@ -86,7 +93,7 @@ export class Store {
   moveAt = 0;
   metrics = { parseMs: [] as number[], swapMs: [] as number[], moveMs: [] as number[], moveSplit: [] as { render: number; player: number }[], moveCost: [] as { settle: number; work: number }[] };
 
-  constructor(init: { talk: StoredTalk; fixture?: Fixture; settings?: Settings; storage?: Storage | null; place?: AppState['place'] }) {
+  constructor(init: { talk: StoredTalk; fixture?: Fixture; settings?: Settings; storage?: Pick<Storage, 'getItem' | 'setItem'> | null; place?: AppState['place']; access?: HostModels }) {
     const store = init.storage ?? null;
     this.persist = !init.fixture;
     const f = init.fixture ?? {};
@@ -133,6 +140,7 @@ export class Store {
       pending: null,
       storageError: null,
       link: null,
+      access: init.access ?? null,
     };
     this.storage = store;
     this.resetBasis();
@@ -145,7 +153,7 @@ export class Store {
     for (const sc of this.state.good.scenes) this.basis.set(sc.id, { doc: this.state.good, source: this.state.source });
   }
 
-  private storage: Storage | null;
+  private storage: Pick<Storage, 'getItem' | 'setItem'> | null;
 
   get = () => this.state;
   subscribe = (fn: () => void) => {
@@ -163,8 +171,9 @@ export class Store {
     const s = this.state.settings;
     return {
       auto: s.auto,
-      underLimit: underLimit(s, this.state.spend),
-      canGenerate: !!this.generator && !!s.endpoint,
+      // A seat has no per-call price, so no daily limit applies to it.
+      underLimit: pricingOf(this.state) === 'included' || underLimit(s, this.state.spend),
+      canGenerate: canRunOf(this.state, this.generator),
       delayMs: 2000,
       model: s.models.patch,
       redesignModel: s.models.redesign,
@@ -220,13 +229,14 @@ export class Store {
       // A run that was cancelled or replaced while it ran may still answer; only the run the scene holds counts.
       if (ac.signal.aborted || this.runs.get(id) !== ac) return;
       this.basis.set(id, basis);
-      const v: Version = { result: out.result, model: out.model, way, costUsd: out.costUsd, ms: out.ms, at: new Date().toISOString(), score: out.score, why };
+      const paid = out.included ? { included: true } : {};
+      const v: Version = { result: out.result, model: out.model, way, costUsd: out.costUsd, ...paid, ms: out.ms, at: new Date().toISOString(), score: out.score, why };
       const day = today();
       const spend = { day, usd: (this.state.spend.day === day ? this.state.spend.usd : 0) + (out.costUsd ?? 0) };
       this.set({
         results: { ...this.state.results, [id]: out.result },
         versions: { ...this.state.versions, [id]: [...(this.state.versions[id] ?? []), v] },
-        runs: [...this.state.runs, { scene: id, way, model: out.model, costUsd: out.costUsd, ms: out.ms }],
+        runs: [...this.state.runs, { scene: id, way, model: out.model, costUsd: out.costUsd, ...paid, ms: out.ms }],
         spend,
         dirty: true,
       });
@@ -387,6 +397,18 @@ export class Store {
 
   // ---- settings ----
 
+  /** The host's models changed (listed, gone, failed); a model per action is picked where none of them is set. */
+  setAccess(access: HostModels) {
+    this.set({ access });
+    if (access.state === 'ready') {
+      const m = this.state.settings.models;
+      const picked = hostDefaults(access.models);
+      const models = { patch: access.models.includes(m.patch) ? m.patch : picked.patch, redesign: access.models.includes(m.redesign) ? m.redesign : picked.redesign, final: access.models.includes(m.final) ? m.final : picked.final };
+      if (models.patch !== m.patch || models.redesign !== m.redesign || models.final !== m.final) this.setSettings({ models });
+    }
+    this.armTimer();
+  }
+
   setSettings(patch: Partial<Settings>) {
     const settings = { ...this.state.settings, ...patch };
     this.set({ settings });
@@ -417,6 +439,11 @@ export class Store {
     const s = this.state;
     const same = !as || (as.source === s.source && as.versions === s.versions && as.runs === s.runs && as.name === s.name);
     this.set({ dirty: same ? false : s.dirty, place, storageError: null });
+  }
+
+  /** The host's document was saved, reverted or changed (VS Code): its dirty state is the talk's. */
+  setDirty(dirty: boolean) {
+    if (dirty !== this.state.dirty) this.set({ dirty });
   }
 
   setLink(link: FolderLink | null) {
@@ -509,6 +536,28 @@ function causeOf(prev: Document, next: Document, stale: string[]): string {
     return n >= 0 ? `Chapter ${n + 1} look` : 'Look';
   }
   return stale.length === 1 ? `${stale[0]} changed` : `${stale.length} scenes changed`;
+}
+
+/** The models the user can pick from: the host's, else the endpoint's last listing. */
+export const offeredModels = (s: AppState): string[] => (s.access ? s.access.models : s.settings.endpointModels);
+
+export const pricingOf = (s: AppState): Pricing => s.access?.pricing ?? 'metered';
+
+/** Whether a model can run now: a generator, and the host's models listed or an endpoint saved. */
+export const canRunOf = (s: AppState, generator: Generator | null): boolean => !!generator && (s.access ? s.access.state === 'ready' : !!s.settings.endpoint);
+
+export const useCanRun = (store: Store) => useApp(store, (s) => canRunOf(s, store.generator));
+export const usePricing = (store: Store) => useApp(store, pricingOf);
+
+/** Per action, the newest of the family it starts with where the host offers one (Haiku for patches, Sonnet for
+ *  redesigns, Opus for the final generation; spec/requirements.md S100), else the first model offered. */
+export function hostDefaults(models: string[]): Record<'patch' | 'redesign' | 'final', string> {
+  const newest = (family: string) =>
+    models
+      .filter((m) => m.toLowerCase().includes(family))
+      .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))[0];
+  const first = models[0] ?? '';
+  return { patch: newest('haiku') ?? first, redesign: newest('sonnet') ?? first, final: newest('opus') ?? newest('sonnet') ?? first };
 }
 
 export function useApp<T>(store: Store, pick: (s: AppState) => T): T {

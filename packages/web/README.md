@@ -15,6 +15,7 @@ through a relative `v1` endpoint (OpenAI compatible) unless the settings name an
 | `src/editor` | CodeMirror 6 with Typst's Lezer grammar (`codemirror-lang-typst/lezer`), the gutter rail, problem chips and the scrollbar marks |
 | `src/stage` | the stage, step thumbnails and neighbouring scenes, each a `@powerprompt/player` instance; `sync.ts` keeps the stage on the spot under the cursor |
 | `src/screens` | workspace, overview, present, settings, first run |
+| `src/host` | what differs per host: the model source (`ModelSource`: the endpoint, or the models VS Code offers), the VS Code webview's bridge and its messages (`vscode.ts`, `protocol.ts`) |
 | `src/storage` | a talk as files (`<name>.typ` and `.powerprompt/`), on disk through the File System Access API, in IndexedDB, as a zip |
 | `src/fixtures` | the measured talk from `mocks/web/data.json` and the states generation and checks will produce later |
 | `src/playground` | every component in every state (`playground.html`) |
@@ -33,6 +34,10 @@ size and saves a screenshot beside the file. The build names its commit from `PP
 
 Generation plugs in through `Generator` in `src/model/generate.ts`: `store.generator` runs a scene's patch or
 redesign and answers with its result, cost and time. Without one, scenes that need a model stay out of date.
+
+The same client runs in VS Code's webview (`vscode.html`, `src/vscode.tsx`, built with `pnpm build:vscode` into
+`dist-vscode` for `packages/vscode`): VS Code's text editor holds the source, so the workspace shows the preview alone,
+and the models come from VS Code (`store.access`), their cost "included".
 
 ## Fixtures
 

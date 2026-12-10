@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { Button, Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { X } from 'lucide-react';
-import { useApp, type Store } from '../app/store';
+import { pricingOf, useApp, type Store } from '../app/store';
 import { modelName, money } from '../model/format';
 import { KINDS, split, type Kind } from '../model/spend';
 
@@ -23,6 +23,7 @@ function SpendBody({ store }: { store: Store }) {
   const runs = useApp(store, (s) => s.runs);
   const scenes = useApp(store, (s) => s.good.scenes);
   const today = useApp(store, (s) => s.spend);
+  const pricing = useApp(store, pricingOf);
   const S = split(runs, scenes.map((s) => s.id));
   const max = Math.max(0.000001, ...Object.values(S.byScene));
   const paid = scenes.filter((s) => S.byScene[s.id] > 0).length;
@@ -39,7 +40,9 @@ function SpendBody({ store }: { store: Store }) {
       <div className="tot">
         <b>{money(S.total)}</b>
         <span>
-          {S.runs} runs on {paid} scenes{S.unknown ? `, ${S.unknown} of unknown cost` : ''} · {money(today.usd)} today in this browser
+          {S.runs} runs on {paid} scenes{S.unknown ? `, ${S.unknown} of unknown cost` : ''}
+          {S.included ? `, ${S.included} included in the seat` : ''}
+          {pricing === 'metered' && ` · ${money(today.usd)} today in this browser`}
         </span>
       </div>
       <div className="cols2">

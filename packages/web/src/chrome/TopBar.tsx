@@ -1,8 +1,8 @@
 import { forwardRef, useRef, useState } from 'react';
 import { Button, Dialog, ListBox, ListBoxItem, Popover, Select, SelectValue } from 'react-aria-components';
 import { ChevronDown, Coins, Play, RefreshCw } from 'lucide-react';
-import { useApp, type Store } from '../app/store';
-import { estimate, estimateText } from '../model/estimates';
+import { offeredModels, useApp, useCanRun, usePricing, type Store } from '../app/store';
+import { costText, estimate, estimateText } from '../model/estimates';
 import { modelName, money } from '../model/format';
 import { underLimit } from '../model/settings';
 import { round } from '../model/updates';
@@ -79,12 +79,14 @@ function Limit({ store }: { store: Store }) {
   const runs = useApp(store, (s) => s.runs);
   const open = useApp(store, (s) => s.overlay === 'updates');
   const ref = useRef<HTMLButtonElement>(null);
+  const pricing = usePricing(store);
   const waiting = Object.entries(updates.scenes).filter(([, u]) => u.phase === 'stale' && u.due == null).map(([id]) => id);
-  const under = underLimit(settings, spend);
+  // A seat has no per-call price, so no daily limit applies to it.
+  const under = pricing === 'included' || underLimit(settings, spend);
   if (under && settings.auto && !waiting.length) return null;
   if (!waiting.length && under) return null;
   const e = estimate(runs, 'patch', settings.models.patch);
-  const total = e ? money(((e.usd[0] + e.usd[1]) / 2) * waiting.length, true) : null;
+  const total = pricing === 'included' ? 'included' : e ? money(((e.usd[0] + e.usd[1]) / 2) * waiting.length, true) : null;
   const full = Math.min(1, spend.usd / Math.max(0.0001, settings.dailyLimitUsd));
   return (
     <>
@@ -121,16 +123,18 @@ function Waiting({ store, ids }: { store: Store; ids: string[] }) {
   const spend = useApp(store, (s) => s.spend);
   const updates = useApp(store, (s) => s.updates);
   const runs = useApp(store, (s) => s.runs);
-  const canRun = useApp(store, (s) => !!store.generator && !!s.settings.endpoint);
+  const canRun = useCanRun(store);
+  const pricing = usePricing(store);
+  const offered = useApp(store, offeredModels);
   const [model, setModel] = useState(settings.models.patch);
   const e = estimate(runs, 'patch', model);
-  const per = e ? estimateText(e) : null;
-  const total = e ? money(((e.usd[0] + e.usd[1]) / 2) * ids.length, true) : null;
-  const models = [...new Set([...settings.endpointModels, settings.models.patch].filter(Boolean))];
+  const per = e ? estimateText(e, 1, pricing) : pricing === 'included' ? 'included' : null;
+  const total = pricing === 'included' ? 'included' : e ? costText(((e.usd[0] + e.usd[1]) / 2) * ids.length, pricing, true) : null;
+  const models = [...new Set([...offered, settings.models.patch].filter(Boolean))];
   const full = Math.min(1, spend.usd / Math.max(0.0001, settings.dailyLimitUsd));
   return (
     <>
-      <div className="limrow">
+      <div className="limrow" hidden={pricing === 'included'}>
         <Coins size={14} aria-hidden />
         <span>Automatic updates today</span>
         <span className="meter" role="meter" aria-label="Spent today" aria-valuenow={Math.round(full * 100)}>

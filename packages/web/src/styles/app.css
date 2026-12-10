@@ -571,3 +571,4 @@ input.inp:focus { outline: none; border-color: var(--acc); }
 .report .rp-note .inp { flex: 1; min-width: 180px; }
 .report .rp-note.sent { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .report .rp-note .msg.err { flex-basis: 100%; color: var(--err); font-size: 12px; }
+.hostmodels { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }

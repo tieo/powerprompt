@@ -47,9 +47,11 @@ export default defineConfig(({ mode }) => ({
     // The parser's wasm build (scripts/syntax.mjs); Node reads the wasm from disk, browsers fetch it next to the module.
     alias: { '@powerprompt/syntax': syntax + (mode === 'test' ? 'node.js' : 'index.js') },
   },
+  // `--mode vscode` builds the VS Code webview's page alone into dist-vscode, which packages/vscode ships.
   build: {
     target: 'es2022',
-    rollupOptions: { input: { app: 'index.html', playground: 'playground.html' } },
+    outDir: mode === 'vscode' ? 'dist-vscode' : 'dist',
+    rollupOptions: { input: (mode === 'vscode' ? { vscode: 'vscode.html' } : { app: 'index.html', playground: 'playground.html' }) as Record<string, string> },
   },
   test: {
     include: ['test/unit/**/*.test.ts'],

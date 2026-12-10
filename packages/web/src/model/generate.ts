@@ -28,6 +28,8 @@ export interface Generated {
   result: SceneResult;
   /** null when a model of the run has no known price. */
   costUsd: number | null;
+  /** Paid by a seat (Copilot in VS Code): no per-call price, `costUsd` is 0. */
+  included?: boolean;
   ms: number;
   model: string;
   /** The critic's overall score of the result. */

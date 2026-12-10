@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { Autocomplete, Button, Dialog, Input, ListBox, ListBoxItem, Popover, SearchField, useFilter } from 'react-aria-components';
 import { ChevronDown, History, LayoutGrid, RefreshCw, Search } from 'lucide-react';
-import { useApp, type Store } from '../app/store';
+import { useApp, useCanRun, type Store } from '../app/store';
 import { modelName } from '../model/format';
 import { Tip } from '../ui/Tip';
 import { Regenerate } from '../chrome/Regenerate';
@@ -11,7 +11,7 @@ export function Toolbar({ store }: { store: Store }) {
   const spot = useApp(store, (s) => s.spot);
   const order = useApp(store, (s) => s.good.scenes);
   const model = useApp(store, (s) => s.settings.models.redesign);
-  const canRun = useApp(store, (s) => !!store.generator && !!s.settings.endpoint);
+  const canRun = useCanRun(store);
   const versions = useApp(store, (s) => (s.spot ? (s.versions[s.spot.scene]?.length ?? 0) : 0));
   const regen = useApp(store, (s) => s.overlay === 'regenerate');
   const chevron = useRef<HTMLButtonElement>(null);

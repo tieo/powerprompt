@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Button, Dialog, Popover } from 'react-aria-components';
 import { RotateCcw, X } from 'lucide-react';
 import type { StateEvent } from '@powerprompt/player';
-import { useApp, type Store } from '../app/store';
+import { pricingOf, useApp, useCanRun, type Store } from '../app/store';
 import type { Problem } from '../fixtures/states';
 import { estimate, estimateText } from '../model/estimates';
 import { duration, modelName } from '../model/format';
@@ -126,16 +126,19 @@ export function useNow(on: boolean) {
   return now;
 }
 
-function useEstimate(store: Store, way: 'patch' | 'redesign', model: string) {
+/** What a run costs and takes; a seat's run costs "included" even before its time is known. */
+function useEstimate(store: Store, way: 'patch' | 'redesign', model: string): { text: string; ms: number | null } | null {
   const runs = useApp(store, (s) => s.runs);
+  const pricing = useApp(store, pricingOf);
   const e = estimate(runs, way, model);
-  return e ? { text: estimateText(e), ms: (e.ms[0] + e.ms[1]) / 2 } : null;
+  if (e) return { text: estimateText(e, 1, pricing), ms: (e.ms[0] + e.ms[1]) / 2 };
+  return pricing === 'included' ? { text: 'included', ms: null } : null;
 }
 
 function Progress({ update, store }: { update: Extract<SceneUpdate, { phase: 'running' }>; store: Store }) {
   const now = useNow(true);
   const est = useEstimate(store, update.way, update.model);
-  const p = est ? Math.min(0.95, (now - update.startedAt) / est.ms) : null;
+  const p = est?.ms ? Math.min(0.95, (now - update.startedAt) / est.ms) : null;
   return p == null ? (
     <div className="prog" role="progressbar" aria-label="Updating" />
   ) : (
@@ -175,7 +178,7 @@ export function UpdateChip({ store, scene, update, missing }: { store: Store; sc
       <>
         <LoaderCircle size={12} className="spin acc" aria-hidden />
         Patch
-        <span className="est">{duration(now - update.startedAt)}{est ? ` of ${est.text.split(' · ')[1]}` : ''}</span>
+        <span className="est">{duration(now - update.startedAt)}{est?.ms ? ` of ${est.text.split(' · ')[1]}` : ''}</span>
         <span className="sep" />
         <span className="est">{[name, est?.text.split(' · ')[0]].filter(Boolean).join(' · ')}</span>
         {update.restarted && (
@@ -232,7 +235,7 @@ export function UpdateChip({ store, scene, update, missing }: { store: Store; sc
 
 function UpdateDetails({ store, scene, update, model, est }: { store: Store; scene: string; update?: SceneUpdate; model: string; est: string | null }) {
   const now = useNow(update?.phase === 'running');
-  const canRun = useApp(store, (s) => !!store.generator && !!s.settings.endpoint);
+  const canRun = useCanRun(store);
   return (
     <div className="det">
       <dl>
@@ -343,7 +346,7 @@ function ProblemDetails({ store, p }: { store: Store; p: Problem }) {
     const el = p.element ? sc?.elements.find((e) => e.id === p.element) : null;
     return (el ?? sc)?.range.endLine ?? null;
   });
-  const canRun = useApp(store, (s) => !!store.generator && !!s.settings.endpoint);
+  const canRun = useCanRun(store);
   const L = p.letters;
   return (
     <div>

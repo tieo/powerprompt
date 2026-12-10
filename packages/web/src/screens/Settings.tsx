@@ -1,12 +1,13 @@
 import { memo, useState } from 'react';
 import { Button, Dialog, Heading, Input, Label, ListBox, ListBoxItem, Modal, ModalOverlay, NumberField, Popover, Select, SelectValue, Switch, TextField } from 'react-aria-components';
 import { ChevronDown, X } from 'lucide-react';
-import { useApp, type Store } from '../app/store';
+import { offeredModels, useApp, usePricing, type Store } from '../app/store';
 import { estimate, estimateText, talkEstimate, basis } from '../model/estimates';
 import { money, modelName } from '../model/format';
 import type { Action } from '../model/settings';
 import { CheckMark } from './FirstRun';
 import { useEndpointCheck } from './endpoint';
+import { HostModelsState } from './HostModels';
 
 const ACTIONS: [Action, string][] = [
   ['patch', 'Patch'],
@@ -34,13 +35,16 @@ function SettingsBody({ store }: { store: Store }) {
   const runs = useApp(store, (x) => x.runs);
   const [endpoint, setEndpoint] = useState(s.endpoint);
   const [check, runCheck] = useEndpointCheck(s.endpointModels.length ? { state: 'ok', models: s.endpointModels } : { state: 'idle' });
-  const models = check.state === 'ok' ? check.models : s.endpointModels;
+  const access = useApp(store, (x) => x.access);
+  const offered = useApp(store, offeredModels);
+  const pricing = usePricing(store);
+  const models = access ? offered : check.state === 'ok' ? check.models : s.endpointModels;
   const choices = [...new Set([...models, ...Object.values(s.models).filter(Boolean)])];
   const scenes = useApp(store, (x) => x.good.scenes.length);
   const est = (a: Action, m: string) => {
-    if (a === 'final') return talkEstimate(runs, m, scenes);
+    if (a === 'final') return talkEstimate(runs, m, scenes, pricing);
     const e = estimate(runs, a, m);
-    return e ? `${estimateText(e)} · ${basis(e)}` : null;
+    return e ? `${estimateText(e, 1, pricing)} · ${basis(e)}` : pricing === 'included' ? 'included' : null;
   };
   const full = Math.min(1, spend.usd / Math.max(0.0001, s.dailyLimitUsd));
   return (
@@ -95,42 +99,63 @@ function SettingsBody({ store }: { store: Store }) {
               <i />
             </span>
           </Switch>
-          <NumberField
-            className="money"
-            value={s.dailyLimitUsd}
-            onChange={(v) => Number.isFinite(v) && store.setSettings({ dailyLimitUsd: Math.max(0, v) })}
-            minValue={0}
-            step={0.05}
-            formatOptions={{ style: 'currency', currency: 'USD', minimumFractionDigits: 2 }}
-          >
-            <Label>Daily limit</Label>
-            <Input />
-          </NumberField>
-          <span className={`meter wide${full >= 1 ? ' full' : ''}`} role="meter" aria-label="Spent today" aria-valuenow={Math.round(full * 100)}>
-            <i style={{ width: `${full * 100}%` }} />
-          </span>
-          <span className="lv">{money(spend.usd)} today</span>
+          {pricing === 'metered' && (
+            <>
+              <NumberField
+                className="money"
+                value={s.dailyLimitUsd}
+                onChange={(v) => Number.isFinite(v) && store.setSettings({ dailyLimitUsd: Math.max(0, v) })}
+                minValue={0}
+                step={0.05}
+                formatOptions={{ style: 'currency', currency: 'USD', minimumFractionDigits: 2 }}
+              >
+                <Label>Daily limit</Label>
+                <Input />
+              </NumberField>
+              <span className={`meter wide${full >= 1 ? ' full' : ''}`} role="meter" aria-label="Spent today" aria-valuenow={Math.round(full * 100)}>
+                <i style={{ width: `${full * 100}%` }} />
+              </span>
+              <span className="lv">{money(spend.usd)} today</span>
+            </>
+          )}
         </div>
-        <h4>Endpoint</h4>
-        <div className="arow">
-          <TextField
-            className="endpoint"
-            value={endpoint}
-            onChange={setEndpoint}
-            onBlur={() => {
-              store.setSettings({ endpoint: endpoint.trim() });
-              void runCheck(endpoint, s.apiKey, (endpointModels) => store.setSettings({ endpointModels }));
-            }}
-            aria-label="Endpoint"
-          >
-            <Input className="mono" placeholder="v1" />
-          </TextField>
-          <CheckMark check={check} />
-        </div>
-        {check.state === 'failed' && (
+        {access ? (
           <>
-            <span />
-            <div className="errline">{check.message}</div>
+            <h4>Models</h4>
+            <div className="arow">
+              <HostModelsState store={store} compact />
+            </div>
+            {access.message && (access.state === 'none' || access.state === 'failed') && (
+              <>
+                <span />
+                <div className="errline">{access.message}</div>
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <h4>Endpoint</h4>
+            <div className="arow">
+              <TextField
+                className="endpoint"
+                value={endpoint}
+                onChange={setEndpoint}
+                onBlur={() => {
+                  store.setSettings({ endpoint: endpoint.trim() });
+                  void runCheck(endpoint, s.apiKey, (endpointModels) => store.setSettings({ endpointModels }));
+                }}
+                aria-label="Endpoint"
+              >
+                <Input className="mono" placeholder="v1" />
+              </TextField>
+              <CheckMark check={check} />
+            </div>
+            {check.state === 'failed' && (
+              <>
+                <span />
+                <div className="errline">{check.message}</div>
+              </>
+            )}
           </>
         )}
       </div>

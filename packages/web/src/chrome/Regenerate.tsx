@@ -2,7 +2,7 @@ import { useState, type RefObject } from 'react';
 import { Button, Dialog, Popover, RadioGroup, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 import { Choice } from '../ui/Choice';
 import { RefreshCw, RotateCcw } from 'lucide-react';
-import { useApp, type Store } from '../app/store';
+import { offeredModels, usePricing, useApp, type Store } from '../app/store';
 import { estimate, estimateText, basis } from '../model/estimates';
 import { modelName } from '../model/format';
 import type { Way } from '../model/updates';
@@ -33,11 +33,13 @@ function RegenerateBody({ store }: { store: Store }) {
   const here = scenes.find((s) => s.id === spot?.scene);
   const chapter = scenes.filter((s) => here?.chapter != null && s.chapter === here.chapter);
   const ids = scope === 'scene' ? (here ? [here.id] : []) : scope === 'chapter' ? chapter.map((s) => s.id) : scenes.map((s) => s.id);
+  const pricing = usePricing(store);
+  const offered = useApp(store, offeredModels);
   const est = (w: Way, m: string, n = 1) => {
     const e = estimate(runs, w, m);
-    return e ? `${estimateText(e, n)} · ${basis(e)}` : null;
+    return e ? `${estimateText(e, n, pricing)} · ${basis(e)}` : pricing === 'included' ? 'included' : null;
   };
-  const models = [...new Set([...settings.endpointModels, settings.models.patch, settings.models.redesign, settings.models.final].filter(Boolean))];
+  const models = [...new Set([...offered, settings.models.patch, settings.models.redesign, settings.models.final].filter(Boolean))];
   const run = () => {
     store.close();
     store.updateNow(ids, way, model);

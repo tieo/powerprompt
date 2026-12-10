@@ -7,6 +7,8 @@ import { fakeGenerator } from './fixtures/generator';
 import { fixtureLink } from './fixtures/link';
 import { fixtureOf } from './fixtures/states';
 import { createGenerator } from './generate';
+import { endpointSource } from './generate/endpoint';
+import type { ModelSource } from './host';
 import { browserCompute, browserHost } from './generate/host';
 import { startChecks } from './report/checks';
 import { startReporting } from './report/report';
@@ -38,10 +40,15 @@ const storage = (() => {
 
 /** The generator that talks to the endpoint in settings; a relative endpoint ("v1") resolves against the page. */
 function endpointGenerator(store: Store) {
+  // One source per endpoint and key, so the generator's listing of its models holds across runs.
+  let source: { key: string; it: ModelSource } | null = null;
   return createGenerator({
-    endpoint: () => {
+    source: () => {
       const s = store.get().settings;
-      return { url: new URL(s.endpoint.replace(/\/*$/, '/'), location.href).href.replace(/\/$/, ''), apiKey: s.apiKey };
+      const url = new URL(s.endpoint.replace(/\/*$/, '/'), location.href).href.replace(/\/$/, '');
+      const key = `${url} ${s.apiKey}`;
+      if (source?.key !== key) source = { key, it: endpointSource({ url, apiKey: s.apiKey }) };
+      return source.it;
     },
     host: browserHost(() => store.get().good),
     compute: browserCompute(),

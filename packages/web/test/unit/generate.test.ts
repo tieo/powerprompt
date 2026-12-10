@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { parse } from '@powerprompt/syntax';
 import { createGenerator } from '../../src/generate';
 import type { RenderHost } from '../../src/generate/agent';
-import { chat, EndpointError } from '../../src/generate/endpoint';
+import { chat, endpointSource, EndpointError } from '../../src/generate/endpoint';
 import { EXAMPLE } from '../../src/fixtures/example';
 import { doc, source } from './talk';
 
@@ -90,7 +90,7 @@ const host: RenderHost = {
     return [0, 1].map(() => ({ words: [{ id: 'gps/t1', box: { x: 0, y: 0, w: 10, h: 10 }, letters: 47, cut, shown: true }], faults: 0, image: 'data:image/jpeg;base64,AA==' }));
   },
 };
-const gen = () => createGenerator({ endpoint: e, host, compute: async (code) => new Function(code)() });
+const gen = () => createGenerator({ source: () => endpointSource(e()), host, compute: async (code) => new Function(code)() });
 const verdict = { composition: 9, typography: 8, hierarchy: 8, motion: 8, followsLook: 9, notGeneric: 8, note: 'good', fixes: ['a', 'b', 'c'] };
 
 describe('the generator', () => {

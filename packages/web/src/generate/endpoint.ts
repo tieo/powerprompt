@@ -1,6 +1,7 @@
 // Calls to the endpoint's OpenAI compatible chat completions, with every way a call can go wrong turned into an
 // error carrying the endpoint's own words where it gave any: no answer in time, an error status, an empty or broken
 // body, a body that broke off, a cancel.
+import type { ModelSource } from '../host';
 import prices from './prices.json';
 
 export interface Usage {
@@ -128,4 +129,15 @@ export async function listModels(endpoint: string, apiKey: string, signal?: Abor
   }
   if (!Array.isArray(body.data)) throw new EndpointError('not a model list: no "data"');
   return body.data.map((m) => m.id);
+}
+
+/** The endpoint in settings as a model source: its listing, its chat completions, its prices. */
+export function endpointSource(e: Endpoint): ModelSource {
+  return {
+    name: 'the endpoint',
+    pricing: 'metered',
+    list: (signal) => listModels(e.url, e.apiKey, signal),
+    chat: (req, signal, timeoutMs) => chat(e, req, signal, timeoutMs),
+    cost: costOf,
+  };
 }

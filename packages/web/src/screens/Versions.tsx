@@ -112,7 +112,7 @@ export const Versions = memo(function Versions({ store }: { store: Store }) {
                       <span className="sv">{v.score.toFixed(1)}</span>
                     </>
                   )}
-                  <span>{v.costUsd == null ? 'cost unknown' : money(v.costUsd)}</span>
+                  <span>{v.included ? 'included' : v.costUsd == null ? 'cost unknown' : money(v.costUsd)}</span>
                   <span className="pathc">{v.restores != null ? 'restore' : v.way}</span>
                 </span>
               </span>
@@ -166,7 +166,7 @@ function Column({ title, v, doc, scene, step, results, action }: { title: string
         </dd>
         <dt>Cost</dt>
         <dd>
-          {v.costUsd == null ? 'unknown' : money(v.costUsd)}
+          {v.included ? 'included' : v.costUsd == null ? 'unknown' : money(v.costUsd)}
           {v.ms > 0 && (
             <>
               <span className="dot">·</span>
@@ -186,7 +186,7 @@ function Column({ title, v, doc, scene, step, results, action }: { title: string
 
 /** Every version of the scene: score against cost, the reference lines of the measurement runs. */
 function Chart({ vs, sel, cur, onPick }: { vs: Version[]; sel: number | null; cur: number; onPick: (i: number) => void }) {
-  const pts = vs.map((v, i) => ({ v, i })).filter((p) => p.v.score != null && p.v.costUsd != null && p.v.restores == null);
+  const pts = vs.map((v, i) => ({ v, i })).filter((p) => p.v.score != null && p.v.costUsd != null && !p.v.included && p.v.restores == null);
   if (!pts.length) return null;
   const W = 1012;
   const H = 230;

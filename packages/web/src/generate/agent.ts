@@ -3,7 +3,7 @@
 // pictures, fixes, and stops once the critic gives 8 or more and nothing is cut off, or after 5 renders. The render
 // tool and the script runner run in this client; the critic is a call of its own on the critic model.
 import type { SceneResult, WordBox } from '@powerprompt/player';
-import { addUsage, chat, EndpointError, NO_USAGE, type ChatMessage, type Endpoint, type Usage } from './endpoint';
+import { addUsage, EndpointError, NO_USAGE, type ChatAnswer, type ChatMessage, type ChatRequest, type Usage } from './endpoint';
 import { jsonOf } from './patch';
 import { AGENT_SYSTEM, CRITIC_SYSTEM } from './prompts';
 import { looksOf, type ModelScene } from './scene';
@@ -75,7 +75,7 @@ const TOOLS = [
 ];
 
 export interface AgentOptions {
-  endpoint: Endpoint;
+  chat: (req: ChatRequest, signal: AbortSignal, timeoutMs: number) => Promise<ChatAnswer>;
   model: string;
   critic: string;
   scene: ModelScene;
@@ -100,7 +100,7 @@ export async function redesign(o: AgentOptions): Promise<AgentRun> {
 
   while (turns < MAX_TURNS) {
     turns++;
-    const a = await chat(o.endpoint, { model: o.model, messages, tools: TOOLS, max_tokens: 32000 }, o.signal, o.turnTimeoutMs ?? 10 * 60_000);
+    const a = await o.chat({ model: o.model, messages, tools: TOOLS, max_tokens: 32000 }, o.signal, o.turnTimeoutMs ?? 10 * 60_000);
     count(o.model, a.usage);
     messages.push({ role: 'assistant', content: a.message.content ?? null, ...(a.message.tool_calls?.length ? { tool_calls: a.message.tool_calls } : {}) });
     const calls = a.message.tool_calls ?? [];
@@ -180,8 +180,7 @@ async function criticise(o: AgentOptions, images: string[], count: (m: string, u
   const looks = looksOf(o.scene);
   const text = `Look instructions:\n${looks.map((l) => '- ' + l).join('\n') || '- (none)'}\n\n${images.length} state screenshot(s) follow in order.`;
   try {
-    const a = await chat(
-      o.endpoint,
+    const a = await o.chat(
       {
         model: o.critic,
         messages: [{ role: 'system', content: CRITIC_SYSTEM }, { role: 'user', content: [{ type: 'text', text }, ...images.map((url) => ({ type: 'image_url' as const, image_url: { url } }))] }],

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Button, Dialog, Form, Heading, Input, Label, Modal, ModalOverlay, TextField } from 'react-aria-components';
 import { Menu, type Actions } from '../chrome/Menu';
@@ -17,12 +17,22 @@ import { Spend } from '../screens/Spend';
 import { FinalGeneration } from '../screens/FinalGeneration';
 import { Versions } from '../screens/Versions';
 import { Workspace } from '../screens/Workspace';
-import { useApp, type Store } from './store';
+import { canRunOf, pricingOf, useApp, type Store } from './store';
 import { EXAMPLE_TALK } from '../fixtures/example';
 import type { Talks } from './talk';
 
 /** What each action does, whether it can run now, and the value the menu shows beside it. */
-export function useActions(store: Store, talks: Talks | null): Actions {
+/** What the page that hosts the client changes about it: VS Code passes `side: null` (its own editor holds the
+ *  text), keeps the keys of `keys` for itself (save, undo, redo of its document) and names the talk by its file. */
+export interface AppHost {
+  side?: ReactNode;
+  keys?: ActionId[];
+  rename?: boolean;
+  /** False where the host sets the theme (VS Code's color theme). */
+  theme?: boolean;
+}
+
+export function useActions(store: Store, talks: Talks | null, host?: AppHost): Actions {
   // Only what the actions depend on; the cursor and the text change on every key and need no new action list.
   const good = useApp(store, (x) => x.good);
   const spot = useApp(store, (x) => x.spot);
@@ -34,17 +44,19 @@ export function useActions(store: Store, talks: Talks | null): Actions {
   const versions = useApp(store, (x) => x.versions);
   const runs = useApp(store, (x) => x.runs);
   const reporting = useSyncExternalStore(reporter.subscribe, () => reporter.status);
+  const access = useApp(store, (x) => x.access);
   return useMemo(() => {
-    const s = { good, spot, updates, problems, settings, spend, screen, versions };
+    const s = { good, spot, updates, problems, settings, spend, screen, versions, access };
+    const pricing = pricingOf(store.get());
     const has = s.good.scenes.length > 0;
     const running = Object.values(s.updates.scenes).some((u) => u.phase === 'running' || (u.phase === 'stale' && u.due != null));
-    const canRun = !!store.generator && !!s.settings.endpoint;
+    const canRun = canRunOf(store.get(), store.generator);
     const run: Record<ActionId, (() => void) | null> = {
       new: talks && (() => talks.newTalk()),
       example: talks && (() => talks.newTalk(EXAMPLE_TALK)),
       open: talks && (() => void talks.open()),
-      save: talks && (() => void talks.save()),
-      rename: () => store.open('rename'),
+      save: talks ? () => void talks.save() : store.editor?.save ? () => store.editor?.save?.() : null,
+      rename: host?.rename === false ? null : () => store.open('rename'),
       import: talks && (() => talks.importZip()),
       'export-zip': talks && (() => talks.exportZip()),
       undo: () => store.editor?.undo(),
@@ -52,7 +64,7 @@ export function useActions(store: Store, talks: Talks | null): Actions {
       find: () => store.editor?.find(),
       'go-to-scene': has ? () => store.open('scenes') : null,
       overview: has ? () => store.show(s.screen === 'overview' ? 'workspace' : 'overview') : null,
-      theme: () => store.toggleTheme(),
+      theme: host?.theme === false ? null : () => store.toggleTheme(),
       'next-step': has ? () => store.stepBy(1) : null,
       'prev-step': has ? () => store.stepBy(-1) : null,
       regenerate: canRun && s.spot ? () => store.updateNow([s.spot!.scene], 'redesign') : null,
@@ -84,33 +96,34 @@ export function useActions(store: Store, talks: Talks | null): Actions {
     };
     const value = (id: ActionId): string | null => {
       if (id === 'theme') return shownTheme(s.settings.theme, matchMedia('(prefers-color-scheme: dark)').matches) === 'dark' ? 'Dark' : 'Light';
-      if (id === 'endpoint') return s.settings.endpoint || 'none';
-      if (id === 'auto-updates') return s.settings.auto ? `${money(s.settings.dailyLimitUsd)} a day` : 'off';
-      if (id === 'spend') return money(s.spend.usd);
+      if (id === 'endpoint') return s.access ? s.access.name : s.settings.endpoint || 'none';
+      if (id === 'auto-updates') return !s.settings.auto ? 'off' : pricing === 'included' ? 'on' : `${money(s.settings.dailyLimitUsd)} a day`;
+      if (id === 'spend') return pricing === 'included' ? 'included' : money(s.spend.usd);
       if (id === 'report' && reporting === 'off') return 'off';
       // What a run would use and cost, from the talk's own runs or the measured seed values.
       const m = s.settings.models;
       if (id === 'regenerate' && m.redesign) {
         const e = estimate(runs, 'redesign', m.redesign);
+        if (pricing === 'included') return `${modelName(m.redesign)} · included`;
         return `${modelName(m.redesign)} · ${e ? `${money((e.usd[0] + e.usd[1]) / 2, true)} ${basis(e)}` : 'cost unknown'}`;
       }
       if (id === 'final-generation' && m.final) {
-        const t = talkEstimate(runs, m.final, s.good.scenes.length);
+        const t = talkEstimate(runs, m.final, s.good.scenes.length, pricing);
         return `${modelName(m.final)} · ${t ?? 'cost unknown'}`;
       }
       if (id === 'models' && m.patch) return [m.patch, m.redesign, m.final].map(modelName).join(' · ');
       return null;
     };
     return { run: (id) => run[id]?.(), enabled: (id) => !!run[id], value };
-  }, [good, spot, updates, problems, settings, spend, screen, versions, runs, reporting, store, talks]);
+  }, [good, spot, updates, problems, settings, spend, screen, versions, access, runs, reporting, store, talks, host]);
 }
 
-export function App({ store, talks }: { store: Store; talks: Talks | null }) {
+export function App({ store, talks, host }: { store: Store; talks: Talks | null; host?: AppHost }) {
   const theme = useApp(store, (s) => s.settings.theme);
   const screen = useApp(store, (s) => s.screen);
   const dirty = useApp(store, (s) => s.dirty);
   const menuRef = useRef<HTMLButtonElement>(null);
-  const actions = useActions(store, talks);
+  const actions = useActions(store, talks, host);
   const [dropping, setDropping] = useState(false);
 
   useEffect(() => {
@@ -121,6 +134,8 @@ export function App({ store, talks }: { store: Store; talks: Talks | null }) {
   // Shortcuts of the menu, anywhere; keys the editor or an open dialog took for themselves come in prevented.
   const acts = useRef(actions);
   acts.current = actions;
+  const hostKeys = useRef(host?.keys);
+  hostKeys.current = host?.keys;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
@@ -137,8 +152,9 @@ export function App({ store, talks }: { store: Store; talks: Talks | null }) {
         return;
       }
       const a = byKeys(k);
-      // Undo and redo belong to the editor's own keymap while it has focus.
+      // Undo and redo belong to the editor's own keymap while it has focus; the host's keys go to the host.
       if (!a || ((a.id === 'undo' || a.id === 'redo' || a.id === 'find') && (e.target as HTMLElement).closest?.('.cm-editor'))) return;
+      if (hostKeys.current?.includes(a.id)) return;
       e.preventDefault();
       acts.current.run(a.id);
     };
@@ -172,7 +188,7 @@ export function App({ store, talks }: { store: Store; talks: Talks | null }) {
     >
       {screen !== 'present' && <TopBar store={store} talks={talks} ref={menuRef} present={screen === 'workspace' || screen === 'versions'} />}
       <div className="screen" hidden={screen !== 'workspace'}>
-        <Workspace store={store} />
+        <Workspace store={store} side={host?.side} />
       </div>
       {screen === 'overview' && <Overview store={store} />}
       {screen === 'present' && <Present store={store} />}

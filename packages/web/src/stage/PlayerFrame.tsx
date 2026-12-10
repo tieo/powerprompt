@@ -9,8 +9,13 @@ import { reporter } from '../report/report';
 /** Every player on the page by its host element, so Report a problem can picture the one on stage. */
 export const players = new Map<HTMLElement, Player>();
 
-/** The player's frame, served beside the page (vite.config.ts), relative so any base path works. */
-export const FRAME_URL = './player-frame.html';
+/** The player's frame, served beside the page (vite.config.ts), relative so any base path works. A host that cannot
+ *  serve it as a page of its own sets it with `setFrameUrl` before anything plays: VS Code's webview loads no frame
+ *  from its resources (a frame's navigation does not pass its resource loader), so there it is undefined, srcdoc. */
+export let FRAME_URL: string | undefined = './player-frame.html';
+export const setFrameUrl = (url: string | undefined) => {
+  FRAME_URL = url;
+};
 
 /** How far into a step a still is taken: entrances have ended, counts have landed. */
 export const SETTLED_MS = 4000;
@@ -102,7 +107,8 @@ export function Still({ doc, results: all, scene, step, width }: { doc: Document
         shown.current = key;
         await player.still(scene, step, SETTLED_MS);
       }
-    })().catch((e) => console.error('still failed', scene, step, e));
+      // A still whose element went away was cancelled with its player, which is no failure.
+    })().catch((e) => !cancelled && console.error('still failed', scene, step, e));
     return () => {
       cancelled = true;
     };

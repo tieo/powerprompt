@@ -8,6 +8,8 @@ export interface Version {
   model: string;
   way: 'patch' | 'redesign';
   costUsd: number | null;
+  /** Paid by a seat (Copilot in VS Code): no per-call price, `costUsd` is 0. */
+  included?: boolean;
   ms: number;
   /** ISO time it was made. */
   at: string;
