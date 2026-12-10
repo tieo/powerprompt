@@ -5,7 +5,7 @@ import { Menu, type Actions } from '../chrome/Menu';
 import { TopBar } from '../chrome/TopBar';
 import { byKeys, keyOf, type ActionId } from '../model/actions';
 import { modelName, money } from '../model/format';
-import { estimate, talkEstimate } from '../model/estimates';
+import { estimate, talkEstimate, basis } from '../model/estimates';
 import { shownTheme } from '../model/settings';
 import { Overview } from '../screens/Overview';
 import { Present } from '../screens/Present';
@@ -15,6 +15,7 @@ import { FinalGeneration } from '../screens/FinalGeneration';
 import { Versions } from '../screens/Versions';
 import { Workspace } from '../screens/Workspace';
 import { useApp, type Store } from './store';
+import { EXAMPLE_TALK } from '../fixtures/example';
 import type { Talks } from './talk';
 
 /** What each action does, whether it can run now, and the value the menu shows beside it. */
@@ -36,6 +37,7 @@ export function useActions(store: Store, talks: Talks | null): Actions {
     const canRun = !!store.generator && !!s.settings.endpoint;
     const run: Record<ActionId, (() => void) | null> = {
       new: talks && (() => talks.newTalk()),
+      example: talks && (() => talks.newTalk(EXAMPLE_TALK)),
       open: talks && (() => void talks.open()),
       save: talks && (() => void talks.save()),
       rename: () => store.open('rename'),
@@ -78,7 +80,7 @@ export function useActions(store: Store, talks: Talks | null): Actions {
       const m = s.settings.models;
       if (id === 'regenerate' && m.redesign) {
         const e = estimate(runs, 'redesign', m.redesign);
-        return `${modelName(m.redesign)} · ${e ? money((e.usd[0] + e.usd[1]) / 2, true) : 'cost unknown'}`;
+        return `${modelName(m.redesign)} · ${e ? `${money((e.usd[0] + e.usd[1]) / 2, true)} ${basis(e)}` : 'cost unknown'}`;
       }
       if (id === 'final-generation' && m.final) {
         const t = talkEstimate(runs, m.final, s.good.scenes.length);

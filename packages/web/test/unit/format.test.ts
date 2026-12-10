@@ -34,8 +34,8 @@ describe('format', () => {
     expect(estimateText(estimate([], 'patch', 'claude-haiku-5-5')!)).toBe('~$0.003 · ~10 s');
     expect(estimate([], 'patch', 'claude-sonnet-5-5')).toBeNull();
     expect(estimateText(estimate([], 'redesign', 'claude-haiku-5-5')!)).toBe('$0.11 to $0.24 · 2 to 5 min');
-    expect(talkEstimate([], 'claude-opus-5-5', 13)).toBe('~$15.00 a talk');
-    expect(talkEstimate([], 'claude-haiku-5-5', 13)).toBe('~$2.10 a talk');
+    expect(talkEstimate([], 'claude-opus-5-5', 13)).toBe('~$15.00 a talk · typical');
+    expect(talkEstimate([], 'claude-haiku-5-5', 13)).toBe('~$2.10 a talk · typical');
     expect(talkEstimate([], 'gpt-5.5', 13)).toBeNull();
     const p = estimate([{ scene: 'a', way: 'patch', model: 'h', costUsd: 0.003, ms: 10_000 }], 'patch', 'h')!;
     expect(estimateText(p)).toBe('~$0.003 · ~10 s');

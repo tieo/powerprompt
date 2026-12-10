@@ -88,7 +88,22 @@ test('the menu names the model and cost of what generates: Regenerate, Final gen
   await open(page, { fixture: '', line: '155' });
   await page.getByRole('button', { name: /every action$/ }).click();
   const menu = page.getByRole('menu', { name: 'Actions' });
-  await expect(menu.getByRole('menuitem', { name: /Regenerate scene/ })).toContainText(/Sonnet 5\.5 · ~?\$[\d.]+/);
-  await expect(menu.getByRole('menuitem', { name: /Final generation/ })).toContainText(/Opus 5\.5 · ~?\$[\d.]+/);
+  await expect(menu.getByRole('menuitem', { name: /Regenerate scene/ })).toContainText(/Sonnet 5\.5 · ~?\$[\d.]+ (typical|\d+ runs?)/);
+  await expect(menu.getByRole('menuitem', { name: /Final generation/ })).toContainText(/Opus 5\.5 · ~?\$[\d.]+ a talk · (typical|\d+ runs?)/);
   await expect(menu.getByRole('menuitem', { name: /Models per action/ })).toContainText('Haiku 5.5 · Sonnet 5.5 · Opus 5.5');
+});
+
+test('a first visit with an empty talk kept in this browser opens the example; Open example talk in the menu opens it too', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: /every action$/ }).click();
+  await page.getByRole('menuitem', { name: /New talk/ }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).pp.get().source)).toBe('');
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => (window as any).pp.get().name)).toBe('clocks');
+  await page.getByRole('button', { name: /every action$/ }).click();
+  await page.getByRole('menuitem', { name: /New talk/ }).click();
+  await page.getByRole('button', { name: /every action$/ }).click();
+  await page.getByRole('menuitem', { name: /Open example talk/ }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).pp.get().name)).toBe('clocks');
 });

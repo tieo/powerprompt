@@ -81,8 +81,9 @@ screens:
     frames: [3, 4]
     content: every action grouped (Talk, Edit, View, Present, Export, Settings, Help), each with its
       shortcut and its current value; actions that run a model name the model and the cost of one run
-      on a second line under the label (Regenerate scene "Sonnet 5.5 · ~$0.30", Final generation
-      "Opus 5.5 · ~$15.00 a talk"), Models per action names all three in the order patch, redesign, final
+      on a second line under the label (Regenerate scene "Sonnet 5.5 · ~$0.30 typical", Final generation
+      "Opus 5.5 · ~$15.00 a talk · typical"); every estimate names its basis: "12 runs" when it comes from the
+      talk's own runs, "typical" when it comes from the measured values shipped with the app, Models per action names all three in the order patch, redesign, final
       ("Haiku 5.5 · Sonnet 5.5 · Opus 5.5")
     inputs:
       click talk name or icon, Ctrl+K: opens below the talk name with its search focused; the talk name is the one
@@ -145,8 +146,9 @@ screens:
 
   first-run:
     frames: [9]
-    talk: a first visit (no talk kept in this browser) opens the example talk with its finished scenes; New talk
-      in the menu starts an empty one
+    talk: a first visit (no talk kept in this browser, or only an empty one without results) opens the example
+      talk with its finished scenes; New talk in the menu starts an empty one, Open example talk brings the example
+      back
     state: no endpoint saved; the stage area holds the endpoint form; the editor already works and
       word previews show without a model
     on open: the page's own relative v1/ is asked for its models first, with a spinner in the form's place;

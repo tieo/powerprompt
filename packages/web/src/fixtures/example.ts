@@ -24,3 +24,7 @@ export const EXAMPLE: StoredTalk = {
     }),
   ],
 };
+
+/** The example as a reader opens it: without the leading // lines that tag it for the measurement runs (tier, sources,
+ *  tags). EXAMPLE keeps them, line for line, for the tests that address its source by line. */
+export const EXAMPLE_TALK: StoredTalk = { ...EXAMPLE, source: EXAMPLE.source.replace(/^(\/\/[^\n]*\n([ \t]+[^\n]*\n)*)+\n*/, '') };

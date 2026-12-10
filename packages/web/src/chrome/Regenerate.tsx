@@ -3,7 +3,7 @@ import { Button, Dialog, Popover, RadioGroup, ToggleButton, ToggleButtonGroup } 
 import { Choice } from '../ui/Choice';
 import { RefreshCw, RotateCcw } from 'lucide-react';
 import { useApp, type Store } from '../app/store';
-import { estimate, estimateText } from '../model/estimates';
+import { estimate, estimateText, basis } from '../model/estimates';
 import { modelName } from '../model/format';
 import type { Way } from '../model/updates';
 import { Tip } from '../ui/Tip';
@@ -35,7 +35,7 @@ function RegenerateBody({ store }: { store: Store }) {
   const ids = scope === 'scene' ? (here ? [here.id] : []) : scope === 'chapter' ? chapter.map((s) => s.id) : scenes.map((s) => s.id);
   const est = (w: Way, m: string, n = 1) => {
     const e = estimate(runs, w, m);
-    return e ? estimateText(e, n) : null;
+    return e ? `${estimateText(e, n)} · ${basis(e)}` : null;
   };
   const models = [...new Set([...settings.endpointModels, settings.models.patch, settings.models.redesign, settings.models.final].filter(Boolean))];
   const run = () => {

@@ -34,6 +34,11 @@ export function estimate(runs: Run[], way: 'patch' | 'redesign', model: string):
   return { n: r.length, usd: [q(usd, 0.1), q(usd, 0.9)], ms: [q(ms, 0.1), q(ms, 0.9)] };
 }
 
+/** Where an estimate comes from: the talk's own runs ("12 runs"), else the measured seed values ("typical"). */
+export function basis(e: Estimate): string {
+  return e.n ? `${e.n} ${e.n === 1 ? 'run' : 'runs'}` : 'typical';
+}
+
 /** "~$0.003 · ~10 s" for a range within 10 %, "$0.17 to $0.30 · 2.5 to 6 min" for a wide one; `times` scales to n scenes. */
 export function estimateText(e: Estimate, times = 1): string {
   const [ua, ub] = e.usd.map((v) => v * times);
@@ -55,7 +60,7 @@ function span(a: string, b: string): string {
  */
 export function talkEstimate(runs: Run[], model: string, scenes: number): string | null {
   const own = runs.filter((x): x is Run & { costUsd: number } => x.way === 'redesign' && x.model === model && x.costUsd != null);
-  if (own.length) return `${money((own.reduce((a, x) => a + x.costUsd, 0) / own.length) * scenes, true)} a talk`;
+  if (own.length) return `${money((own.reduce((a, x) => a + x.costUsd, 0) / own.length) * scenes, true)} a talk · ${own.length} ${own.length === 1 ? 'run' : 'runs'}`;
   const usd = (seed.talk.usd as Record<string, number | undefined>)[model];
-  return usd == null ? null : `${money((usd * scenes) / seed.talk.scenes, true)} a talk`;
+  return usd == null ? null : `${money((usd * scenes) / seed.talk.scenes, true)} a talk · typical`;
 }

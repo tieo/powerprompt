@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
 import { Store, type Overlay } from './app/store';
 import { Talks } from './app/talk';
-import { EXAMPLE } from './fixtures/example';
+import { EXAMPLE, EXAMPLE_TALK } from './fixtures/example';
 import { fakeGenerator } from './fixtures/generator';
 import { fixtureOf } from './fixtures/states';
 import { createGenerator } from './generate';
@@ -58,13 +58,17 @@ async function start() {
   }
   // A first visit opens the example talk with its finished scenes, so the app shows what it makes before anything is
   // written; the talk last open replaces it, and New talk in the menu starts an empty one.
-  // The example's leading // lines tag it for the measurement runs (tier, sources, tags); a reader has no use for them.
-  const firstVisit = { ...EXAMPLE, source: EXAMPLE.source.replace(/^(\/\/[^\n]*\n([ \t]+[^\n]*\n)*)+\n*/, '') };
+  const firstVisit = EXAMPLE_TALK;
   // ?talk=example keeps the measured source line for line, as the tests address it by line.
   const store = new Store({ talk: q.get('talk') === 'example' ? EXAMPLE : firstVisit, storage });
   store.generator = endpointGenerator(store);
   const talks = new Talks(store);
-  if (q.get('talk') !== 'example') await talks.restore();
+  if (q.get('talk') !== 'example') {
+    await talks.restore();
+    // A kept talk that is still empty, with no results, holds nothing worth coming back to: the example opens instead.
+    const s = store.get();
+    if (!s.source.trim() && !Object.keys(s.versions).length && s.place == null) store.load(firstVisit, null, false);
+  }
   talks.watch();
   (window as unknown as { pp: Store }).pp = store;
   root.render(<App store={store} talks={talks} />);

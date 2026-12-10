@@ -2,7 +2,7 @@ import { memo, useState } from 'react';
 import { Button, Dialog, Heading, Input, Label, ListBox, ListBoxItem, Modal, ModalOverlay, NumberField, Popover, Select, SelectValue, Switch, TextField } from 'react-aria-components';
 import { ChevronDown, X } from 'lucide-react';
 import { useApp, type Store } from '../app/store';
-import { estimate, estimateText, talkEstimate } from '../model/estimates';
+import { estimate, estimateText, talkEstimate, basis } from '../model/estimates';
 import { money, modelName } from '../model/format';
 import type { Action } from '../model/settings';
 import { CheckMark } from './FirstRun';
@@ -40,7 +40,7 @@ function SettingsBody({ store }: { store: Store }) {
   const est = (a: Action, m: string) => {
     if (a === 'final') return talkEstimate(runs, m, scenes);
     const e = estimate(runs, a, m);
-    return e ? estimateText(e) : null;
+    return e ? `${estimateText(e)} · ${basis(e)}` : null;
   };
   const full = Math.min(1, spend.usd / Math.max(0.0001, s.dailyLimitUsd));
   return (

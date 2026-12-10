@@ -75,8 +75,9 @@ export class Talks {
     }
   }
 
-  newTalk() {
-    this.offer(EMPTY_TALK, () => {
+  /** An empty talk, or the one given (the example), not linked to any folder. */
+  newTalk(t: StoredTalk = EMPTY_TALK) {
+    this.offer(t, () => {
       this.folder = null;
       this.written = {};
     });

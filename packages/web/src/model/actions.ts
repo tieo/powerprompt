@@ -2,7 +2,7 @@
 // list and search this one list, so an action is found in one place by its name.
 
 export type ActionId =
-  | 'new' | 'open' | 'save' | 'rename' | 'import' | 'export-zip'
+  | 'new' | 'example' | 'open' | 'save' | 'rename' | 'import' | 'export-zip'
   | 'undo' | 'redo' | 'find' | 'go-to-scene'
   | 'overview' | 'theme'
   | 'next-step' | 'prev-step' | 'regenerate' | 'regenerate-with' | 'versions' | 'next-problem' | 'update-now' | 'cancel-update'
@@ -32,6 +32,7 @@ export const GROUPS: { name: string; actions: ActionDef[] }[] = [
     name: 'Talk',
     actions: [
       { id: 'new', icon: 'file-plus', label: 'New talk', keys: 'Alt N' },
+      { id: 'example', icon: 'book', label: 'Open example talk' },
       { id: 'open', icon: 'folder-open', label: 'Open talk', keys: 'Ctrl O' },
       { id: 'save', icon: 'save', label: 'Save', keys: 'Ctrl S' },
       { id: 'rename', icon: 'pencil', label: 'Rename talk', keys: 'F2' },
