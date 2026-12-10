@@ -1,0 +1,406 @@
+// The workspace's state and every change to it. The editor owns the text; each change is parsed at once, and what
+// it needs is decided from the parser's diff (model/edit.ts) and the update step function (model/updates.ts).
+// Components read through useApp and call the methods; nothing else writes the state.
+import { useSyncExternalStore } from 'react';
+import type { SceneResult } from '@powerprompt/player';
+import { diff, parse, type Diagnostic, type Document } from '@powerprompt/syntax';
+import { errorsOf, needOf } from '../model/edit';
+import type { Run } from '../model/estimates';
+import type { Generator } from '../model/generate';
+import { locate, offsetOf, stepFrom, type Spot } from '../model/locate';
+import { DEFAULTS, loadSettings, loadSpend, saveSettings, today, underLimit, type Settings, type Spend } from '../model/settings';
+import { idle, step as updateStep, type Policy, type UpdateEvent, type Updates } from '../model/updates';
+import { FIXTURE_NOW, type Fixture, type Problem } from '../fixtures/states';
+import { currentResults, type StoredTalk, type Version } from '../storage/files';
+
+export type Screen = 'workspace' | 'overview' | 'present';
+export type Overlay = null | 'menu' | 'palette' | 'settings' | 'scenes' | 'rename' | 'replace';
+
+export interface EditorApi {
+  moveCursor(offset: number): void;
+  setText(text: string): void;
+  undo(): void;
+  redo(): void;
+  find(): void;
+  focus(): void;
+}
+
+export interface AppState {
+  name: string;
+  source: string;
+  /** The last parse, errors included. */
+  doc: Document;
+  /** The last parse without errors: what the preview shows. */
+  good: Document;
+  errors: Diagnostic[];
+  cursor: number;
+  spot: Spot | null;
+  results: Record<string, SceneResult>;
+  versions: Record<string, Version[]>;
+  runs: Run[];
+  updates: Updates;
+  problems: Problem[];
+  settings: Settings;
+  spend: Spend;
+  screen: Screen;
+  overlay: Overlay;
+  /** The problem whose popover is open. */
+  problem: string | null;
+  /** The problem whose mark and source line are highlighted. */
+  hover: string | null;
+  /** The scene whose update details are open. */
+  details: string | null;
+  dirty: boolean;
+  /** Where the talk is kept: a folder on disk, this browser, or nowhere yet. */
+  place: 'folder' | 'browser' | null;
+  /** A file dropped while there were unsaved changes, waiting for the answer. */
+  pending: StoredTalk | null;
+  /** The last thing that went wrong with storage, as its own message. */
+  storageError: string | null;
+}
+
+const EMPTY_SOURCE = '';
+/** The models of the endpoint the measured talk ran on. */
+const FIXTURE_MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'gpt-5.5', 'gemini-3-pro'];
+const parseOrEmpty = (src: string, prev?: Document | null) => parse(src, prev ?? undefined);
+
+export class Store {
+  private state: AppState;
+  private listeners = new Set<() => void>();
+  editor: EditorApi | null = null;
+  generator: Generator | null = null;
+  private runs = new Map<string, AbortController>();
+  private timer: ReturnType<typeof setInterval> | null = null;
+  /** Settings changed by fixtures stay in memory, so tests and the playground leave the browser's own alone. */
+  private persist: boolean;
+  private clockOffset = 0;
+  onSave: ((s: AppState) => Promise<void>) | null = null;
+
+  constructor(init: { talk: StoredTalk; fixture?: Fixture; settings?: Settings; storage?: Storage | null; place?: AppState['place'] }) {
+    const store = init.storage ?? null;
+    this.persist = !init.fixture;
+    const f = init.fixture ?? {};
+    const source = f.fresh ? EMPTY_SOURCE : init.talk.source + (f.extraSource ?? '');
+    const doc = parseOrEmpty(source);
+    const good = errorsOf(doc).length ? parseOrEmpty('') : doc;
+    let settings = init.settings ?? loadSettings(store);
+    if (init.fixture && !f.fresh)
+      settings = {
+        ...settings,
+        endpoint: settings.endpoint || 'v1',
+        endpointModels: settings.endpointModels.length ? settings.endpointModels : FIXTURE_MODELS,
+        models: { patch: 'claude-haiku-5-5', redesign: 'claude-sonnet-5-5', final: 'claude-opus-5-5' },
+      };
+    if (f.fresh) settings = { ...DEFAULTS, theme: settings.theme };
+    const results: Record<string, SceneResult> = { ...currentResults(init.talk) };
+    for (const [id, r] of Object.entries(f.results ?? {})) results[id] = { ...results[id], ...r } as SceneResult;
+    // Fixture times count from FIXTURE_NOW; mapped so a running update shows its real elapsed time.
+    this.clockOffset = init.fixture ? Date.now() - FIXTURE_NOW : 0;
+    const lines = source.split('\n');
+    const cursor = f.cursorLine ? lines.slice(0, f.cursorLine - 1).join('\n').length + 1 : 0;
+    this.state = {
+      name: f.fresh ? 'Untitled talk' : f.talkName ?? init.talk.name,
+      source,
+      doc,
+      good,
+      errors: errorsOf(doc),
+      cursor,
+      spot: locate(good, cursor),
+      results: f.fresh ? {} : results,
+      versions: f.fresh ? {} : init.talk.versions,
+      runs: f.fresh ? [] : init.talk.runs,
+      updates: shiftTimes(f.updates ?? idle, this.clockOffset),
+      problems: f.problems ?? [],
+      settings,
+      spend: f.spendUsd != null ? { day: today(), usd: f.spendUsd } : loadSpend(store),
+      screen: 'workspace',
+      overlay: null,
+      problem: null,
+      hover: null,
+      details: null,
+      dirty: false,
+      place: init.place ?? null,
+      pending: null,
+      storageError: null,
+    };
+    this.storage = store;
+    this.armTimer();
+  }
+
+  private storage: Storage | null;
+
+  get = () => this.state;
+  subscribe = (fn: () => void) => {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  };
+  private set(patch: Partial<AppState>) {
+    this.state = { ...this.state, ...patch };
+    for (const l of this.listeners) l();
+  }
+
+  now = () => Date.now();
+
+  policy(): Policy {
+    const s = this.state.settings;
+    return {
+      auto: s.auto,
+      underLimit: underLimit(s, this.state.spend),
+      canGenerate: !!this.generator && !!s.endpoint,
+      delayMs: 2000,
+      model: s.models.patch,
+      redesignModel: s.models.redesign,
+    };
+  }
+
+  private dispatch(e: UpdateEvent) {
+    const r = updateStep(this.state.updates, e, this.policy());
+    for (const id of r.abort) {
+      this.runs.get(id)?.abort();
+      this.runs.delete(id);
+    }
+    if (r.state !== this.state.updates) this.set({ updates: r.state });
+    for (const s of r.start) void this.run(s.id, s.way, s.model);
+    this.armTimer();
+  }
+
+  /** Ticks only while a scheduled run waits, so an idle workspace runs no timer. */
+  private armTimer() {
+    const waiting = Object.values(this.state.updates.scenes).some((u) => u.phase === 'stale' && u.due != null);
+    if (waiting && !this.timer) this.timer = setInterval(() => this.dispatch({ type: 'tick', now: this.now() }), 250);
+    if (!waiting && this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  }
+
+  private async run(id: string, way: 'patch' | 'redesign', model: string) {
+    const g = this.generator;
+    if (!g) return;
+    const ac = new AbortController();
+    this.runs.set(id, ac);
+    try {
+      const out = await g.run({ scene: id, way, model, doc: this.state.good, source: this.state.source, current: this.state.results[id] }, ac.signal);
+      if (ac.signal.aborted) return;
+      const v: Version = { result: out.result, model: out.model, way, costUsd: out.costUsd, ms: out.ms, at: new Date().toISOString() };
+      this.set({
+        results: { ...this.state.results, [id]: out.result },
+        versions: { ...this.state.versions, [id]: [...(this.state.versions[id] ?? []), v] },
+        runs: [...this.state.runs, { scene: id, way, model: out.model, costUsd: out.costUsd, ms: out.ms }],
+        spend: { day: today(), usd: (this.state.spend.day === today() ? this.state.spend.usd : 0) + out.costUsd },
+        dirty: true,
+      });
+      this.dispatch({ type: 'finished', id, now: this.now() });
+    } catch (e) {
+      if (ac.signal.aborted) return;
+      this.dispatch({ type: 'failed', id, message: e instanceof Error ? e.message : String(e), now: this.now() });
+    } finally {
+      if (this.runs.get(id) === ac) this.runs.delete(id);
+    }
+  }
+
+  // ---- the editor ----
+
+  /** The editor's text changed: parse within the keystroke, route what changed. */
+  edit(source: string, cursor: number) {
+    const prev = this.state.good;
+    const doc = parseOrEmpty(source, prev);
+    const errors = errorsOf(doc);
+    const need = needOf(doc, errors.length ? null : diff(prev, doc));
+    if (need.kind === 'parse-error') {
+      this.set({ source, doc, errors, cursor, dirty: true });
+      return;
+    }
+    const removed = prev.scenes.filter((s) => !doc.scenes.some((n) => n.id === s.id)).map((s) => s.id);
+    this.set({ source, doc, good: doc, errors: [], cursor, spot: locate(doc, cursor), dirty: true, problems: this.state.problems.filter((p) => !removed.includes(p.scene)) });
+    if (removed.length) this.dispatch({ type: 'removed', ids: removed });
+    if (need.kind !== 'none') this.dispatch({ type: 'edited', stale: need.kind === 'model' ? need.stale : [], cause: causeOf(prev, doc, need.kind === 'model' ? need.stale : []), now: this.now() });
+  }
+
+  /** The cursor moved in the editor (or the selection's start). */
+  cursorAt(cursor: number) {
+    if (cursor === this.state.cursor) return;
+    const spot = locate(this.state.good, cursor);
+    const same = spot?.scene === this.state.spot?.scene && spot?.step === this.state.spot?.step;
+    this.set(same ? { cursor } : { cursor, spot });
+  }
+
+  /** Moves the cursor (and with it the stage) to a scene and step. */
+  goTo(spot: Spot) {
+    const at = offsetOf(this.state.good, spot);
+    if (at == null) return;
+    this.set({ spot, cursor: at });
+    this.editor?.moveCursor(at);
+  }
+
+  /** Moves the cursor to a scene's #scene line. */
+  goToScene(id: string) {
+    const sc = this.state.good.scenes.find((s) => s.id === id);
+    if (!sc) return;
+    this.set({ spot: { scene: id, step: 0 }, cursor: sc.range.start });
+    this.editor?.moveCursor(sc.range.start);
+  }
+
+  /** Next or previous step; past the last step of a scene, the next scene. */
+  stepBy(by: 1 | -1) {
+    const s = this.state.spot;
+    if (!s) return;
+    const n = stepFrom(this.state.good, s, by);
+    if (n) this.goTo(n);
+  }
+
+  // ---- screens and overlays ----
+
+  show(screen: Screen) {
+    this.set({ screen, overlay: null, problem: null, details: null });
+  }
+  open(overlay: Overlay) {
+    this.set({ overlay, problem: null, details: null });
+  }
+  close() {
+    this.set({ overlay: null });
+  }
+  openProblem(id: string | null) {
+    this.set({ problem: id, details: null });
+    const p = this.state.problems.find((x) => x.id === id);
+    if (p && (p.scene !== this.state.spot?.scene || p.step !== this.state.spot?.step)) this.goTo({ scene: p.scene, step: p.step });
+  }
+  hoverProblem(id: string | null) {
+    if (id !== this.state.hover) this.set({ hover: id });
+  }
+  ignoreProblem(id: string) {
+    this.set({ problems: this.state.problems.filter((p) => p.id !== id), problem: null });
+  }
+  nextProblem() {
+    const ps = this.state.problems;
+    if (!ps.length) return;
+    const order = this.state.good.scenes.map((s) => s.id);
+    const key = (p: { scene: string; step: number }) => order.indexOf(p.scene) * 1000 + p.step;
+    const here = this.state.spot ? key(this.state.spot) : -1;
+    const sorted = [...ps].sort((a, b) => key(a) - key(b));
+    const next = sorted.find((p) => key(p) > here) ?? sorted[0];
+    this.openProblem(next.id);
+  }
+  openDetails(scene: string | null) {
+    this.set({ details: scene, problem: null });
+  }
+
+  // ---- updates ----
+
+  cancel(scene: string) {
+    this.dispatch({ type: 'cancel', id: scene });
+    this.set({ details: null });
+  }
+  updateNow(ids?: string[], way: 'patch' | 'redesign' = 'patch') {
+    const stale = ids ?? Object.entries(this.state.updates.scenes).filter(([, u]) => u.phase === 'stale' || u.phase === 'failed').map(([id]) => id);
+    this.dispatch({ type: 'update-now', ids: stale, now: this.now(), way });
+    this.set({ details: null, problem: null });
+  }
+  // ---- settings ----
+
+  setSettings(patch: Partial<Settings>) {
+    const settings = { ...this.state.settings, ...patch };
+    this.set({ settings });
+    if (this.persist) saveSettings(this.storage, settings);
+    this.armTimer();
+  }
+
+  toggleTheme() {
+    this.setSettings({ theme: this.state.settings.theme === 'dark' ? 'light' : 'dark' });
+  }
+
+  // ---- the talk ----
+
+  rename(name: string) {
+    const n = name.trim();
+    if (n && n !== this.state.name) this.set({ name: n, dirty: true });
+    this.close();
+  }
+
+  /** The talk as stored files take it. */
+  stored(): StoredTalk {
+    return { name: this.state.name, source: this.state.source, versions: this.state.versions, runs: this.state.runs };
+  }
+
+  saved(place: AppState['place']) {
+    this.set({ dirty: false, place, storageError: null });
+  }
+
+  clearStorageError() {
+    this.set({ storageError: null });
+  }
+
+  storageFailed(e: unknown) {
+    const message = e instanceof Error ? e.message : String(e);
+    console.error('storage', e);
+    this.set({ storageError: message });
+  }
+
+  /** Replaces the talk (open, new, drop); with unsaved changes the caller asks first through `pending`. */
+  load(t: StoredTalk, place: AppState['place'], dirty = false) {
+    for (const ac of this.runs.values()) ac.abort();
+    this.runs.clear();
+    const doc = parseOrEmpty(t.source);
+    const good = errorsOf(doc).length ? parseOrEmpty('') : doc;
+    this.set({
+      name: t.name,
+      source: t.source,
+      doc,
+      good,
+      errors: errorsOf(doc),
+      cursor: 0,
+      spot: locate(good, 0),
+      results: currentResults(t),
+      versions: t.versions,
+      runs: t.runs,
+      updates: idle,
+      problems: [],
+      dirty,
+      place,
+      pending: null,
+      overlay: null,
+      screen: 'workspace',
+    });
+    this.editor?.setText(t.source);
+    this.armTimer();
+  }
+
+  ask(t: StoredTalk) {
+    this.set({ pending: t, overlay: 'replace' });
+  }
+  dismissPending() {
+    this.set({ pending: null, overlay: null });
+  }
+
+  destroy() {
+    if (this.timer) clearInterval(this.timer);
+    for (const ac of this.runs.values()) ac.abort();
+  }
+}
+
+function shiftTimes(u: Updates, by: number): Updates {
+  if (!by) return u;
+  const scenes: Updates['scenes'] = {};
+  for (const [id, x] of Object.entries(u.scenes))
+    scenes[id] =
+      x.phase === 'running' ? { ...x, startedAt: x.startedAt + by } : x.phase === 'stale' ? { ...x, due: x.due == null ? null : x.due + by } : { ...x, at: x.at + by };
+  return { ...u, scenes };
+}
+
+/** What started a round of updates, in the words of the top bar: "Chapter 3 look", "Talk look", "gps". */
+function causeOf(prev: Document, next: Document, stale: string[]): string {
+  if (!stale.length) return '';
+  const d = diff(prev, next);
+  if (d.file.look) return 'Talk look';
+  const ctx = d.scenes.filter((s) => s.context);
+  if (ctx.length) {
+    const ch = next.scenes.find((s) => s.id === ctx[0].id)?.chapter;
+    const n = next.chapters.findIndex((c) => c.id === ch);
+    return n >= 0 ? `Chapter ${n + 1} look` : 'Look';
+  }
+  return stale.length === 1 ? `${stale[0]} changed` : `${stale.length} scenes changed`;
+}
+
+export function useApp<T>(store: Store, pick: (s: AppState) => T): T {
+  return useSyncExternalStore(store.subscribe, () => pick(store.get()));
+}

@@ -112,17 +112,17 @@ export interface Hit {
   at: number;
 }
 
-/** Every action whose label holds the query, in menu order; words of the query may match anywhere in the label. */
+/** Whether a label holds every word of the query, anywhere. */
+export const matches = (label: string, query: string) => {
+  const l = label.toLowerCase();
+  return query.trim().toLowerCase().split(/\s+/).every((w) => l.includes(w));
+};
+
+/** Every action whose label holds the query, in menu order. */
 export function search(query: string): Hit[] {
   const q = query.trim().toLowerCase();
   const out: Hit[] = [];
-  for (const g of GROUPS)
-    for (const a of g.actions) {
-      const l = a.label.toLowerCase();
-      if (!q) out.push({ group: g.name, action: a, at: -1 });
-      else if (q.split(/\s+/).every((w) => l.includes(w) || g.name.toLowerCase().startsWith(w)))
-        out.push({ group: g.name, action: a, at: l.indexOf(q) });
-    }
+  for (const g of GROUPS) for (const a of g.actions) if (matches(a.label, q)) out.push({ group: g.name, action: a, at: q ? a.label.toLowerCase().indexOf(q) : -1 });
   return out;
 }
 

@@ -25,13 +25,15 @@ export interface Policy {
   /** An endpoint is set and a generator is wired in. */
   canGenerate: boolean;
   delayMs: number;
+  /** The model for patches, and for redesigns asked for by hand. */
   model: string;
+  redesignModel: string;
 }
 
 export type UpdateEvent =
   | { type: 'edited'; stale: string[]; cause: string; now: number }
   | { type: 'tick'; now: number }
-  | { type: 'update-now'; ids: string[]; now: number }
+  | { type: 'update-now'; ids: string[]; now: number; way?: Way }
   | { type: 'cancel'; id: string }
   | { type: 'finished'; id: string; now: number }
   | { type: 'failed'; id: string; message: string; now: number }
@@ -77,12 +79,16 @@ export function step(s: Updates, e: UpdateEvent, p: Policy): Step {
     }
     case 'update-now': {
       if (!p.canGenerate) return { state: s, start, abort };
+      const way = e.way ?? 'patch';
+      const model = way === 'patch' ? p.model : p.redesignModel;
       for (const id of e.ids) {
         const u = scenes[id];
-        if (!u || u.phase === 'running' || u.phase === 'done') continue;
-        scenes[id] = { phase: 'running', way: 'patch', model: p.model, startedAt: e.now };
-        start.push({ id, way: 'patch', model: p.model });
+        // A patch runs on what is out of date or failed; a redesign on any scene not already running.
+        if (u?.phase === 'running' || (way === 'patch' && (!u || u.phase === 'done'))) continue;
+        scenes[id] = { phase: 'running', way, model, startedAt: e.now };
+        start.push({ id, way, model });
       }
+      if (!s.cause && start.length) return { state: { scenes, cause: way === 'patch' ? 'Update' : 'Redesign' }, start, abort };
       return { state: { ...s, scenes }, start, abort };
     }
     case 'cancel': {

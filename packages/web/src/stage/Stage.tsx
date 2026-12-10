@@ -1,0 +1,355 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { Button, Dialog, Popover } from 'react-aria-components';
+import { RotateCcw, X } from 'lucide-react';
+import type { StateEvent } from '@powerprompt/player';
+import { useApp, type Store } from '../app/store';
+import type { Problem } from '../fixtures/states';
+import { estimate, estimateText } from '../model/estimates';
+import { duration, modelName } from '../model/format';
+import type { SceneUpdate } from '../model/updates';
+import { CircleDashed, CircleX, LoaderCircle, TriangleAlert } from '../ui/icons';
+import { usePlayer } from './PlayerFrame';
+import { StageSync } from './sync';
+
+const W = 1280;
+
+/**
+ * A player that shows the spot under the cursor, live: words arrive through the player's update path, moves
+ * through go, and a click or key in the frame moves the cursor to where the player went.
+ */
+export function useLive(store: Store) {
+  const good = useApp(store, (s) => s.good);
+  const results = useApp(store, (s) => s.results);
+  const spot = useApp(store, (s) => s.spot);
+  const sync = useRef<StageSync | null>(null);
+  const sent = useRef({ doc: good, results });
+  const onState = (e: StateEvent) => {
+    if (e.cause === 'api' || e.cause === 'load') return;
+    sync.current?.moved({ scene: e.scene, step: e.step });
+    store.goTo({ scene: e.scene, step: e.step });
+    // A click gave the frame focus; keys belong to the stage around it, which handles them for the workspace.
+    if (document.activeElement?.tagName === 'IFRAME') host.current?.closest<HTMLElement>('[tabindex]')?.focus();
+  };
+  const { host, player } = usePlayer(good, results, spot, { playing: true, onState });
+  useEffect(() => {
+    if (!player) return;
+    const s = (sync.current = new StageSync(player));
+    s.moved(store.get().spot ?? { scene: '', step: 0 });
+    return () => s.reset();
+  }, [player, store]);
+  useEffect(() => {
+    const s = sync.current;
+    if (!player || !s) return;
+    const docChanged = sent.current.doc !== good;
+    const resultsChanged = sent.current.results !== results;
+    sent.current = { doc: good, results };
+    (async () => {
+      if (resultsChanged) await player.update(good, results);
+      else if (docChanged) await s.setDoc(good);
+      await s.show(spot);
+    })().catch((e) => console.error('stage update failed', e));
+  }, [player, good, results, spot]);
+  return host;
+}
+
+/** The scene under the cursor with its update and problems. */
+export function Stage({ store, width }: { store: Store; width: number }) {
+  const results = useApp(store, (s) => s.results);
+  const spot = useApp(store, (s) => s.spot);
+  const update = useApp(store, (s) => (s.spot ? s.updates.scenes[s.spot.scene] : undefined));
+  const problems = useApp(store, (s) => s.problems);
+  const host = useLive(store);
+  const height = Math.round((width * 9) / 16);
+  const here = problems.filter((p) => p.scene === spot?.scene && p.step === spot?.step);
+  const stale = update?.phase === 'stale' || update?.phase === 'running';
+  const missing = !!spot && !results[spot.scene];
+
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') store.stepBy(1);
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') store.stepBy(-1);
+    else return;
+    e.preventDefault();
+  };
+
+  return (
+    <div
+      className={`stg big${stale ? ' stale' : ''}`}
+      style={{ width, height }}
+      tabIndex={0}
+      role="group"
+      aria-label={spot ? `Scene ${spot.scene}, step ${spot.step + 1}` : 'Stage'}
+      onKeyDown={onKey}
+      data-testid="stage"
+    >
+      <div className="sc" ref={host} style={{ width, height }} />
+      {update?.phase === 'running' && <Progress update={update} store={store} />}
+      {spot && (update || missing) && <UpdateChip store={store} scene={spot.scene} update={update} missing={missing} />}
+      {here.length > 0 && <ProblemMarks store={store} problems={here} k={width / W} />}
+    </div>
+  );
+}
+
+/** Re-renders every second while `on`, for elapsed times. */
+export function useNow(on: boolean) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!on) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [on]);
+  return now;
+}
+
+function useEstimate(store: Store, way: 'patch' | 'redesign', model: string) {
+  const runs = useApp(store, (s) => s.runs);
+  const e = estimate(runs, way, model);
+  return e ? { text: estimateText(e), ms: (e.ms[0] + e.ms[1]) / 2 } : null;
+}
+
+function Progress({ update, store }: { update: Extract<SceneUpdate, { phase: 'running' }>; store: Store }) {
+  const now = useNow(true);
+  const est = useEstimate(store, update.way, update.model);
+  const p = est ? Math.min(0.95, (now - update.startedAt) / est.ms) : null;
+  return p == null ? (
+    <div className="prog" role="progressbar" aria-label="Updating" />
+  ) : (
+    <div className="prog fixed" role="progressbar" aria-label="Updating" aria-valuenow={Math.round(p * 100)} style={{ ['--p' as string]: `${p * 100}%` }} />
+  );
+}
+
+const Ring = ({ f }: { f: number }) => (
+  <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+    <circle cx="7" cy="7" r="5.5" fill="none" stroke="#3a4048" strokeWidth="2" />
+    <circle cx="7" cy="7" r="5.5" fill="none" stroke="#3cc3d2" strokeWidth="2" strokeDasharray={`${(f * 34.6).toFixed(1)} 34.6`} transform="rotate(-90 7 7)" />
+  </svg>
+);
+
+/** The update of the scene on stage: waiting to start, running, out of date, failed, or no design yet. */
+export function UpdateChip({ store, scene, update, missing }: { store: Store; scene: string; update?: SceneUpdate; missing: boolean }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const open = useApp(store, (s) => s.details === scene);
+  const model = useApp(store, (s) => s.settings.models.patch);
+  const runModel = update?.phase === 'running' ? update.model : model;
+  const est = useEstimate(store, 'patch', runModel);
+  const now = useNow(update?.phase === 'running' || (update?.phase === 'stale' && update.due != null));
+  const name = runModel ? modelName(runModel) : '';
+  let body: React.ReactNode;
+  if (update?.phase === 'stale' && update.due != null) {
+    const left = Math.max(0, update.due - now);
+    body = (
+      <>
+        <Ring f={1 - left / 2000} />
+        Patch in {Math.ceil(left / 1000)} s<span className="sep" />
+        <span className="est">{[name, est?.text].filter(Boolean).join(' · ')}</span>
+      </>
+    );
+  } else if (update?.phase === 'running') {
+    body = (
+      <>
+        <LoaderCircle size={12} className="spin acc" aria-hidden />
+        Patch
+        <span className="est">{duration(now - update.startedAt)}{est ? ` of ${est.text.split(' · ')[1]}` : ''}</span>
+        <span className="sep" />
+        <span className="est">{[name, est?.text.split(' · ')[0]].filter(Boolean).join(' · ')}</span>
+        {update.restarted && (
+          <>
+            <span className="sep" />
+            <span className="tag"><RotateCcw size={12} aria-hidden />Restarted</span>
+          </>
+        )}
+      </>
+    );
+  } else if (update?.phase === 'failed') {
+    body = (
+      <>
+        <CircleX size={12} aria-hidden className="errc" />
+        <span className="msg">{update.message}</span>
+      </>
+    );
+  } else if (update?.phase === 'stale') {
+    body = (
+      <>
+        <CircleDashed size={12} aria-hidden />
+        Out of date
+      </>
+    );
+  } else if (missing) {
+    body = (
+      <>
+        <CircleDashed size={12} aria-hidden />
+        No design yet
+      </>
+    );
+  } else return null;
+  const cancellable = update?.phase === 'running' || (update?.phase === 'stale' && update.due != null);
+  return (
+    <>
+      <span className={`stchip${update?.phase === 'failed' ? ' failed' : ''}`} data-testid="update-chip">
+        <Button ref={ref} className="stchip-open" onPress={() => store.openDetails(open ? null : scene)} aria-label="Update details">
+          {body}
+        </Button>
+        {cancellable && (
+          <Button className="x" onPress={() => store.cancel(scene)} aria-label="Cancel this update">
+            <X size={12} aria-hidden />
+          </Button>
+        )}
+      </span>
+      <Popover triggerRef={ref} isOpen={open} onOpenChange={(o) => !o && store.openDetails(null)} placement="bottom start" className="pop details">
+        <Dialog aria-label="Update details">
+          <UpdateDetails store={store} scene={scene} update={update} model={runModel} est={est?.text ?? null} />
+        </Dialog>
+      </Popover>
+    </>
+  );
+}
+
+function UpdateDetails({ store, scene, update, model, est }: { store: Store; scene: string; update?: SceneUpdate; model: string; est: string | null }) {
+  const now = useNow(update?.phase === 'running');
+  const canRun = useApp(store, (s) => !!store.generator && !!s.settings.endpoint);
+  return (
+    <div className="det">
+      <dl>
+        <dt>Way</dt>
+        <dd>Patch</dd>
+        <dt>Model</dt>
+        <dd>{model ? modelName(model) : 'none set'}</dd>
+        <dt>Estimate</dt>
+        <dd className={est ? '' : 'none'}>{est ?? 'no estimate yet'}</dd>
+        {update?.phase === 'running' && (
+          <>
+            <dt>Elapsed</dt>
+            <dd>{duration(now - update.startedAt)}</dd>
+          </>
+        )}
+        {update?.phase === 'failed' && (
+          <>
+            <dt>Answer</dt>
+            <dd className="errc">{update.message}</dd>
+          </>
+        )}
+      </dl>
+      <div className="row">
+        {update?.phase === 'running' || (update?.phase === 'stale' && update.due != null) ? (
+          <Button className="btn" onPress={() => store.cancel(scene)}>
+            <X size={14} aria-hidden />
+            Cancel
+          </Button>
+        ) : (
+          <Button className="btn pri" isDisabled={!canRun} onPress={() => store.updateNow([scene])}>
+            Update
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Problems drawn where they are on the stage, each opening its popover. */
+function ProblemMarks({ store, problems, k }: { store: Store; problems: Problem[]; k: number }) {
+  const open = useApp(store, (s) => s.problem);
+  const hover = useApp(store, (s) => s.hover);
+  return (
+    <div className="ov">
+      {problems.map((p) => (
+        <Mark key={p.id} store={store} p={p} k={k} open={open === p.id} lit={hover === p.id} />
+      ))}
+    </div>
+  );
+}
+
+function Mark({ store, p, k, open, lit }: { store: Store; p: Problem; k: number; open: boolean; lit: boolean }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  // The popover hangs under the marked area, so the mark stays visible beside it.
+  const area = useRef<HTMLDivElement>(null);
+  const { x, y, w, h } = p.rect;
+  const ring = p.kind === 'foreign';
+  const r = ring ? (Math.max(w, h) * k) / 2 + 9 : 0;
+  const cx = (x + w / 2) * k;
+  const cy = (y + h / 2) * k;
+  const hoverOn = () => store.hoverProblem(p.id);
+  const hoverOff = () => store.hoverProblem(null);
+  return (
+    <>
+      {ring ? (
+        <div ref={area} className={`oring${lit ? ' lit' : ''}`} style={{ left: cx - r, top: cy - r, width: r * 2, height: r * 2 }} />
+      ) : (
+        <>
+          <div ref={area} className={`obox${lit ? ' lit' : ''}`} style={{ left: x * k - 4, top: y * k - 4, width: w * k + 4, height: h * k + 8 }} />
+          {p.kind === 'cut' && <div className="oedge" style={{ left: W * k - 4, top: y * k - 8, height: h * k + 16 }} />}
+        </>
+      )}
+      <Button
+        ref={ref}
+        className="otag"
+        style={ring ? { right: W * k - (cx - r) + 8, top: cy - 11 } : { left: x * k - 4, top: y * k - 30 }}
+        onPress={() => store.openProblem(open ? null : p.id)}
+        onHoverStart={hoverOn}
+        onHoverEnd={hoverOff}
+        data-problem={p.id}
+      >
+        <TriangleAlert size={13} aria-hidden />
+        {p.title}
+      </Button>
+      <Popover triggerRef={area} isOpen={open} onOpenChange={(o) => !o && store.openProblem(null)} placement="bottom end" className="pop" offset={8}>
+        <Dialog aria-label={p.title}>
+          <ProblemDetails store={store} p={p} />
+        </Dialog>
+      </Popover>
+    </>
+  );
+}
+
+function ProblemDetails({ store, p }: { store: Store; p: Problem }) {
+  const line = useApp(store, (s) => {
+    const sc = s.good.scenes.find((x) => x.id === p.scene);
+    const el = p.element ? sc?.elements.find((e) => e.id === p.element) : null;
+    return (el ?? sc)?.range.endLine ?? null;
+  });
+  const canRun = useApp(store, (s) => !!store.generator && !!s.settings.endpoint);
+  const L = p.letters;
+  return (
+    <div>
+      <h4>
+        <TriangleAlert size={14} aria-hidden />
+        {p.kind === 'cut' ? 'Cut off at the right edge' : p.title}
+      </h4>
+      {L && (
+        <>
+          <div className="w">
+            {L.text.slice(0, L.shown)}
+            <s>{L.text.slice(L.shown)}</s>
+          </div>
+          <div className="bar2">
+            <i style={{ width: `${(100 * L.shown) / L.text.length}%` }} />
+          </div>
+        </>
+      )}
+      <div className="lg">
+        {L ? <span>{L.shown} of {L.text.length} letters visible</span> : <span>{p.kind === 'foreign' ? 'drawn on the stage' : ''}</span>}
+        {line != null && (
+          <Button className="lnk" onPress={() => jumpToLine(store, line)}>
+            line {line}
+          </Button>
+        )}
+      </div>
+      <div className="row">
+        <Button className="btn pri" isDisabled={!canRun} onPress={() => store.updateNow([p.scene], 'redesign')}>
+          <RotateCcw size={14} aria-hidden />
+          Redesign scene
+        </Button>
+        <Button className="btn ghost" onPress={() => store.ignoreProblem(p.id)}>
+          Ignore
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function jumpToLine(store: Store, line: number) {
+  const src = store.get().source;
+  const at = src.split('\n').slice(0, line - 1).join('\n').length + (line > 1 ? 1 : 0);
+  store.openProblem(null);
+  store.editor?.moveCursor(at);
+  store.editor?.focus();
+}
+

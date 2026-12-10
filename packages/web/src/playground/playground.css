@@ -1,0 +1,22 @@
+/* The playground page around the frames; the frames themselves use the app's own styles. */
+html, body { overflow: auto; }
+.pg { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 100%; }
+.pg-nav { position: sticky; top: 0; height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; padding: 12px 8px; border-right: 1px solid var(--line); background: var(--panel); overflow-y: auto; }
+.pg-link { display: flex; justify-content: space-between; align-items: center; height: 32px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--text); cursor: pointer; text-align: left; }
+.pg-link span { color: var(--faint); font-size: 12px; }
+.pg-link[data-hovered] { background: var(--hover); }
+.pg-link.on { background: var(--acc-soft); }
+.pg-theme { margin-top: auto; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; }
+.pg-main { padding: 16px 24px 48px; display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+.pg-item { margin: 0; }
+.pg-item figcaption { color: var(--muted); font-size: 12.5px; margin-bottom: 8px; }
+.pg-hold { position: relative; overflow: hidden; }
+.pg-frame { position: absolute; left: 0; top: 0; transform-origin: 0 0; outline: 1px solid var(--line2); background: var(--bg); overflow: hidden; contain: layout paint; }
+.pg-frame > .app { height: 100%; }
+.pg-frame .scrim { position: absolute; }
+@media (max-width: 699px) {
+  .pg { grid-template-columns: minmax(0, 1fr); }
+  .pg-nav { position: static; height: auto; flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); }
+  .pg-theme { margin-top: 0; }
+  .pg-main { padding: 12px; }
+}

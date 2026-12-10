@@ -8,6 +8,8 @@ export interface Settings {
   /** Base URL of an OpenAI compatible API; relative ("v1") resolves against the page. Empty: none saved yet. */
   endpoint: string;
   apiKey: string;
+  /** The models the endpoint listed when it was last checked. */
+  endpointModels: string[];
   models: Record<Action, string>;
   auto: boolean;
   dailyLimitUsd: number;
@@ -25,6 +27,7 @@ export interface Spend {
 export const DEFAULTS: Settings = {
   endpoint: '',
   apiKey: '',
+  endpointModels: [],
   models: { patch: '', redesign: '', final: '' },
   auto: true,
   dailyLimitUsd: 0.5,

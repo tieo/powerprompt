@@ -1,0 +1,125 @@
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useMove } from 'react-aria';
+import { Editor } from '../editor/Editor';
+import { useApp, type Store } from '../app/store';
+import { GAP, previewLayout } from '../model/layout';
+import { editorWidth } from '../model/settings';
+import { Rail } from '../stage/Rail';
+import { Stage } from '../stage/Stage';
+import { Strip } from '../stage/Strip';
+import { Toolbar } from '../stage/Toolbar';
+import { Setup } from './FirstRun';
+
+/** Size of an element's own box, read once per frame at most; nothing inside it feeds back into it. */
+export function useBox<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [box, setBox] = useState({ width: 0, height: 0 });
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    let raf = 0;
+    const read = () => {
+      raf = 0;
+      const r = el.getBoundingClientRect();
+      setBox((b) => (b.width === Math.round(r.width) && b.height === Math.round(r.height) ? b : { width: Math.round(r.width), height: Math.round(r.height) }));
+    };
+    read();
+    const ro = new ResizeObserver(() => {
+      if (!raf) raf = requestAnimationFrame(read);
+    });
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+  return [ref, box] as const;
+}
+
+/** The value after it has held still for `ms`: thumbnails follow typing without refilling on every key. */
+function useSettled<T>(v: T, ms: number): T {
+  const [s, setS] = useState(v);
+  useEffect(() => {
+    const t = setTimeout(() => setS(v), ms);
+    return () => clearTimeout(t);
+  }, [v, ms]);
+  return s;
+}
+
+export const Workspace = memo(function Workspace({ store }: { store: Store }) {
+  const [bodyRef, body] = useBox<HTMLDivElement>();
+  const chosen = useApp(store, (s) => s.settings.editorWidth);
+  const E = body.width ? editorWidth(body.width, chosen) : 0;
+  return (
+    <div className="body" ref={bodyRef} style={{ gridTemplateColumns: `${E}px 0 1fr` }}>
+      <Editor store={store} />
+      <Splitter store={store} width={E} total={body.width} />
+      <Preview store={store} />
+    </div>
+  );
+});
+
+function Splitter({ store, width, total }: { store: Store; width: number; total: number }) {
+  const start = useRef(width);
+  const cur = useRef(width);
+  cur.current = width;
+  const set = (w: number) => store.setSettings({ editorWidth: Math.round(editorWidth(total, w)) });
+  const { moveProps } = useMove({
+    onMoveStart: () => (start.current = cur.current),
+    onMove: (e) => {
+      if (e.pointerType === 'keyboard') set(cur.current + e.deltaX * 16);
+      else {
+        start.current += e.deltaX;
+        set(start.current);
+      }
+    },
+  });
+  return (
+    <div
+      className="split-h"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Editor width"
+      aria-valuenow={width}
+      aria-valuemin={280}
+      aria-valuemax={Math.max(280, total - 360)}
+      tabIndex={0}
+      {...moveProps}
+      onDoubleClick={() => store.setSettings({ editorWidth: null })}
+    />
+  );
+}
+
+function Preview({ store }: { store: Store }) {
+  const [ref, box] = useBox<HTMLDivElement>();
+  const good = useApp(store, (s) => s.good);
+  const results = useApp(store, (s) => s.results);
+  const spot = useApp(store, (s) => s.spot);
+  const endpoint = useApp(store, (s) => s.settings.endpoint);
+  const thumbsDoc = useSettled(good, 300);
+  const thumbsResults = useSettled(results, 300);
+  const scene = good.scenes.find((s) => s.id === spot?.scene);
+  const padded = { width: box.width - 32, height: box.height - 16 };
+  const L = previewLayout(padded.width, padded.height, scene?.states ?? 0, good.scenes.length - 1);
+  if (!endpoint && !good.scenes.length)
+    return (
+      <div className="pv center" ref={ref}>
+        <Setup store={store} />
+      </div>
+    );
+  return (
+    <div className="pv" ref={ref} style={{ gap: GAP }}>
+      {box.width > 0 && spot && scene && (
+        <>
+          <Toolbar store={store} />
+          <Stage store={store} width={L.stage} />
+          <Strip store={store} doc={thumbsDoc} results={thumbsResults} scene={scene.id} width={L.thumb} />
+          {endpoint ? (
+            <Rail store={store} doc={thumbsDoc} results={thumbsResults} scene={scene.id} count={L.tiles} width={L.tile} />
+          ) : (
+            <Setup store={store} compact />
+          )}
+        </>
+      )}
+    </div>
+  );
+}
