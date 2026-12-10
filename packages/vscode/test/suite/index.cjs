@@ -358,7 +358,11 @@ exports.run = async function run() {
           for (const fr of page.frames()) if (await fr.locator('.sc-script').count().catch(() => 0)) return fr;
         }, 'the script shows');
         await f.getByRole('radio', { name: 'Text' }).click();
-        await until(() => scriptTabs().length === 0 && !!textEditor() && previewTabs().length === 1, 'text editor and preview');
+        await until(() => scriptTabs().length === 0 && !!textEditor() && previewTabs().length === 1, 'text editor and preview').catch((e) => {
+          const tabs = vscode.window.tabGroups.all.map((g) => `${g.viewColumn}: ${g.tabs.map((t) => t.input?.viewType ?? (t.input instanceof vscode.TabInputText ? 'text' : '?')).join(', ')}`);
+          log(`    tabs ${tabs.join(' | ')}; text editor ${!!textEditor()}`);
+          throw e;
+        });
       },
     ],
     [
