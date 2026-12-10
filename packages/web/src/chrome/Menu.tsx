@@ -27,7 +27,7 @@ export function Menu({ store, trigger, searchTrigger, actions }: { store: Store;
       onOpenChange={(o) => !o && store.close()}
       placement={atSearch ? 'bottom end' : 'bottom start'}
       className="menu"
-      offset={atSearch ? -h - 8 : 4}
+      offset={atSearch ? -h - 6 : 4}
       data-testid="menu"
     >
       <Dialog aria-label="Actions">
