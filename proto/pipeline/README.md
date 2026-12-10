@@ -52,9 +52,8 @@ run on that host through `remote-run`.
 
 ## Rerun
 
-From `proto/pipeline`. Heavy steps go through `remote-run`; the Claude CLI inside `remote-run` needs this
-session's `CLAUDE_CONFIG_DIR` passed on, since `remote-run` forwards only `PATH`; that config dir must be signed
-in on the host `remote-run` picks.
+From `proto/pipeline`. Heavy steps go through `remote-run`; a step that calls Claude takes `--claude`, which runs it
+only on a host where the caller's own seat has room and refuses (exit 75) where none has.
 
 ```sh
 pnpm install
@@ -67,7 +66,7 @@ for v in c c-free; do for m in claude-sonnet-5-5 claude-haiku-5-5; do node gener
 CLIPROXY_URL=... CLIPROXY_API_KEY=... node gen-openai.mjs c <gpt model> --runs 3
 CLIPROXY_URL=... CLIPROXY_API_KEY=... node gen-openai.mjs c-free <gpt model> --runs 3
 # agent renders (Chromium per render, at most 5 renders per scene)
-remote-run --back runs --back work -- env CLAUDE_CONFIG_DIR="$CLAUDE_CONFIG_DIR" nix shell nixpkgs#chromium nixpkgs#nodejs -c \
+remote-run --claude --back runs --back work -- nix shell nixpkgs#chromium nixpkgs#nodejs -c \
   bash -c 'node generate.mjs c-tools claude-sonnet-5-5 --runs 3 & node generate.mjs c-tools claude-haiku-5-5 --runs 3 & wait'
 
 # measure every run and the fixtures
