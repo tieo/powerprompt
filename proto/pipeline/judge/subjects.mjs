@@ -23,4 +23,8 @@ for (const v of existsSync(rd) ? readdirSync(rd).filter((d) => !d.endsWith('.jso
       writeFileSync(join(dir, 'subject.json'), JSON.stringify({ id: `${v}/${m}/${f.replace('.json', '')}`, kind: 'run', looks, shots }));
       dirs.push(dir);
     }
+if (!dirs.length) {
+  console.error(`subjects: no measured run with screenshots under ${rd}`);
+  process.exit(1);
+}
 console.log(dirs.join('\n'));

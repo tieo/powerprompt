@@ -168,13 +168,21 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const args = process.argv.slice(2);
   const ji = args.indexOf('--judges');
   const judges = ji >= 0 ? args.splice(ji, 2)[1].split(',') : ['sonnet', 'haiku', 'opus'];
+  // No subject means the export before it found no measured run: that is a failed step, not an empty verdict.
+  if (!args.length) {
+    console.error('judge: no subject dirs given');
+    process.exit(2);
+  }
+  let errors = 0;
   // Judges run side by side; the subjects of one judge one after another, for its cache.
   await Promise.all(
     judges.map(async (j) => {
       for (const d of args) {
         const r = await judge(j, d);
+        if (!r.verdict) errors++;
         console.log(j, d.split('/').slice(-3).join('/'), r.verdict ? r.verdict.overall.toFixed(1) : 'ERROR ' + (r.error || 'unparsed reply'));
       }
     }),
   );
+  if (errors) process.exitCode = 1;
 }
