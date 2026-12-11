@@ -92,6 +92,9 @@ export class Store {
   checker: ((doc: Document, results: Record<string, SceneResult>, scene: string, signal: AbortSignal) => Promise<Problem[]>) | null = null;
   private checked = new Map<string, string>();
   private checkTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Scenes whose words just changed (a swap), and scenes the checks have looked at at least once. */
+  private wordEdits = new Set<string>();
+  private baseline = new Set<string>();
   private checking: AbortController | null = null;
   /** Asks the host for its models again (Retry in the models' state); null where the endpoint in settings serves. */
   refreshModels: (() => void) | null = null;
@@ -222,9 +225,12 @@ export class Store {
    * Checks the scenes (the one on stage, and those an edit or a run touched) once their words or result changed:
    * 0.8 s after the last change, one scene at a time, each replacing that scene's problems.
    */
-  scheduleChecks(ids: string[]) {
+  scheduleChecks(ids: string[], byWords = false) {
     if (!this.checker) return;
-    for (const id of ids) this.checked.delete(id);
+    for (const id of ids) {
+      this.checked.delete(id);
+      if (byWords) this.wordEdits.add(id);
+    }
     if (this.checkTimer) clearTimeout(this.checkTimer);
     this.checkTimer = setTimeout(() => void this.runChecks(), 800);
   }
@@ -248,10 +254,18 @@ export class Store {
         const found = await check(this.state.good, this.state.results, id, ac.signal);
         if (ac.signal.aborted) return;
         this.checked.set(id, key);
+        const hadCut = this.state.problems.some((p) => p.scene === id && p.kind === 'cut');
+        const fromWords = this.wordEdits.delete(id);
+        const known = this.baseline.has(id);
+        this.baseline.add(id);
         const ignored = this.ignored;
         const next = [...this.state.problems.filter((p) => p.scene !== id), ...found.filter((p) => !ignored.has(p.id))];
         const same = next.length === this.state.problems.length && next.every((p, i) => p.id === this.state.problems[i].id);
         if (!same) this.set({ problems: next });
+        // S93: a change of words that makes text run off the stage redesigns that scene (rare), once, where updates
+        // run by themselves and the scene was fine before.
+        const p = this.policy();
+        if (fromWords && known && !hadCut && found.some((x) => x.kind === 'cut') && p.auto && p.underLimit && p.canGenerate) this.updateNow([id], 'redesign');
       } catch (e) {
         if (ac.signal.aborted) return;
         // A check that fails is reported once and not retried until the scene changes.
@@ -333,7 +347,7 @@ export class Store {
     const stale = need.kind === 'model' ? need.stale : [];
     const swapped = d.scenes.filter((c) => !stale.includes(c.id) && (c.words || c.elements.some((e) => e.words))).map((c) => c.id);
     this.recordSwaps(swapped);
-    this.scheduleChecks(swapped);
+    this.scheduleChecks(swapped, true);
     this.dispatch({ type: 'edited', stale, cause: causeOf(prev, doc, stale), why: whyOf(d, stale), now: this.now() });
   }
 
@@ -443,6 +457,27 @@ export class Store {
     this.set({ details: null, problem: null });
   }
   /** Makes an earlier version current; the current one stays a version. */
+  /**
+   * Runs one scene on several models, one after the other: every run is kept as a version with its model, cost and
+   * score, the last one stays current, and the versions screen compares any two. A failed or cancelled run ends it.
+   */
+  async compare(scene: string, way: 'patch' | 'redesign', models: string[]) {
+    const phase = () => this.state.updates.scenes[scene]?.phase;
+    for (const m of models) {
+      this.updateNow([scene], way, m);
+      await new Promise<void>((resolve) => {
+        const check = () => {
+          if (phase() !== 'running' && phase() !== 'stale') {
+            off();
+            resolve();
+          }
+        };
+        const off = this.subscribe(check);
+        check();
+      });
+      if (phase() !== 'done') return;
+    }
+  }
   restoreVersion(scene: string, index: number) {
     const vs = this.state.versions[scene] ?? [];
     const v = vs[index];

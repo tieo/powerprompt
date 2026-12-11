@@ -92,3 +92,20 @@ test('final generation: every scene redesigned with the picked model, then prese
   const vs = (await state(page)).versions;
   expect(vs.gps.at(-1)).toMatchObject({ model: 'claude-opus-5-5', way: 'redesign', why: 'Final generation' });
 });
+
+test('compare: one scene on two models, one after the other, each kept as a version with its model', async ({ page }) => {
+  await open(page, { fixture: '', line: '155', generator: 'fake', ms: '400' });
+  const before = (await state(page)).versions.truetime.length;
+  await page.getByRole('button', { name: 'Regenerate with a choice of scope, way and model' }).click();
+  const menu = page.getByRole('dialog', { name: 'Regenerate' });
+  await menu.getByRole('button', { name: 'Compare' }).click();
+  const go = menu.getByRole('button', { name: /on 0 models|on 1 models/ });
+  await expect(go).toBeDisabled();
+  await menu.getByRole('checkbox', { name: /Haiku 5.5/ }).check({ force: true });
+  await menu.getByRole('checkbox', { name: /Opus 5.5/ }).check({ force: true });
+  await menu.getByRole('button', { name: 'Redesign on 2 models' }).click();
+  await expect.poll(async () => (await state(page)).versions.truetime.length, { timeout: 15_000 }).toBe(before + 2);
+  const vs = (await state(page)).versions.truetime;
+  expect(vs.slice(-2).map((v: { model: string }) => v.model)).toEqual(['claude-haiku-5-5', 'claude-opus-5-5']);
+  expect((await state(page)).updates.scenes.truetime.phase).toBe('done');
+});

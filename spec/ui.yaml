@@ -222,6 +222,15 @@ screens:
       reload: the link comes back; reconnect where the browser wants the click, else compared and synced at once
       New talk, drop a .typ file, Import talk from zip: the new talk is not linked; the old folder keeps its files
 
+  regenerate-menu-compare: >
+    Compare (a toggle beside Model): the model list becomes checkboxes, two or more picked, scope fixed to the scene;
+    the button reads "Redesign on n models"; the scene runs on each model one after the other, every result kept as a
+    version with its model, cost and score, the last one current; a failed or cancelled run ends the series; the
+    versions screen compares any two.
+  words-overflow: >
+    A change of words that makes text run off the stage (found by the checks) redesigns that scene once, where updates
+    run by themselves, under the limit, and the scene had no cut-off text before; any other words change calls no model.
+
   regenerate-menu:
     frames: [14]
     content: scope (scene, chapter, talk), patch or redesign, every model the endpoint offers with

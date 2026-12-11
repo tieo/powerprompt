@@ -1,7 +1,7 @@
 import { useState, type RefObject } from 'react';
-import { Button, Dialog, Popover, RadioGroup, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
+import { Button, Checkbox, Dialog, Popover, RadioGroup, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 import { Choice } from '../ui/Choice';
-import { RefreshCw, RotateCcw } from 'lucide-react';
+import { Check, GitCompare, RefreshCw, RotateCcw } from 'lucide-react';
 import { offeredModels, usePricing, useApp, type Store } from '../app/store';
 import { estimate, estimateText, basis } from '../model/estimates';
 import { modelName } from '../model/format';
@@ -30,6 +30,9 @@ function RegenerateBody({ store }: { store: Store }) {
   const def = way === 'patch' ? settings.models.patch : settings.models.redesign;
   const [picked, setPicked] = useState<string | null>(null);
   const model = picked ?? def;
+  // Compare: several models on this one scene, one after the other, every result kept as a version.
+  const [compare, setCompare] = useState(false);
+  const [many, setMany] = useState<string[]>([]);
   const here = scenes.find((s) => s.id === spot?.scene);
   const chapter = scenes.filter((s) => here?.chapter != null && s.chapter === here.chapter);
   const ids = scope === 'scene' ? (here ? [here.id] : []) : scope === 'chapter' ? chapter.map((s) => s.id) : scenes.map((s) => s.id);
@@ -42,10 +45,12 @@ function RegenerateBody({ store }: { store: Store }) {
   const models = [...new Set([...offered, settings.models.patch, settings.models.redesign, settings.models.final].filter(Boolean))];
   const run = () => {
     store.close();
-    store.updateNow(ids, way, model);
+    if (compare && here) void store.compare(here.id, way, many);
+    else store.updateNow(ids, way, model);
   };
+  const ready = compare ? many.length >= 2 && !!here : !!ids.length && !!model;
   return (
-    <div onKeyDown={(e) => e.key === 'Enter' && !e.defaultPrevented && ids.length && model && run()}>
+    <div onKeyDown={(e) => e.key === 'Enter' && !e.defaultPrevented && ready && run()}>
       <div className="gh">Scope</div>
       <ToggleButtonGroup className="seg" selectionMode="single" disallowEmptySelection selectedKeys={[scope]} onSelectionChange={(k) => setScope([...k][0] as Scope)} aria-label="Scope">
         <Tip text="A step is part of its scene: the scene is redesigned as a whole">
@@ -71,28 +76,50 @@ function RegenerateBody({ store }: { store: Store }) {
           </Choice>
         ))}
       </RadioGroup>
-      <RadioGroup value={model} onChange={setPicked} aria-label="Model">
-        <div className="gh">Model</div>
-        {models.map((m) => (
-          <Choice key={m} value={m} className="opt">
-            <span className="o" />
-            {modelName(m)}
-            {m === def && <span className="def">DEFAULT</span>}
-            <Est text={est(way, m, ids.length)} />
-          </Choice>
-        ))}
-      </RadioGroup>
+      <div className="gh mh">
+        Model
+        <Tip text="Runs this scene on several models, one after the other, and keeps each result as a version to compare">
+          <ToggleButton className="btn ghost sm" isSelected={compare} onChange={(v) => (setCompare(v), v && setScope('scene'))}>
+            <GitCompare size={13} aria-hidden />
+            Compare
+          </ToggleButton>
+        </Tip>
+      </div>
+      {compare ? (
+        <div role="group" aria-label="Models to compare" className="cmp">
+          {models.map((m) => (
+            <Checkbox key={m} className="opt chk" isSelected={many.includes(m)} onChange={(on) => setMany((c) => (on ? [...c, m] : c.filter((x) => x !== m)))}>
+              <span className="bx">
+                <Check size={12} aria-hidden />
+              </span>
+              {modelName(m)}
+              <Est text={est(way, m, 1)} />
+            </Checkbox>
+          ))}
+        </div>
+      ) : (
+        <RadioGroup value={model} onChange={setPicked} aria-label="Model">
+          {models.map((m) => (
+            <Choice key={m} value={m} className="opt">
+              <span className="o" />
+              {modelName(m)}
+              {m === def && <span className="def">DEFAULT</span>}
+              <Est text={est(way, m, ids.length)} />
+            </Choice>
+          ))}
+        </RadioGroup>
+      )}
       <div className="ft">
-        {model !== def && (
+        {!compare && model !== def && (
           <span className="once">
             <RotateCcw size={13} aria-hidden />
             This run only
           </span>
         )}
         <div className="spacer" />
-        <Button className="btn pri" isDisabled={!ids.length || !model} onPress={run}>
+        <Button className="btn pri" isDisabled={!ready} onPress={run}>
           <RefreshCw size={14} aria-hidden />
-          {way === 'patch' ? 'Patch' : 'Redesign'} {ids.length > 1 ? `${ids.length} scenes ` : ''}with {modelName(model)}
+          {compare ? `${way === 'patch' ? 'Patch' : 'Redesign'} on ${many.length} models` : `${way === 'patch' ? 'Patch' : 'Redesign'} ${ids.length > 1 ? `${ids.length} scenes ` : ''}with ${modelName(model)}`}
         </Button>
       </div>
     </div>

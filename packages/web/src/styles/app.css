@@ -728,3 +728,8 @@ input.inp:focus { outline: none; border-color: var(--acc); }
 .exp-foot { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
 .exp-warn { color: var(--warn); font-size: 12.5px; }
 .exp-done { display: flex; align-items: center; gap: 6px; margin-top: 10px; color: var(--ok); font-size: 12.5px; }
+.dd.regen .mh { display: flex; align-items: center; justify-content: space-between; }
+.dd.regen .cmp { display: flex; flex-direction: column; }
+.dd.regen .opt.chk { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.dd.regen .opt.chk .bx { width: 16px; height: 16px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px var(--line2); display: grid; place-items: center; color: transparent; flex: none; }
+.dd.regen .opt.chk[data-selected] .bx { background: var(--acc); color: var(--acc-ink); box-shadow: none; }
