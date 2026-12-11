@@ -91,7 +91,7 @@
             inherit (finalAttrs) pname version src;
             pnpm = pkgs.pnpm;
             fetcherVersion = 5;
-            hash = "sha256-yJU/UoWarnlijrLTMh1IJBH7HLhoh7ggsnM9KiMNG20=";
+            hash = "sha256-r82wiBRhehnsPUz5MAkF0RT1l6btzAnLm2azhhYj+oQ=";
           };
           buildPhase = ''
             runHook preBuild
