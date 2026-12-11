@@ -1,8 +1,9 @@
-// The models VS Code offers (Copilot, and any other vendor's) through vscode.lm, with calls in the OpenAI shape the
+// The models VS Code offers (Copilot, and any other vendor's) through vscode.lm, and Claude Code's (claude.ts), with calls in the OpenAI shape the
 // client's generator speaks: system and tool messages, tool calls and pictures translated both ways.
 import * as vscode from 'vscode';
 import type { ChatAnswer, ChatMessage, ChatRequest } from '../../web/src/generate/endpoint';
 import type { HostModels } from '../../web/src/host';
+import { CLAUDE_CODE_MODELS, claudeChat, findClaude, isClaudeCode } from './claude';
 
 export type ModelsState = Omit<HostModels, 'name' | 'pricing'>;
 
@@ -22,7 +23,8 @@ export class Models implements vscode.Disposable {
     let next: ModelsState;
     try {
       const all = await vscode.lm.selectChatModels();
-      const models = [...new Set(all.map((m) => m.id))];
+      // Claude Code's models (the user's Claude sign-in) beside VS Code's own, where its program is there.
+      const models = [...new Set(all.map((m) => m.id)), ...(findClaude() ? CLAUDE_CODE_MODELS : [])];
       next = models.length ? { state: 'ready', models } : { state: 'none', models: [], message: noModelReason() };
     } catch (e) {
       next = { state: 'failed', models: [], message: messageOf(e) };
@@ -44,7 +46,7 @@ export class Models implements vscode.Disposable {
 
 /** Why VS Code lists no model, from what is installed: no Copilot Chat, or Copilot without a model for this user. */
 function noModelReason(): string {
-  if (!vscode.extensions.getExtension(COPILOT)) return 'GitHub Copilot Chat is not installed in this window.';
+  if (!vscode.extensions.getExtension(COPILOT)) return 'Neither GitHub Copilot Chat nor Claude Code is installed in this window.';
   return 'GitHub Copilot offers no model yet: sign in to GitHub Copilot, or check that the seat allows chat.';
 }
 
@@ -56,6 +58,11 @@ export function messageOf(e: unknown): string {
 
 /** One chat call on the model with this id; rejects with VS Code's own message. */
 export async function chat(req: ChatRequest, token: vscode.CancellationToken): Promise<ChatAnswer> {
+  if (isClaudeCode(req.model)) {
+    const bin = findClaude();
+    if (!bin) throw new Error('Claude Code is not installed in this window');
+    return claudeChat(bin, req, token);
+  }
   const [model] = await vscode.lm.selectChatModels({ id: req.model });
   if (!model) throw new Error(`${req.model} is not among the models VS Code offers`);
   const res = await model.sendRequest(

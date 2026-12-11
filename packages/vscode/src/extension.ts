@@ -2,7 +2,7 @@
 // the Side, or Reopen Editor With…), generating through the models VS Code offers. It runs where the workspace is,
 // a Remote SSH host included, or locally.
 import * as vscode from 'vscode';
-import { Models } from './lm';
+import { Models, chat } from './lm';
 import { PreviewProvider, SCRIPT_TYPE, VIEW_TYPE } from './preview';
 
 export function activate(context: vscode.ExtensionContext) {
@@ -46,7 +46,7 @@ export function activate(context: vscode.ExtensionContext) {
   );
   void models.refresh();
   // What the end-to-end tests read; nothing else uses it.
-  return { provider, script, models };
+  return { provider, script, models, chat };
 }
 
 export function deactivate() {}

@@ -1,0 +1,17 @@
+#!/usr/bin/env node
+// A stand-in for the `claude` program in print mode: reads the one stream-json user turn, records what it was given
+// beside itself (seen.json), and answers a tool call when the system prompt offers tools, else plain words.
+const fs = require('node:fs');
+const path = require('node:path');
+let input = '';
+process.stdin.on('data', (d) => (input += d));
+process.stdin.on('end', () => {
+  const args = process.argv.slice(2);
+  const sys = args[args.indexOf('--system-prompt') + 1] ?? '';
+  const turn = JSON.parse(input.trim().split('\n')[0]);
+  const blocks = turn.message.content;
+  fs.writeFileSync(path.join(__dirname, 'seen.json'), JSON.stringify({ args, blocks: blocks.map((b) => b.type), text: blocks.filter((b) => b.type === 'text').map((b) => b.text).join('') }));
+  const result = args.includes('--system-prompt') && sys.includes('<tool_call>') && !input.includes('tool_result') ? 'Rendering first.\n<tool_call>{"name": "render", "arguments": {"step": 1}}</tool_call>' : 'done from the stub';
+  process.stdout.write(JSON.stringify({ type: 'system', subtype: 'init' }) + '\n');
+  process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result, usage: { input_tokens: 12, output_tokens: 5, cache_read_input_tokens: 3 } }) + '\n');
+});

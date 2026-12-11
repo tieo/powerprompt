@@ -309,7 +309,7 @@ exports.run = async function run() {
           await until(() => none.isVisible(), 'the no-model state');
           const text = await none.innerText();
           assert.match(text, /No language model in VS Code/);
-          assert.match(text, /GitHub Copilot Chat is not installed/);
+          assert.match(text, /GitHub Copilot Chat/);
           await shot('no-model');
         } finally {
           await stub({ models: STUB_MODELS });
@@ -363,6 +363,34 @@ exports.run = async function run() {
           log(`    tabs ${tabs.join(' | ')}; text editor ${!!textEditor()}`);
           throw e;
         });
+      },
+    ],
+    [
+      'Claude Code installed: its models are listed beside VS Code’s and a call runs through its program, tool calls included',
+      async () => {
+        const ext = vscode.extensions.all.find((x) => x.packageJSON.name === 'powerprompt').exports;
+        process.env.POWERPROMPT_CLAUDE = process.env.PP_STUB_CLAUDE;
+        try {
+          const st = await ext.models.refresh();
+          assert.ok(st.models.includes('claude-code-sonnet'), JSON.stringify(st.models));
+          const f = await preview();
+          await until(async () => ((await f.evaluate(() => window.pp.get().access?.models)) ?? []).includes('claude-code-opus'), 'the preview lists them');
+          const cts = new vscode.CancellationTokenSource();
+          const tools = [{ type: 'function', function: { name: 'render', description: 'Renders a step', parameters: { type: 'object', properties: { step: { type: 'number' } } } } }];
+          const pic = 'data:image/png;base64,' + Buffer.from('x').toString('base64');
+          const a = await ext.chat({ model: 'claude-code-sonnet', messages: [{ role: 'system', content: 'Design.' }, { role: 'user', content: [{ type: 'text', text: 'Scene words' }, { type: 'image_url', image_url: { url: pic } }] }], tools }, cts.token);
+          assert.equal(a.message.tool_calls?.[0]?.function.name, 'render');
+          assert.deepEqual(JSON.parse(a.message.tool_calls[0].function.arguments), { step: 1 });
+          const seen = JSON.parse(fs.readFileSync(path.join(path.dirname(process.env.PP_STUB_CLAUDE), 'seen.json'), 'utf8'));
+          assert.deepEqual(seen.blocks, ['text', 'image']);
+          assert.ok(seen.args.includes('sonnet') && seen.args.includes('--no-session-persistence'), JSON.stringify(seen.args));
+          const b = await ext.chat({ model: 'claude-code-sonnet', messages: [{ role: 'user', content: 'Scene words' }, a.message, { role: 'tool', tool_call_id: a.message.tool_calls[0].id, content: 'rendered' }], tools }, cts.token);
+          assert.equal(b.message.content, 'done from the stub');
+          assert.equal(b.usage.output, 5);
+        } finally {
+          process.env.POWERPROMPT_CLAUDE = 'none';
+          await ext.models.refresh();
+        }
       },
     ],
     [

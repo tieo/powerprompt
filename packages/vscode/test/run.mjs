@@ -92,6 +92,9 @@ try {
       PP_TALK: join(talk, 'clocks.typ'),
       PP_SHOTS: join(test, 'shots'),
       PP_FILTER: process.argv[2] ?? '',
+      // Claude Code is off unless a test points it at the stand-in program.
+      POWERPROMPT_CLAUDE: 'none',
+      PP_STUB_CLAUDE: join(root, 'test/stub-claude/claude'),
     },
     launchArgs: [work, `--user-data-dir=${user}`, `--extensions-dir=${join(user, 'extensions')}`, `--remote-debugging-port=${port}`, '--disable-gpu', '--window-size=1600,1000', ...(process.env.PP_VERBOSE ? ['--verbose'] : [])],
   });
