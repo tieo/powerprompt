@@ -15,6 +15,7 @@ import { Present } from '../screens/Present';
 import { Settings } from '../screens/Settings';
 import { Spend } from '../screens/Spend';
 import { FinalGeneration } from '../screens/FinalGeneration';
+import { ExportDialog } from '../screens/ExportDialog';
 import { Versions } from '../screens/Versions';
 import { Workspace } from '../screens/Workspace';
 import { canRunOf, pricingOf, useApp, type Store } from './store';
@@ -76,10 +77,10 @@ export function useActions(store: Store, talks: Talks | null, host?: AppHost): A
       present: has ? () => store.show('present') : null,
       'open-on-phone': null,
       'final-generation': has ? () => store.open('final') : null,
-      'export-pdf': null,
-      'export-pptx': null,
-      'export-confluence': null,
-      'export-docs': null,
+      'export-pdf': has ? () => store.openExport('pdf') : null,
+      'export-pptx': has ? () => store.openExport('pptx') : null,
+      'export-confluence': has ? () => store.openExport('confluence') : null,
+      'export-docs': has ? () => store.openExport('docs') : null,
       endpoint: () => store.open('settings'),
       models: () => store.open('settings'),
       'auto-updates': () => store.open('settings'),
@@ -197,6 +198,7 @@ export function App({ store, talks, host }: { store: Store; talks: Talks | null;
       <Settings store={store} />
       <Spend store={store} />
       <FinalGeneration store={store} />
+      <ExportDialog store={store} />
       <Rename store={store} />
       <Report store={store} />
       <Replace store={store} talks={talks} />

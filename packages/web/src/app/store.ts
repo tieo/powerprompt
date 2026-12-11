@@ -14,9 +14,11 @@ import { FIXTURE_NOW, type Fixture, type Problem } from '../fixtures/states';
 import { currentResults, type StoredTalk, type Version } from '../storage/files';
 import type { HostModels, Pricing } from '../host';
 import type { FolderLink } from '../model/sync';
+import type { ExportKind } from '../export';
+import { downloadFile, type Saver } from '../export/save';
 
 export type Screen = 'workspace' | 'overview' | 'present' | 'versions';
-export type Overlay = null | 'link' | 'menu' | 'palette' | 'settings' | 'scenes' | 'rename' | 'replace' | 'regenerate' | 'updates' | 'spend' | 'final' | 'report';
+export type Overlay = null | 'link' | 'menu' | 'palette' | 'settings' | 'scenes' | 'rename' | 'replace' | 'regenerate' | 'updates' | 'spend' | 'final' | 'export' | 'report';
 
 export interface EditorApi {
   moveCursor(offset: number): void;
@@ -79,6 +81,10 @@ export class Store {
   private state: AppState;
   private listeners = new Set<() => void>();
   editor: EditorApi | null = null;
+  /** What the export dialog was opened for; the dialog's own choice after that. */
+  exportKind: ExportKind = 'docs';
+  /** Hands a file to the person: a download on the web, the host's save dialog in VS Code. */
+  saveFile: Saver = downloadFile;
   /** Where Text in the edit pane's switch goes when the host keeps the text itself (VS Code); null on the web. */
   editAsText: (() => void) | null = null;
   generator: Generator | null = null;
@@ -334,6 +340,10 @@ export class Store {
 
   show(screen: Screen) {
     this.set({ screen, overlay: null, problem: null, details: null });
+  }
+  openExport(kind: ExportKind) {
+    this.exportKind = kind;
+    this.open('export');
   }
   open(overlay: Overlay) {
     this.set({ overlay, problem: null, details: null });

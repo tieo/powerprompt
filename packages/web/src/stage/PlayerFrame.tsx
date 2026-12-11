@@ -84,7 +84,7 @@ export function usePlayer(
 }
 
 /** Only the libraries the results name: each is evaluated in every frame that receives it. */
-function libsFor(results: Record<string, SceneResult>): Record<string, string> {
+export function libsFor(results: Record<string, SceneResult>): Record<string, string> {
   const names = new Set(Object.values(results).flatMap((r) => r?.libs ?? []));
   // Flip comes with gsap.
   if (names.has('gsap')) names.add('Flip');

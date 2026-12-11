@@ -136,6 +136,28 @@ screens:
       Ctrl+Z / Ctrl+Shift+Z: undo and redo of the source, the script follows
       Esc in a word field: leaves the field, nothing else
 
+  export:
+    what: PDF, PowerPoint, the documentation page and a Confluence import file, each written from a picture of every
+      step of the chosen scenes (the stage drawn once per step, off the visible page)
+    layout: a dialog over the workspace: what to export as (four choices), the scenes to include as a list with their
+      step counts (all picked), progress while it runs, the file's name when done, Export / Cancel
+    states:
+      idle: all scenes picked; Export shows the number of steps it will draw
+      working: a progress bar over the steps done; the choices and the list are off; Cancel stops between steps
+      done: the file's name with a check; Export again writes another
+      failed: the error's own message, nothing written
+      none-picked: Export is off
+      undesigned: a line says how many picked scenes have no design yet; their words go out on plain paper
+    inputs:
+      menu Export to PDF / PowerPoint / Confluence / documentation version: opens the dialog on that choice
+      click a choice: changes what is written; the scenes stay picked
+      click a scene: picks or drops it, and the step count follows
+      click Export: draws each step, writes one file, hands it over (a download on the web)
+      click Cancel or Close while working: stops; nothing is handed over
+      Esc: closes the dialog; a run in progress stops
+    files: PDF one A4 landscape page per step; PowerPoint one 16:9 slide per step; documentation page one HTML file
+      with the pictures inside; Confluence a zip of the page in storage format and its pictures as attachments
+
   menu:
     frames: [3, 4]
     content: every action grouped (Talk, Edit, View, Present, Export, Settings, Help), each with its
