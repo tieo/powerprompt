@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { App, type AppHost } from './app/App';
 import { Store } from './app/store';
 import { createGenerator } from './generate';
-import { browserCompute, browserHost } from './generate/host';
+import { browserCompute, browserHost, checkScene } from './generate/host';
 import { Bridge } from './host/vscode';
 import type { HostModels } from './host';
 import type { TalkFiles } from './host/protocol';
@@ -50,6 +50,8 @@ async function start() {
   new MutationObserver(() => store.setSettings({ theme: vscodeTheme() })).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
   store.editor = bridge.editor();
+  store.checker = checkScene;
+  store.scheduleChecks([]);
   store.editAsText = () => bridge.post({ type: 'edit-as-text' });
   // The script beside the preview where the talk was opened to edit; the preview alone beside VS Code's text editor.
   const host: AppHost = { side: init.layout === 'script' ? undefined : null, keys: ['save', 'undo', 'redo'], rename: false, theme: false };

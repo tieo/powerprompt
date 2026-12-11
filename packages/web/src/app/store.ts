@@ -88,6 +88,11 @@ export class Store {
   /** Where Text in the edit pane's switch goes when the host keeps the text itself (VS Code); null on the web. */
   editAsText: (() => void) | null = null;
   generator: Generator | null = null;
+  /** Measures a scene on a stage of its own and returns what is wrong with it; null where nothing checks (fixtures). */
+  checker: ((doc: Document, results: Record<string, SceneResult>, scene: string, signal: AbortSignal) => Promise<Problem[]>) | null = null;
+  private checked = new Map<string, string>();
+  private checkTimer: ReturnType<typeof setTimeout> | null = null;
+  private checking: AbortController | null = null;
   /** Asks the host for its models again (Retry in the models' state); null where the endpoint in settings serves. */
   refreshModels: (() => void) | null = null;
   private runs = new Map<string, AbortController>();
@@ -213,6 +218,50 @@ export class Store {
     this.armTimer();
   }
 
+  /**
+   * Checks the scenes (the one on stage, and those an edit or a run touched) once their words or result changed:
+   * 0.8 s after the last change, one scene at a time, each replacing that scene's problems.
+   */
+  scheduleChecks(ids: string[]) {
+    if (!this.checker) return;
+    for (const id of ids) this.checked.delete(id);
+    if (this.checkTimer) clearTimeout(this.checkTimer);
+    this.checkTimer = setTimeout(() => void this.runChecks(), 800);
+  }
+  private keyOf(id: string): string | null {
+    const sc = this.state.good.scenes.find((s) => s.id === id);
+    const r = this.state.results[id];
+    return sc && r ? JSON.stringify([sc.elements.map((e) => [e.id, e.state, e.words?.plain, e.look]), sc.words?.plain, r.html?.length, r.css?.length, r.js?.length]) : null;
+  }
+  private async runChecks() {
+    this.checkTimer = null;
+    const check = this.checker;
+    if (!check) return;
+    this.checking?.abort();
+    const ac = (this.checking = new AbortController());
+    const order = [this.state.spot?.scene, ...this.state.good.scenes.map((s) => s.id)].filter((x): x is string => !!x);
+    for (const id of new Set(order)) {
+      const key = this.keyOf(id);
+      if (key == null || this.checked.get(id) === key) continue;
+      if (ac.signal.aborted) return;
+      try {
+        const found = await check(this.state.good, this.state.results, id, ac.signal);
+        if (ac.signal.aborted) return;
+        this.checked.set(id, key);
+        const ignored = this.ignored;
+        const next = [...this.state.problems.filter((p) => p.scene !== id), ...found.filter((p) => !ignored.has(p.id))];
+        const same = next.length === this.state.problems.length && next.every((p, i) => p.id === this.state.problems[i].id);
+        if (!same) this.set({ problems: next });
+      } catch (e) {
+        if (ac.signal.aborted) return;
+        // A check that fails is reported once and not retried until the scene changes.
+        this.checked.set(id, key);
+        console.error('scene check failed', id, e);
+      }
+    }
+  }
+  private ignored = new Set<string>();
+
   /** Ticks only while a scheduled run waits, so an idle workspace runs no timer. */
   private armTimer() {
     const waiting = Object.values(this.state.updates.scenes).some((u) => u.phase === 'stale' && u.due != null);
@@ -250,6 +299,7 @@ export class Store {
         dirty: true,
       });
       if (this.persist) saveSpend(this.storage, spend);
+      this.scheduleChecks([id]);
       this.dispatch({ type: 'finished', id, now: this.now() });
     } catch (e) {
       if (ac.signal.aborted) return;
@@ -281,7 +331,9 @@ export class Store {
     if (removed.length) this.dispatch({ type: 'removed', ids: removed });
     if (need.kind === 'none' || !d) return;
     const stale = need.kind === 'model' ? need.stale : [];
-    this.recordSwaps(d.scenes.filter((c) => !stale.includes(c.id) && (c.words || c.elements.some((e) => e.words))).map((c) => c.id));
+    const swapped = d.scenes.filter((c) => !stale.includes(c.id) && (c.words || c.elements.some((e) => e.words))).map((c) => c.id);
+    this.recordSwaps(swapped);
+    this.scheduleChecks(swapped);
     this.dispatch({ type: 'edited', stale, cause: causeOf(prev, doc, stale), why: whyOf(d, stale), now: this.now() });
   }
 
@@ -310,6 +362,7 @@ export class Store {
     const same = spot?.scene === this.state.spot?.scene && spot?.step === this.state.spot?.step;
     if (!same) this.moveAt = performance.now();
     this.set(same ? { cursor } : { cursor, spot });
+    if (!same && spot) this.scheduleChecks([]);
   }
 
   /** Moves the cursor (and with it the stage) to a scene and step. */
@@ -317,6 +370,7 @@ export class Store {
     const at = offsetOf(this.state.good, spot);
     if (at == null) return;
     this.set({ spot, cursor: at });
+    this.scheduleChecks([]);
     this.editor?.moveCursor(at);
   }
 
@@ -360,6 +414,7 @@ export class Store {
     if (id !== this.state.hover) this.set({ hover: id });
   }
   ignoreProblem(id: string) {
+    this.ignored.add(id);
     this.set({ problems: this.state.problems.filter((p) => p.id !== id), problem: null });
   }
   nextProblem() {

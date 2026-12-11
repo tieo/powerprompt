@@ -6,6 +6,7 @@ import { stepCount } from '../model/locate';
 import { LIBS } from '../stage/libs';
 import { FRAME_URL, SETTLED_MS } from '../stage/PlayerFrame';
 import type { Compute, RenderedStep, RenderHost } from './agent';
+import type { Problem } from '../fixtures/states';
 
 /** Renders on a full-size stage kept in the page (a frame outside the viewport stops painting) but invisible. */
 export function browserHost(doc: () => Document): RenderHost {
@@ -80,3 +81,39 @@ export const browserCompute =
       };
       w.postMessage(code);
     });
+
+/** Whether the element with this id shows at the step (1-based): in every step, or in this one. */
+const belongs = (sc: Document['scenes'][number], id: string, step: number) => sc.elements.some((e) => e.id === id && (e.state == null || e.state === step) && e.kind !== 'state') || sc.elements.some((e) => e.id === id && e.kind === 'state' && e.state === step);
+
+/** What the checks find on a scene's stage, step by step: text cut off by an edge, words that should show and do not. */
+export async function checkScene(d: Document, results: Record<string, SceneResult>, scene: string, signal: AbortSignal): Promise<Problem[]> {
+  const sc = d.scenes.find((s) => s.id === scene);
+  if (!sc || !results[scene]) return [];
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:0;top:0;width:1280px;height:720px;opacity:0;pointer-events:none;z-index:-1';
+  box.setAttribute('aria-hidden', 'true');
+  document.body.append(box);
+  const p = createPlayer(box, { doc: d, results: { [scene]: results[scene] }, libs: LIBS, keys: false, playing: false, start: { scene, step: 0 }, frameUrl: FRAME_URL });
+  const stop = () => p.destroy();
+  signal.addEventListener('abort', stop);
+  try {
+    await p.ready;
+    const out: Problem[] = [];
+    for (let k = 0; k < stepCount(sc); k++) {
+      if (signal.aborted) throw signal.reason;
+      await p.still(scene, k, SETTLED_MS);
+      const m = await p.measure();
+      for (const w of m.words) {
+        const known = sc.elements.some((e) => e.id === w.id);
+        const element = known ? { element: w.id } : {};
+        if (w.shown && w.cut > 0) out.push({ id: `${scene}/${k}/${w.id}/cut`, scene, step: k, kind: 'cut', title: 'Cut off', ...element, rect: w.box, letters: { text: w.id, shown: Math.max(0, w.letters - w.cut) } });
+        else if (!w.shown && w.letters > 0 && belongs(sc, w.id, k + 1)) out.push({ id: `${scene}/${k}/${w.id}/missing`, scene, step: k, kind: 'missing', title: 'Not shown', ...element, rect: w.box });
+      }
+    }
+    return out;
+  } finally {
+    signal.removeEventListener('abort', stop);
+    p.destroy();
+    box.remove();
+  }
+}

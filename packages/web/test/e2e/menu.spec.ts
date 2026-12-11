@@ -65,8 +65,8 @@ test('hover a row: highlights it, no tooltip', async ({ page }) => {
 test('actions not built yet are listed but off; generation actions are on', async ({ page }) => {
   await open(page, { fixture: '', line: '155' });
   await page.keyboard.press('Control+K');
-  for (const name of ['Export to PDF', 'Open on phone']) await expect(page.getByRole('menuitem', { name: new RegExp(name) })).toHaveAttribute('aria-disabled', 'true');
-  for (const name of ['Versions', 'Final generation', 'Spend', 'Regenerate with model']) await expect(page.getByRole('menuitem', { name: new RegExp(name) })).not.toHaveAttribute('aria-disabled', 'true');
+  for (const name of ['Open on phone']) await expect(page.getByRole('menuitem', { name: new RegExp(name) })).toHaveAttribute('aria-disabled', 'true');
+  for (const name of ['Versions', 'Final generation', 'Spend', 'Regenerate with model', 'Export to PDF', 'Export to PowerPoint']) await expect(page.getByRole('menuitem', { name: new RegExp(name) })).not.toHaveAttribute('aria-disabled', 'true');
 });
 
 test('one way in: the talk name and Ctrl+K open the same menu below the talk name, no second search control', async ({ page }) => {

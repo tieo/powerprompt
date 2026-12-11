@@ -9,7 +9,7 @@ import { fixtureOf } from './fixtures/states';
 import { createGenerator } from './generate';
 import { endpointSource } from './generate/endpoint';
 import type { ModelSource } from './host';
-import { browserCompute, browserHost } from './generate/host';
+import { browserCompute, browserHost, checkScene } from './generate/host';
 import { startChecks } from './report/checks';
 import { reporter, startReporting } from './report/report';
 import { replayStore } from './report/replay';
@@ -101,6 +101,8 @@ async function start() {
   // ?talk=example keeps the measured source line for line, as the tests address it by line.
   const store = new Store({ talk: q.get('talk') === 'example' ? EXAMPLE : firstVisit, storage });
   store.generator = endpointGenerator(store);
+  store.checker = checkScene;
+  store.scheduleChecks([]);
   const talks = new Talks(store);
   if (q.get('talk') !== 'example') {
     await talks.restore();

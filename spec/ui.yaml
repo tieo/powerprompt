@@ -54,6 +54,9 @@ screens:
         first update
       parse-error: the source does not parse; the last good preview stays, the error is marked on
         its source line, nothing is sent to a model
+      checks: each scene is measured on a stage of its own, 0.8 s after its words or result change (the scene on stage
+        first, the rest after it); text that runs off the stage and words that belong to a step but do not show
+        become problems; words of other steps are never reported; a scene without a result is not checked
     inputs:
       type in editor: parse within 50 ms of the keystroke; word-only changes show on the stage
         within 100 ms; a change that needs a model marks its scenes stale at once and starts their
