@@ -641,11 +641,6 @@ input.inp:focus { outline: none; border-color: var(--acc); }
 .sc-prob { align-self: flex-start; border: 0; background: var(--warn-soft); color: var(--warn); font-size: 11.5px; line-height: 18px; padding: 0 7px; border-radius: 5px; cursor: pointer; margin-left: 6px; }
 .sc-spanbtn { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border: 0; border-radius: 5px; background: var(--raise); box-shadow: 0 0 0 1px var(--line2); color: var(--t-lb); font-size: 12px; cursor: pointer; margin-left: 6px; }
 .sc-lookin { align-self: stretch; height: 26px; border: 0; border-radius: 6px; background: var(--well); box-shadow: 0 0 0 1px var(--t-lb); color: var(--text); font: 12.5px var(--sans); padding: 0 8px; outline: none; margin-left: 6px; }
-.sc-pic { flex: none; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: var(--well); box-shadow: 0 0 0 1px var(--line); cursor: pointer; position: relative; }
-.sc-pic.cur { box-shadow: 0 0 0 2px var(--acc); }
-.sc-pic.none { background: none; box-shadow: none; cursor: default; }
-.sc-pic .sc { pointer-events: none; }
-.nopic .sc-row { padding-right: 8px; }
 .sc-foot { display: flex; gap: 2px; padding: 2px 8px 0; }
 .btn.sm { height: 26px; font-size: 12.5px; padding: 0 9px; gap: 5px; }
 .ib.sm { width: 24px; height: 24px; }
@@ -670,29 +665,50 @@ input.inp:focus { outline: none; border-color: var(--acc); }
 .sc-field textarea:placeholder-shown { background: var(--well); }
 .pv { container-type: inline-size; }
 @container (max-width: 470px) { .sh .lbl { display: none; } }
-/* Alone (narrow, pictures on): the current step's picture grows under its words. */
-.solo .sc-row.cur { flex-direction: column; align-items: stretch; }
 
-.sc-pic.paper { background: #f4f1ea; cursor: default; }
 .sc-first { margin-top: 8px; }
-/* Words over their marked copy: the textarea's own text is transparent, the copy behind draws it. */
-.sc-ta { position: relative; min-width: 0; }
-.sc-mark { position: absolute; inset: 0; pointer-events: none; white-space: pre-wrap; overflow-wrap: break-word; font: 14px/20px var(--sans); padding: 3px 8px; color: var(--text); border-radius: 6px; }
-.sc-ta.marked textarea { color: transparent; caret-color: var(--text); position: relative; }
-.sc-ta.marked textarea::placeholder { color: var(--faint); }
-.sc-ta.marked textarea::selection { background: rgba(60, 195, 210, .32); color: transparent; }
-.sc-mark .mk { color: var(--faint); }
-.sc-mark .mk.li { color: var(--acc); }
-.sc-mark .hd { color: var(--t-hd); font-weight: 400; }
-.sc-field.span .sc-mark { color: var(--text); }
 /* An empty step look recedes until its row is hovered, focused or current. */
 .sc-row .look.empty { opacity: 0; }
 .sc-row.cur .look.empty, .sc-row:hover .look.empty, .sc-row:focus-within .look.empty, .sc-row .look.empty[data-focus-visible] { opacity: 1; }
-.sc-ta.marked textarea, .sc-ta.marked textarea:hover, .sc-ta.marked textarea:focus, .sc-ta.marked textarea:placeholder-shown { background: transparent; }
-.sc-ta.marked:hover .sc-mark { background: var(--hover); }
-.sc-ta.marked:focus-within .sc-mark { background: var(--well); box-shadow: 0 0 0 1px var(--line2); }
-.sc-ta.marked:has(textarea:placeholder-shown) .sc-mark { background: var(--well); }
-.sc-mark .hd { text-shadow: .45px 0 0 currentColor; }
 .look .lk { font-size: 11px; font-weight: 600; letter-spacing: .02em; padding: 1px 5px; border-radius: 4px; background: color-mix(in srgb, var(--t-lb) 16%, transparent); flex: none; }
 .sc-stepn { width: auto; height: 20px; border-radius: 10px; padding: 0 8px; font-size: 11.5px; }
 .sc-notesl { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; flex: none; font-size: 12px; }
+
+/* ---- the script as cards: a card per step, a marker per click, a divider per change of scene ---- */
+.sc-scene { padding: 6px 0 4px; margin: 0; border-radius: 0; background: none; box-shadow: none; }
+.sc-scene.cur { background: none; box-shadow: none; }
+.sc-head { padding: 6px 4px 8px; }
+.sc-name { font-size: 15px; }
+.sc-row { display: block; margin: 0 4px; padding: 8px 10px 10px; border-radius: 10px; background: var(--raise); box-shadow: 0 0 0 1px var(--line2); cursor: text; }
+.sc-row.cur { background: var(--raise); box-shadow: 0 0 0 2px var(--acc); }
+.sc-stepn { height: 20px; border-radius: 10px; padding: 0 8px; font-size: 11.5px; width: auto; }
+.sc-click { display: flex; align-items: center; gap: 6px; min-height: 30px; margin: 0 4px 0 22px; padding-left: 14px; border-left: 2px dotted var(--line2); color: var(--faint); font-size: 12px; }
+.sc-click > svg { flex: none; color: var(--muted); }
+.sc-click .tx { flex: none; color: var(--muted); font-weight: 600; }
+.sc-click .look { min-width: 0; }
+.sc-seam { display: flex; align-items: center; gap: 10px; width: 100%; margin: 14px 0 6px; padding: 0 4px; height: 26px; border: 0; border-radius: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; }
+.sc-block > .sc-seam { margin-left: 0; }
+.sc-seam .ln { flex: 1; height: 1px; background: var(--line2); }
+.sc-seam .tx { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; padding: 3px 10px; border-radius: 12px; box-shadow: 0 0 0 1px var(--line2); }
+.sc-seam.morph .tx { color: var(--t-lb); box-shadow: 0 0 0 1px color-mix(in srgb, var(--t-lb) 45%, transparent); }
+.sc-seam[data-hovered] .tx { background: var(--hover); }
+.sc-field.span { border-left: 0; padding-left: 0; margin-left: 0; }
+.sc-field.span .sc-lines { border-radius: 6px; background: color-mix(in srgb, var(--t-lb) 9%, transparent); }
+/* Lines: each shown as what it is, the button before it switches it. */
+.sc-lines { display: flex; flex-direction: column; }
+.sc-line { display: flex; align-items: flex-start; gap: 2px; }
+.sc-kind { flex: none; width: 24px; height: 26px; margin-top: 1px; border: 0; border-radius: 5px; background: none; color: var(--faint); display: grid; place-items: center; cursor: pointer; padding: 0; opacity: .55; }
+.sc-line:hover .sc-kind, .sc-line:focus-within .sc-kind, .sc-kind[data-focus-visible] { opacity: 1; }
+.sc-kind[data-hovered] { background: var(--hover); color: var(--text); }
+.sc-kind .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text); }
+.sc-kind .num { font: 600 12px var(--sans); color: var(--text); font-variant-numeric: tabular-nums; }
+.sc-line.li .sc-kind, .sc-line.ol .sc-kind { opacity: 1; }
+.sc-line textarea { field-sizing: content; box-sizing: border-box; flex: 1; min-width: 0; min-height: 26px; resize: none; border: 0; border-radius: 6px; background: transparent; color: var(--text); font: 14px/20px var(--sans); padding: 3px 6px; outline: none; overflow: hidden; }
+.sc-line textarea:hover { background: var(--hover); }
+.sc-line textarea:focus { background: var(--well); }
+.sc-line textarea::placeholder { color: var(--faint); }
+.sc-line.h1 textarea { font-size: 20px; line-height: 26px; font-weight: 700; }
+.sc-line.h2 textarea { font-size: 17px; line-height: 24px; font-weight: 700; }
+.sc-line.h3 textarea { font-size: 15px; font-weight: 700; }
+.sc-line.h1 .sc-kind, .sc-line.h2 .sc-kind { margin-top: 4px; }
+.sc-field.prob .sc-lines { box-shadow: 0 0 0 1px var(--warn); border-radius: 6px; }

@@ -94,39 +94,36 @@ screens:
       (the script); the right side always shows the result
     layout: >
       the workspace's two parts stay: the left part edits, the right part (the preview: scene toolbar, stage, steps,
-      neighbouring scenes) shows the result. Over the left part a Text / UI switch, and in UI a Pictures switch.
-      UI is the script: the talk's look on top, a header per chapter with its look, one block per scene (number,
-      name, look, + Scene after it), one row per step: the step's look over its words (each piece of words one
-      field: the step's own words, loose text, a span with its look, a code block), the step's picture beside the
-      words; under the steps + Step and the notes; between two scenes the labels they share (Morph)
+      neighbouring scenes) shows the result; pictures are only on the right. Over the left part a Text / UI switch.
+      UI is the script: the talk's look on top, a header per chapter with its look, per scene a header (number,
+      name, look, notes, actions) and one card per step (Step n, its words as lines, each line shown as what it is:
+      text, a heading large, a list item with its bullet, a numbered item; a span as its own shaded field with its
+      look; code in a box); between two cards a Click marker with what changes on that click (the step's look);
+      between two scenes a Next scene divider with Cut, or Morph and the labels both scenes share
     states:
       at-rest: a scene and step are current (from the last cursor); its row is outlined in the script,
         the current step is scrolled into view
-      empty-talk: a new talk; one scene with one step, its word field focused with the caret, an empty paper picture
-        beside it; + Step and + Scene show; the talk's look shows as an empty Look chip
-      empty-step: a step with no words; one empty word field with the caret on click; its picture is the scene's
+      empty-talk: a new talk; one card with one empty word field, focused with the caret; + Step and + Scene show; the talk's look shows as an empty Look chip
+      empty-step: a step with no words; one empty word field with the caret on click; the stage shows the scene
         stage without that step's words
-      no-result: the scene was never designed; its pictures show the words on plain paper, a waiting mark with the
-        estimate of its first design; with no model connected, the model state of the workspace (Setup) shows once
+      no-result: the scene was never designed; the stage shows its words large on plain paper; with no model connected, the model state of the workspace (Setup) shows once
         in the top bar, never per scene
-      updating: the scene's pictures keep the last result, its header carries the running mark; its rows stay
-        editable
-      failed: the last good pictures stay, the scene header shows the failure mark; its click opens the update
+      updating: the stage keeps the last result, the scene header carries the running mark; its cards stay editable
+      failed: the last good result stays, the scene header shows the failure mark; its click opens the update
         details with the endpoint's own message and Retry
-      problem: a mark on the picture, the field it belongs to outlined in the warning colour, the popover from it
+      problem: a mark on the stage, the field it belongs to outlined in the warning colour, the popover from it
       parse-error: the source (changed in Text or outside) does not parse; the script shows the last good talk
         read-only, the Text switch carries the error count and a click on it opens the source at the error
-      pictures-off: the rows lose their pictures and read as one document; the preview on the right stays; the
-        current step stays outlined
-      long-talk: 60 scenes; pictures are drawn only for rows near the viewport, the others hold their paper size
+      long-talk: 60 scenes; the scene list in the preview's toolbar jumps, the script scrolls the card into view
     inputs:
       click Text / UI: switches the left part; the cursor's scene and step stay current; kept per browser
-      click Pictures: hides or shows the pictures; kept per browser
-      type in a word field: the words change in the source at once (free swap, on the picture within 100 ms)
-      Enter in a word field: a line break in its words (the field grows)
+      type in a word field: the words change in the source at once (free swap, on the stage within 100 ms)
+      Enter in a line: a new line after it of the same kind (after a heading: text), caret in it
+      Backspace at the start of a line: joins it to the line before; on a heading or list line, makes it text first
+      Up / Down at the first / last letter of a line: the line before / after
+      click the button before a line: Text, Heading, List item or Numbered item
       Backspace in an empty field of loose text or a span: removes it from the step, focus to the field before
-      click a word field or a row: that step becomes current; the stage moves to it
-      click a picture: that step becomes current
+      click a card or a field in it: that step becomes current; the stage moves to it
       click a look chip: edits the look in place; Enter or blur keeps it; Esc restores it; the price of the change
         shows beside it while it is edited (patch or redesign, model, estimate, basis)
       click + Step: a new empty step after the last, its word field focused
@@ -134,8 +131,8 @@ screens:
       move a scene up or down (scene menu): moves the scene; the script follows
       remove a step or scene (row menu, Delete with the row focused): removed; Ctrl+Z brings it back
       select words in a field, then Look: wraps them in a span with that look
-      a step made current elsewhere (stage click, thumbnail, scene list): the script scrolls its row into view
-      click a shared label between two scenes: the stage plays the move from the scene before into the scene after
+      a step made current elsewhere (stage click, thumbnail, scene list): the script scrolls its card into view
+      click the Next scene divider: the stage plays the change from the scene before into the scene after
       Ctrl+Z / Ctrl+Shift+Z: undo and redo of the source, the script follows
       Esc in a word field: leaves the field, nothing else
 

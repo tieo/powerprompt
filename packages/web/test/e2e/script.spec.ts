@@ -73,18 +73,33 @@ test('click a look chip: edits it in place with the price of the change; Esc res
   await expect.poll(() => src(page)).toContain('words inside it, thicker');
 });
 
-test('click Pictures: hides and shows the pictures; click Text / UI: switches the left part', async ({ page }) => {
+test('click Text / UI: switches the left part; the preview stays on the right', async ({ page }) => {
   await open(page, { fixture: '' }, 'ui');
-  await expect(page.locator('.sc-pic').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Pictures' }).click();
-  await expect(page.locator('.sc-pic')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Pictures' }).click();
-  await expect(page.locator('.sc-pic').first()).toBeVisible();
+  await expect(page.getByTestId('stage')).toBeVisible();
   await page.getByRole('radio', { name: 'Text' }).click();
   await expect(page.locator('.cm-editor')).toBeVisible();
   await expect(page.locator('.sc-script')).toHaveCount(0);
   await page.getByRole('radio', { name: 'UI' }).click();
   await expect(page.locator('.sc-script')).toBeVisible();
+  await expect(page.getByTestId('stage')).toBeVisible();
+});
+
+test('lines show as what they are: a heading without its marker; the line button switches it, Enter starts a line', async ({ page }) => {
+  await open(page, { fixture: '' }, 'ui');
+  await goTo(page, 'cesium', 0);
+  const card = page.locator('[data-row="cesium|0"]');
+  const first = card.locator('.sc-line').first();
+  await expect(first).toHaveClass(/\bh\b/);
+  await expect(first.locator('textarea')).toHaveValue('What is a second?');
+  await first.getByRole('button', { name: /Heading/ }).click();
+  await page.getByRole('menuitem', { name: 'List item' }).click();
+  await expect.poll(() => src(page)).toContain('- What is a second?');
+  const second = card.locator('.sc-line').nth(1).locator('textarea');
+  await second.click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('of a caesium atom');
+  await expect.poll(() => src(page)).toContain('Since 1967, a count\n      of a caesium atom');
 });
 
 test('a step made current on the stage scrolls its row into view', async ({ page }) => {

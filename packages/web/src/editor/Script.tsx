@@ -1,26 +1,23 @@
-// The UI way to edit a talk (spec/ui.yaml, script): one row per step, its words as fields beside its picture.
+// The UI way to edit a talk (spec/ui.yaml, script): one card per step with its words, a marker for every click and
+// every change of scene; the preview beside it shows the result.
 // Every change is a change of the source text, applied through the text editor (or VS Code's document), so undo,
 // the folder and the preview see an ordinary edit.
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Menu, MenuItem, MenuTrigger, Popover, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
-import { ArrowDown, ArrowUp, Code, Ellipsis, Image, Layers, MessageSquareText, Plus, Spline, Trash2, WandSparkles } from 'lucide-react';
+import { ArrowDown, ArrowUp, Code, Ellipsis, Heading, Layers, List, ListOrdered, MessageSquareText, MousePointerClick, Plus, Spline, Scissors, Pilcrow, Trash2, WandSparkles } from 'lucide-react';
 import { parse, type Document, type Element, type Scene } from '@powerprompt/syntax';
 import { useApp, usePricing, type Store } from '../app/store';
 import { estimate, estimateText } from '../model/estimates';
 import { modelName } from '../model/format';
 import { sameSpot } from '../model/locate';
 import { addScene, addStep, bodyOf, dedent, markSpan, moveScene, removeElement, removeScene, setChapterLook, setLookAt, setNotes, setTalkLook, setWords } from '../model/write';
-import { Still } from '../stage/PlayerFrame';
 import { Tip } from '../ui/Tip';
 import { Editor } from './Editor';
 
-const PICTURE = 168;
-
 /** The left part: Text (the source editor) or UI (the script). The editor stays mounted in UI: it holds the undo history. */
-export function EditPane({ store, solo = false }: { store: Store; solo?: boolean }) {
+export function EditPane({ store }: { store: Store }) {
   // Where the host keeps the text (VS Code), this pane is always the script.
   const mode = useApp(store, (s) => (store.editAsText ? 'ui' : s.settings.editMode));
-  const pictures = useApp(store, (s) => s.settings.pictures);
   const errors = useApp(store, (s) => s.errors.length);
   return (
     <div className="ep">
@@ -40,22 +37,13 @@ export function EditPane({ store, solo = false }: { store: Store; solo?: boolean
             UI
           </ToggleButton>
         </ToggleButtonGroup>
-        <div className="spacer" />
-        {mode === 'ui' && (
-          <Tip text={pictures ? 'Hides the pictures beside the words' : 'Shows each step’s picture beside its words'}>
-            <ToggleButton className="btn ghost" isSelected={pictures} onChange={(v) => store.setSettings({ pictures: v })} aria-label="Pictures">
-              <Image size={15} aria-hidden />
-              Pictures
-            </ToggleButton>
-          </Tip>
-        )}
       </div>
       {!store.editAsText && (
         <div className="ep-text" hidden={mode !== 'text'}>
           <Editor store={store} />
         </div>
       )}
-      {mode === 'ui' && <Script store={store} solo={solo} />}
+      {mode === 'ui' && <Script store={store} />}
     </div>
   );
 }
@@ -126,12 +114,11 @@ function rowsOf(s: Scene): { every: Field[]; rows: Row[] } {
   };
 }
 
-export const Script = memo(function Script({ store, solo = false }: { store: Store; solo?: boolean }) {
+export const Script = memo(function Script({ store }: { store: Store }) {
   const doc = useApp(store, (s) => (s.errors.length ? s.good : s.doc));
   const readOnly = useApp(store, (s) => s.errors.length > 0);
   const source = useApp(store, (s) => s.source);
   const spot = useApp(store, (s) => s.spot);
-  const pictures = useApp(store, (s) => s.settings.pictures);
   const scroller = useRef<HTMLDivElement>(null);
 
   // A step made current anywhere (stage, thumbnails, scene list) scrolls its row into view, unless focus is in it.
@@ -181,13 +168,12 @@ export const Script = memo(function Script({ store, solo = false }: { store: Sto
               />
             </div>
           </div>
-          {pictures && <div className="sc-pic paper" style={{ width: PICTURE, height: Math.round((PICTURE * 9) / 16) }} />}
         </div>
       </div>
     );
 
   return (
-    <div className={`sc-script${pictures ? '' : ' nopic'}${readOnly ? ' ro' : ''}`} ref={scroller}>
+    <div className={`sc-script${readOnly ? ' ro' : ''}`} ref={scroller}>
       <TalkLook store={store} look={doc.look} readOnly={readOnly} />
       {doc.scenes.map((s, i) => {
         const ch = s.chapter && s.chapter !== lastChapter ? chapters.get(s.chapter) : null;
@@ -197,19 +183,23 @@ export const Script = memo(function Script({ store, solo = false }: { store: Sto
         return (
           <div key={s.id} className="sc-block">
             {ch && <ChapterHead store={store} chapter={ch} doc={doc} readOnly={readOnly} />}
-            <SceneBlock store={store} doc={doc} scene={s} index={i} total={doc.scenes.length} spot={spot} pictures={pictures} readOnly={readOnly} solo={solo} />
-            {next && shared.length > 0 && (
-              <Tip text={`Plays the move from ${s.label ?? s.id} into ${next.label ?? next.id}`}>
+            <SceneBlock store={store} doc={doc} scene={s} index={i} total={doc.scenes.length} spot={spot} readOnly={readOnly} />
+            {next && (
+              <Tip text={`Plays the change from ${s.label ?? s.id} to ${next.label ?? next.id} on the stage`}>
                 <Button
-                  className="sc-seam"
+                  className={`sc-seam${shared.length ? ' morph' : ''}`}
                   onPress={() => {
                     const last = Math.max(1, s.states) - 1;
                     store.goTo({ scene: s.id, step: last });
                     setTimeout(() => store.goTo({ scene: next.id, step: 0 }), 50);
                   }}
                 >
-                  <Spline size={13} aria-hidden />
-                  Morph · {shared.join(', ')}
+                  <span className="ln" />
+                  <span className="tx">
+                    {shared.length ? <Spline size={13} aria-hidden /> : <Scissors size={13} aria-hidden />}
+                    Next scene · {shared.length ? `Morph ${shared.join(', ')}` : 'Cut'}
+                  </span>
+                  <span className="ln" />
                 </Button>
               </Tip>
             )}
@@ -268,9 +258,7 @@ const SceneBlock = memo(function SceneBlock({
   index,
   total,
   spot,
-  pictures,
   readOnly,
-  solo,
 }: {
   store: Store;
   doc: Document;
@@ -278,9 +266,7 @@ const SceneBlock = memo(function SceneBlock({
   index: number;
   total: number;
   spot: { scene: string; step: number } | null;
-  pictures: boolean;
   readOnly: boolean;
-  solo: boolean;
 }) {
   const phase = useApp(store, (s) => s.updates.scenes[scene.id]?.phase ?? null);
   const allProblems = useApp(store, (s) => s.problems);
@@ -373,11 +359,10 @@ const SceneBlock = memo(function SceneBlock({
               <FieldEdit key={`${f.el.kind}${ordinals.get(f.el)}`} store={store} scene={scene.id} field={f} step={0} readOnly={readOnly} problem={null} />
             ))}
           </div>
-          {pictures && <div className="sc-pic none" style={{ width: PICTURE }} />}
         </div>
       )}
       {rows.map((r) => (
-        <StepRow key={r.step} store={store} doc={doc} scene={scene} row={r} current={sameSpot(spot, { scene: scene.id, step: r.step })} pictures={pictures} readOnly={readOnly} problems={problems} canRemove={rows.length > 1} solo={solo} />
+        <StepRow key={r.step} store={store} scene={scene} row={r} current={sameSpot(spot, { scene: scene.id, step: r.step })} readOnly={readOnly} problems={problems} canRemove={rows.length > 1} />
       ))}
       <div className="sc-foot">
         <Button
@@ -422,32 +407,45 @@ const SceneBlock = memo(function SceneBlock({
   );
 });
 
-function StepRow({ store, doc, scene, row, current, pictures, readOnly, problems, canRemove, solo }: { store: Store; doc: Document; scene: Scene; row: Row; current: boolean; pictures: boolean; readOnly: boolean; problems: { id: string; element?: string | null; title: string }[]; canRemove: boolean; solo: boolean }) {
-  const [rowRef, rowWidth] = useWidth<HTMLDivElement>(solo && current);
+/**
+ * One step: a card with its words. Above every step after the first, the click that brings it, with what changes on
+ * that click (the step's look); the first step's look sits in its own card.
+ */
+function StepRow({ store, scene, row, current, readOnly, problems, canRemove }: { store: Store; scene: Scene; row: Row; current: boolean; readOnly: boolean; problems: { id: string; element?: string | null; title: string }[]; canRemove: boolean }) {
   const go = () => {
     if (!current) store.goTo({ scene: scene.id, step: row.step });
   };
   const st = row.state;
+  const look = st && (
+    <LookChip
+      store={store}
+      look={st.look}
+      what="Step"
+      way="redesign"
+      times={1}
+      readOnly={readOnly}
+      onSet={(v) => {
+        const e = latest(store, scene.id, st);
+        if (e) write(store, setLookAt(store.get().source, e.range.start, v), e.range.start);
+      }}
+    />
+  );
   return (
-    <div className={`sc-row${current ? ' cur' : ''}`} ref={rowRef} data-row={`${scene.id}|${row.step}`} onFocusCapture={go}>
-      <div className="sc-words">
-        {st && (
+    <>
+      {st && row.step > 0 && (
+        <div className="sc-click">
+          <MousePointerClick size={14} aria-hidden />
+          <span className="tx">Click</span>
+          {look}
+        </div>
+      )}
+      <div className={`sc-row${current ? ' cur' : ''}`} data-row={`${scene.id}|${row.step}`} onFocusCapture={go} onPointerDown={go}>
+        <div className="sc-words">
           <div className="sc-steph">
             <span className="sc-stepn">Step {row.step + 1}</span>
-            <LookChip
-              store={store}
-              look={st.look}
-              what="Step"
-              way="redesign"
-              times={1}
-              readOnly={readOnly}
-              onSet={(v) => {
-                const e = latest(store, scene.id, st);
-                if (e) write(store, setLookAt(store.get().source, e.range.start, v), e.range.start);
-              }}
-            />
+            {row.step === 0 && look}
             <div className="spacer" />
-            {canRemove && !readOnly && (
+            {st && canRemove && !readOnly && (
               <Tip text="Removes this step">
                 <Button
                   className="ib sm quiet"
@@ -462,80 +460,70 @@ function StepRow({ store, doc, scene, row, current, pictures, readOnly, problems
               </Tip>
             )}
           </div>
-        )}
-        {row.fields.map((f) => (
-          <FieldEdit key={`${f.el.kind}${ordinals.get(f.el)}`} store={store} scene={scene.id} field={f} step={row.step} readOnly={readOnly} problem={problems.find((p) => p.element === f.el.id) ?? null} />
-        ))}
+          {row.fields.map((f) => (
+            <FieldEdit key={`${f.el.kind}${ordinals.get(f.el)}`} store={store} scene={scene.id} field={f} step={row.step} readOnly={readOnly} problem={problems.find((p) => p.element === f.el.id) ?? null} />
+          ))}
+        </div>
       </div>
-      {pictures && <Picture store={store} doc={doc} scene={scene.id} step={row.step} onPress={go} current={current} width={solo && current && rowWidth ? rowWidth - 16 : PICTURE} />}
-    </div>
+    </>
   );
 }
 
-/** The element's own width while `on`, read once per frame at most; nothing inside it feeds back into it. */
-function useWidth<T extends HTMLElement>(on: boolean) {
-  const ref = useRef<T>(null);
-  const [w, setW] = useState(0);
-  useLayoutEffect(() => {
-    if (!on || !ref.current) return;
-    const el = ref.current;
-    let raf = 0;
-    const read = () => {
-      raf = 0;
-      setW(Math.round(el.getBoundingClientRect().width));
-    };
-    read();
-    const ro = new ResizeObserver(() => (raf ||= requestAnimationFrame(read)));
-    ro.observe(el);
-    return () => {
-      ro.disconnect();
-      cancelAnimationFrame(raf);
-    };
-  }, [on]);
-  return [ref, w] as const;
-}
-
-/** A step's picture, drawn once its row comes near the viewport. */
-function Picture({ store, doc, scene, step, onPress, current, width }: { store: Store; doc: Document; scene: string; step: number; onPress: () => void; current: boolean; width: number }) {
-  const results = useApp(store, (s) => s.results);
-  const ref = useRef<HTMLButtonElement>(null);
-  const [near, setNear] = useState(false);
-  useLayoutEffect(() => {
-    const el = ref.current!;
-    const io = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: '400px 0px' });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  return (
-    <Tip text={current ? 'On the stage' : 'Shows this step on the stage'}>
-      <Button ref={ref} className={`sc-pic${current ? ' cur' : ''}`} style={{ width, height: Math.round((width * 9) / 16) }} onPress={onPress} aria-label={`Step ${step + 1} of ${scene}`}>
-        {near && <Still doc={doc} results={results} scene={scene} step={step} width={width} />}
-      </Button>
-    </Tip>
-  );
-}
-
-/** One piece of words: a field that writes its text into the source on every change. */
+/** One piece of words: lines for words, a box for code; every change is written into the source at once. */
 function FieldEdit({ store, scene, field, step, readOnly, problem }: { store: Store; scene: string; field: Field; step: number; readOnly: boolean; problem: { id: string; title: string } | null }) {
   const source = useApp(store, (s) => s.source);
-  const shown = useMemo(() => (dedent(source, bodyOf(source, field.el))), [source, field.el]);
+  const shown = useMemo(() => dedent(source, bodyOf(source, field.el)), [source, field.el]);
   const [text, setText] = useState(shown);
   const focused = useRef(false);
+  const box = useRef<HTMLDivElement>(null);
   // The source is the truth while the field is not being typed in.
   useEffect(() => {
     if (!focused.current) setText(shown);
   }, [shown]);
-  const ta = useRef<HTMLTextAreaElement>(null);
-  const [sel, setSel] = useState<[number, number] | null>(null);
+  const [sel, setSel] = useState<{ line: number; from: number; to: number } | null>(null);
   const kind = field.kind;
   const lookOf = field.el.kind === 'span' ? field.el.look : null;
   const writeText = (v: string) => {
+    setText(v);
     const el = isScene(field.el) ? sceneEl(store, scene) : latest(store, scene, field.el);
     if (!el) return;
     write(store, setWords(store.get().source, el, v), el.range.start, true);
   };
+  const keys = (e: React.KeyboardEvent) => {
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && (e.key === 'z' || e.key === 'Z' || e.key === 'y')) {
+      // Undo is the source's, not the field's: the field takes what the source holds after it.
+      e.preventDefault();
+      focused.current = false;
+      if (e.key === 'y' || e.shiftKey) store.editor?.redo();
+      else store.editor?.undo();
+      requestAnimationFrame(() => (focused.current = !!box.current?.contains(document.activeElement)));
+      return true;
+    }
+    if (e.key === 'Escape') {
+      (document.activeElement as HTMLElement | null)?.blur();
+      return true;
+    }
+    if (e.key === 'Backspace' && !text && (field.el.kind === 'text' || field.el.kind === 'span')) {
+      e.preventDefault();
+      const el = latest(store, scene, field.el);
+      if (el) write(store, removeElement(store.get().source, el));
+      return true;
+    }
+    return false;
+  };
   return (
-    <div className={`sc-field ${kind}${problem ? ' prob' : ''}`}>
+    <div
+      ref={box}
+      className={`sc-field ${kind}${problem ? ' prob' : ''}`}
+      onFocus={() => (focused.current = true)}
+      onBlur={(e) => {
+        if (box.current?.contains(e.relatedTarget as Node)) return;
+        focused.current = false;
+        setText(shown);
+        setSel(null);
+      }}
+    >
       {kind === 'span' && (
         <LookChip
           store={store}
@@ -551,65 +539,44 @@ function FieldEdit({ store, scene, field, step, readOnly, problem }: { store: St
           }}
         />
       )}
-      <div className={`sc-ta${kind === 'code' ? '' : ' marked'}`}>
-        {kind !== 'code' && (
-          <div className="sc-mark" aria-hidden="true">
-            {marked(text)}
-          </div>
-        )}
+      {kind === 'code' ? (
         <textarea
-          ref={ta}
-          className={kind === 'code' ? 'mono' : undefined}
+          className="mono"
           value={text}
           readOnly={readOnly}
           rows={1}
-          placeholder={kind === 'code' ? 'Code' : 'Words'}
-          spellCheck={kind !== 'code'}
-          aria-label={kind === 'span' ? `Words with the look ${lookOf ?? ''}` : kind === 'code' ? 'Code' : `Words of step ${step + 1}`}
-          onFocus={() => (focused.current = true)}
-          onBlur={() => {
-            focused.current = false;
-            setText(shown);
-            setSel(null);
-          }}
-          onChange={(e) => {
-            setText(e.target.value);
-            writeText(e.target.value);
-          }}
-          onSelect={(e) => {
-            const t = e.currentTarget;
-            setSel(t.selectionEnd > t.selectionStart && (kind === 'words' || kind === 'text') ? [t.selectionStart, t.selectionEnd] : null);
-          }}
-          onKeyDown={(e) => {
-            const mod = e.ctrlKey || e.metaKey;
-            if (mod && (e.key === 'z' || e.key === 'Z' || e.key === 'y')) {
-              // Undo is the source's, not the field's: the field takes what the source holds after it.
-              e.preventDefault();
-              focused.current = false;
-              if (e.key === 'y' || e.shiftKey) store.editor?.redo();
-              else store.editor?.undo();
-              requestAnimationFrame(() => (focused.current = document.activeElement === ta.current));
-              return;
-            }
-            if (e.key === 'Escape') e.currentTarget.blur();
-            if (e.key === 'Backspace' && !text && (field.el.kind === 'text' || field.el.kind === 'span')) {
-              e.preventDefault();
-              const el = latest(store, scene, field.el);
-              if (el) write(store, removeElement(store.get().source, el));
-            }
-          }}
+          placeholder="Code"
+          spellCheck={false}
+          aria-label="Code"
+          onChange={(e) => writeText(e.target.value)}
+          onKeyDown={(e) => void keys(e)}
         />
-      </div>
+      ) : (
+        <Lines
+          text={text}
+          readOnly={readOnly}
+          label={kind === 'span' ? `Words with the look ${lookOf ?? ''}` : `Words of step ${step + 1}`}
+          onChange={writeText}
+          onKeys={keys}
+          onSelect={setSel}
+        />
+      )}
       {problem && (
         <Button className="sc-prob" onPress={() => store.openProblem(problem.id)}>
           {problem.title}
         </Button>
       )}
-      {sel && !readOnly && (
+      {sel && !readOnly && kind !== 'span' && (
         <SpanButton
           onLook={(look) => {
             const el = isScene(field.el) ? null : latest(store, scene, field.el);
-            if (el) write(store, markSpan(store.get().source, el, sel[0], sel[1], look), el.range.start);
+            if (!el) return;
+            // The selection's offsets in the whole field text: the lines before it, each with its newline and marker.
+            const ls = toLines(text);
+            let at = 0;
+            for (let i = 0; i < sel.line; i++) at += serialize([ls[i]]).length + 1;
+            at += markerOf(ls[sel.line]).length;
+            write(store, markSpan(store.get().source, el, at + sel.from, at + sel.to, look), el.range.start);
             setSel(null);
           }}
         />
@@ -618,34 +585,117 @@ function FieldEdit({ store, scene, field, step, readOnly, problem }: { store: St
   );
 }
 
-/**
- * The field's text drawn behind its transparent textarea, letter for letter, so Typst markup reads as what it is: a
- * heading line bright, list and heading markers faint. Only colour changes, never the width of a letter.
- */
-function marked(text: string) {
-  return text.split('\n').map((line, i) => {
-    const h = /^(=+\s)(.*)$/.exec(line);
-    const li = /^(\s*[-+]\s|\s*\d+\.\s)(.*)$/.exec(line);
-    const body = h ? (
-      <>
-        <span className="mk">{h[1]}</span>
-        <span className="hd">{h[2]}</span>
-      </>
-    ) : li ? (
-      <>
-        <span className="mk li">{li[1]}</span>
-        {li[2]}
-      </>
-    ) : (
-      line
-    );
-    return (
-      <span key={i}>
-        {i > 0 && '\n'}
-        {body}
-      </span>
-    );
+/** A line of words and what it is on screen: plain words, a heading (with its level), a list item, a numbered item. */
+interface Line {
+  kind: 'p' | 'h' | 'li' | 'ol';
+  level: number;
+  text: string;
+}
+function toLines(text: string): Line[] {
+  return text.split('\n').map((l) => {
+    let m = /^(=+)\s+(.*)$/.exec(l);
+    if (m) return { kind: 'h', level: m[1].length, text: m[2] };
+    m = /^-\s+(.*)$/.exec(l);
+    if (m) return { kind: 'li', level: 1, text: m[1] };
+    m = /^\+\s+(.*)$/.exec(l);
+    if (m) return { kind: 'ol', level: 1, text: m[1] };
+    return { kind: 'p', level: 1, text: l };
   });
+}
+const markerOf = (l: Line) => (l.kind === 'h' ? '='.repeat(l.level) + ' ' : l.kind === 'li' ? '- ' : l.kind === 'ol' ? '+ ' : '');
+const serialize = (ls: Line[]) => ls.map((l) => markerOf(l) + l.text).join('\n');
+
+const LINE_KINDS: { id: Line['kind']; label: string; Icon: typeof Pilcrow }[] = [
+  { id: 'p', label: 'Text', Icon: Pilcrow },
+  { id: 'h', label: 'Heading', Icon: Heading },
+  { id: 'li', label: 'List item', Icon: List },
+  { id: 'ol', label: 'Numbered item', Icon: ListOrdered },
+];
+
+/**
+ * Words as lines, each shown as what it is on screen (a heading large, a list item with its bullet) and switched with
+ * the button before it; the Typst markers live only in the source. Enter starts a line of the same kind (a heading is
+ * followed by text), Backspace at the start joins a line to the one before, the arrows move between lines.
+ */
+function Lines({ text, readOnly, label, onChange, onKeys, onSelect }: { text: string; readOnly: boolean; label: string; onChange: (v: string) => void; onKeys: (e: React.KeyboardEvent) => boolean; onSelect: (s: { line: number; from: number; to: number } | null) => void }) {
+  const lines = useMemo(() => toLines(text), [text]);
+  const refs = useRef<(HTMLTextAreaElement | null)[]>([]);
+  const focusAt = (i: number, caret: number) =>
+    requestAnimationFrame(() => {
+      const t = refs.current[i];
+      if (!t) return;
+      t.focus();
+      t.setSelectionRange(caret, caret);
+    });
+  const set = (next: Line[]) => onChange(serialize(next));
+  return (
+    <div className="sc-lines" role="group" aria-label={label}>
+      {lines.map((l, i) => {
+        const K = LINE_KINDS.find((k) => k.id === l.kind)!;
+        let n = 0;
+        if (l.kind === 'ol') for (let j = i; j >= 0 && lines[j].kind === 'ol'; j--) n++;
+        return (
+          <div key={i} className={`sc-line ${l.kind}${l.kind === 'h' ? ` h${Math.min(l.level, 3)}` : ''}`}>
+            <MenuTrigger>
+              <Tip text={`${K.label}: changes what this line is`}>
+                <Button className="sc-kind" isDisabled={readOnly} aria-label={`Line ${i + 1}: ${K.label}`}>
+                  {l.kind === 'li' ? <span className="dot" /> : l.kind === 'ol' ? <span className="num">{n}.</span> : <K.Icon size={13} aria-hidden />}
+                </Button>
+              </Tip>
+              <Popover className="dd sc-menu" placement="bottom start">
+                <Menu className="sc-mlist" onAction={(k) => set(lines.map((x, j) => (j === i ? { ...x, kind: k as Line['kind'], level: 1 } : x)))}>
+                  {LINE_KINDS.map(({ id, label: name, Icon }) => (
+                    <MenuItem key={id} id={id} className="sc-mi">
+                      <Icon size={14} aria-hidden /> {name}
+                    </MenuItem>
+                  ))}
+                </Menu>
+              </Popover>
+            </MenuTrigger>
+            <textarea
+              ref={(el) => void (refs.current[i] = el)}
+              value={l.text}
+              rows={1}
+              readOnly={readOnly}
+              placeholder={lines.length === 1 ? 'Words' : undefined}
+              aria-label={`${label}, line ${i + 1}, ${K.label}`}
+              onChange={(e) => set(lines.map((x, j) => (j === i ? { ...x, text: e.target.value.replace(/\n/g, ' ') } : x)))}
+              onSelect={(e) => {
+                const t = e.currentTarget;
+                onSelect(t.selectionEnd > t.selectionStart ? { line: i, from: t.selectionStart, to: t.selectionEnd } : null);
+              }}
+              onKeyDown={(e) => {
+                if (onKeys(e)) return;
+                const t = e.currentTarget;
+                const at = t.selectionStart;
+                const collapsed = at === t.selectionEnd;
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  const next: Line = { kind: l.kind === 'h' ? 'p' : l.kind, level: 1, text: l.text.slice(t.selectionEnd) };
+                  set([...lines.slice(0, i), { ...l, text: l.text.slice(0, at) }, next, ...lines.slice(i + 1)]);
+                  focusAt(i + 1, 0);
+                } else if (e.key === 'Backspace' && collapsed && at === 0 && i > 0) {
+                  e.preventDefault();
+                  const prev = lines[i - 1];
+                  set([...lines.slice(0, i - 1), { ...prev, text: prev.text + l.text }, ...lines.slice(i + 1)]);
+                  focusAt(i - 1, prev.text.length);
+                } else if (e.key === 'Backspace' && collapsed && at === 0 && l.kind !== 'p') {
+                  e.preventDefault();
+                  set(lines.map((x, j) => (j === i ? { ...x, kind: 'p', level: 1 } : x)));
+                } else if (e.key === 'ArrowUp' && at === 0 && i > 0) {
+                  e.preventDefault();
+                  focusAt(i - 1, Math.min(at, lines[i - 1].text.length));
+                } else if (e.key === 'ArrowDown' && at === l.text.length && i < lines.length - 1) {
+                  e.preventDefault();
+                  focusAt(i + 1, 0);
+                }
+              }}
+            />
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 function sceneEl(store: Store, scene: string): Element | null {

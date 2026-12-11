@@ -37,9 +37,6 @@ export function useBox<T extends HTMLElement>() {
   return [ref, box] as const;
 }
 
-/** Below this width the script with its pictures takes the whole width, without the preview beside it. */
-export const SOLO_BELOW = 1000;
-
 /** The value after it has held still for `ms`: thumbnails follow typing without refilling on every key. */
 export function useSettled<T>(v: T, ms: number): T {
   const [s, setS] = useState(v);
@@ -60,22 +57,18 @@ export const paneLayout = (box: { width: number; height: number }, steps: number
 export const Workspace = memo(function Workspace({ store, side }: { store: Store; side?: ReactNode }) {
   const [bodyRef, body] = useBox<HTMLDivElement>();
   const chosen = useApp(store, (s) => s.settings.editorWidth);
-  const pictures = useApp(store, (s) => s.settings.editMode === 'ui' && s.settings.pictures);
-  const E = body.width ? editorWidth(body.width, chosen, pictures) : 0;
+  const E = body.width ? editorWidth(body.width, chosen) : 0;
   if (side === null)
     return (
       <div className="body" ref={bodyRef} style={{ gridTemplateColumns: '1fr' }}>
         <Preview store={store} />
       </div>
     );
-  // Narrow (VS Code beside other panes) with pictures on: the pictures beside the words are the result. The edit
-  // pane stays the first child either way, so the text editor in it, and its undo history, stay mounted.
-  const solo = side === undefined && pictures && body.width > 0 && body.width < SOLO_BELOW;
   return (
-    <div className={`body${solo ? ' solo' : ''}`} ref={bodyRef} style={{ gridTemplateColumns: solo ? '1fr' : `${E}px 0 1fr` }}>
-      {side ?? <EditPane store={store} solo={solo} />}
-      {!solo && <Splitter store={store} width={E} total={body.width} />}
-      {!solo && <Preview store={store} />}
+    <div className="body" ref={bodyRef} style={{ gridTemplateColumns: `${E}px 0 1fr` }}>
+      {side ?? <EditPane store={store} />}
+      <Splitter store={store} width={E} total={body.width} />
+      <Preview store={store} />
     </div>
   );
 });
