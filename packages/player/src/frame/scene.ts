@@ -90,7 +90,11 @@ export class Mount {
     for (const s of body.content.querySelectorAll('script')) s.remove();
     root.append(body.content);
     this.root = root;
-    if (!result) ctx.warn('missing-result', undefined, scene.id);
+    if (!result) {
+      // Never designed: the words alone on plain paper, large and centred, until a result comes.
+      root.classList.add('pp-bare');
+      ctx.warn('missing-result', undefined, scene.id);
+    }
     else for (const w of inspectResult(result)) ctx.warn(w.kind, undefined, w.detail);
 
     const byId = new Map<string, Element[]>();

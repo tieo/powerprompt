@@ -48,6 +48,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000}
 .pp-viewport{position:absolute;left:50%;top:50%;transform-origin:0 0}
 .pp-stage{position:absolute;left:0;top:0;overflow:hidden;background:#0d0f14;color:#e8eaf0;
   font-family:system-ui,"DejaVu Sans",sans-serif}
+.pp-bare{background:#f4f1ea;color:#111;display:flex;flex-direction:column;justify-content:center;gap:28px;
+  box-sizing:border-box;padding:0 120px;font-size:46px;line-height:1.25}
+.pp-bare>[data-pp]{display:block}
 .pp-line{display:block}
 .pp-w{display:inline-block;white-space:nowrap}
 .pp-ch{display:inline-block}

@@ -209,7 +209,7 @@ export const Script = memo(function Script({ store, solo = false }: { store: Sto
                   }}
                 >
                   <Spline size={13} aria-hidden />
-                  {shared.join(', ')}
+                  Morph · {shared.join(', ')}
                 </Button>
               </Tip>
             )}
@@ -433,7 +433,7 @@ function StepRow({ store, doc, scene, row, current, pictures, readOnly, problems
       <div className="sc-words">
         {st && (
           <div className="sc-steph">
-            <span className="sc-stepn">{row.step + 1}</span>
+            <span className="sc-stepn">Step {row.step + 1}</span>
             <LookChip
               store={store}
               look={st.look}
@@ -551,48 +551,55 @@ function FieldEdit({ store, scene, field, step, readOnly, problem }: { store: St
           }}
         />
       )}
-      <textarea
-        ref={ta}
-        className={kind === 'code' ? 'mono' : undefined}
-        value={text}
-        readOnly={readOnly}
-        rows={1}
-        placeholder={kind === 'code' ? 'Code' : 'Words'}
-        spellCheck={kind !== 'code'}
-        aria-label={kind === 'span' ? `Words with the look ${lookOf ?? ''}` : kind === 'code' ? 'Code' : `Words of step ${step + 1}`}
-        onFocus={() => (focused.current = true)}
-        onBlur={() => {
-          focused.current = false;
-          setText(shown);
-          setSel(null);
-        }}
-        onChange={(e) => {
-          setText(e.target.value);
-          writeText(e.target.value);
-        }}
-        onSelect={(e) => {
-          const t = e.currentTarget;
-          setSel(t.selectionEnd > t.selectionStart && (kind === 'words' || kind === 'text') ? [t.selectionStart, t.selectionEnd] : null);
-        }}
-        onKeyDown={(e) => {
-          const mod = e.ctrlKey || e.metaKey;
-          if (mod && (e.key === 'z' || e.key === 'Z' || e.key === 'y')) {
-            // Undo is the source's, not the field's: the field takes what the source holds after it.
-            e.preventDefault();
+      <div className={`sc-ta${kind === 'code' ? '' : ' marked'}`}>
+        {kind !== 'code' && (
+          <div className="sc-mark" aria-hidden="true">
+            {marked(text)}
+          </div>
+        )}
+        <textarea
+          ref={ta}
+          className={kind === 'code' ? 'mono' : undefined}
+          value={text}
+          readOnly={readOnly}
+          rows={1}
+          placeholder={kind === 'code' ? 'Code' : 'Words'}
+          spellCheck={kind !== 'code'}
+          aria-label={kind === 'span' ? `Words with the look ${lookOf ?? ''}` : kind === 'code' ? 'Code' : `Words of step ${step + 1}`}
+          onFocus={() => (focused.current = true)}
+          onBlur={() => {
             focused.current = false;
-            if (e.key === 'y' || e.shiftKey) store.editor?.redo();
-            else store.editor?.undo();
-            requestAnimationFrame(() => (focused.current = document.activeElement === ta.current));
-            return;
-          }
-          if (e.key === 'Escape') e.currentTarget.blur();
-          if (e.key === 'Backspace' && !text && (field.el.kind === 'text' || field.el.kind === 'span')) {
-            e.preventDefault();
-            const el = latest(store, scene, field.el);
-            if (el) write(store, removeElement(store.get().source, el));
-          }
-        }}
-      />
+            setText(shown);
+            setSel(null);
+          }}
+          onChange={(e) => {
+            setText(e.target.value);
+            writeText(e.target.value);
+          }}
+          onSelect={(e) => {
+            const t = e.currentTarget;
+            setSel(t.selectionEnd > t.selectionStart && (kind === 'words' || kind === 'text') ? [t.selectionStart, t.selectionEnd] : null);
+          }}
+          onKeyDown={(e) => {
+            const mod = e.ctrlKey || e.metaKey;
+            if (mod && (e.key === 'z' || e.key === 'Z' || e.key === 'y')) {
+              // Undo is the source's, not the field's: the field takes what the source holds after it.
+              e.preventDefault();
+              focused.current = false;
+              if (e.key === 'y' || e.shiftKey) store.editor?.redo();
+              else store.editor?.undo();
+              requestAnimationFrame(() => (focused.current = document.activeElement === ta.current));
+              return;
+            }
+            if (e.key === 'Escape') e.currentTarget.blur();
+            if (e.key === 'Backspace' && !text && (field.el.kind === 'text' || field.el.kind === 'span')) {
+              e.preventDefault();
+              const el = latest(store, scene, field.el);
+              if (el) write(store, removeElement(store.get().source, el));
+            }
+          }}
+        />
+      </div>
       {problem && (
         <Button className="sc-prob" onPress={() => store.openProblem(problem.id)}>
           {problem.title}
@@ -609,6 +616,36 @@ function FieldEdit({ store, scene, field, step, readOnly, problem }: { store: St
       )}
     </div>
   );
+}
+
+/**
+ * The field's text drawn behind its transparent textarea, letter for letter, so Typst markup reads as what it is: a
+ * heading line bright, list and heading markers faint. Only colour changes, never the width of a letter.
+ */
+function marked(text: string) {
+  return text.split('\n').map((line, i) => {
+    const h = /^(=+\s)(.*)$/.exec(line);
+    const li = /^(\s*[-+]\s|\s*\d+\.\s)(.*)$/.exec(line);
+    const body = h ? (
+      <>
+        <span className="mk">{h[1]}</span>
+        <span className="hd">{h[2]}</span>
+      </>
+    ) : li ? (
+      <>
+        <span className="mk li">{li[1]}</span>
+        {li[2]}
+      </>
+    ) : (
+      line
+    );
+    return (
+      <span key={i}>
+        {i > 0 && '\n'}
+        {body}
+      </span>
+    );
+  });
 }
 
 function sceneEl(store: Store, scene: string): Element | null {
@@ -648,7 +685,10 @@ function NotesEdit({ text, readOnly, onSet }: { store: Store; text: string; read
   useEffect(() => setV(text), [text]);
   return (
     <div className="sc-notes">
-      <MessageSquareText size={13} aria-hidden />
+      <span className="sc-notesl">
+        <MessageSquareText size={13} aria-hidden />
+        Notes
+      </span>
       <textarea value={v} rows={1} readOnly={readOnly} aria-label="Speaker notes" onChange={(e) => setV(e.target.value)} onBlur={() => v !== text && onSet(v)} />
     </div>
   );
@@ -700,7 +740,14 @@ function LookChip({ store, look, what, way, times, readOnly, onSet, small = fals
     <Tip text={look ? `Edits the ${what.toLowerCase()}'s look` : `Gives the ${what.toLowerCase()} a look`}>
       <Button className={`look${look ? '' : ' empty'}${small ? ' sm' : ''}`} isDisabled={readOnly} onPress={() => setEditing(true)}>
         <WandSparkles size={13} aria-hidden />
-        <span className="lt">{look ?? 'Look'}</span>
+        {look ? (
+          <>
+            <span className="lk">Look</span>
+            <span className="lt">{look}</span>
+          </>
+        ) : (
+          <span className="lt">Add look</span>
+        )}
       </Button>
     </Tip>
   );
