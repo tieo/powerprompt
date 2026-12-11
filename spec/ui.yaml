@@ -27,7 +27,10 @@ storage:
         (a renamed talk's old .typ is removed); <name>.typ changed outside (another editor) reaches the editor; the
         link and what was last written there come back after a reload. Changes always stay in this browser too, so
         a state that holds writes back loses nothing
-  settings: per browser (endpoint, models per action, daily limit, theme)
+  settings: per browser (endpoint, models per action, daily limit, theme, general rules)
+  general rules: the user's own rules for every talk, written in Settings; they are told to the model beside the looks of the
+        talk, chapter and scene, and each version records which of the four tiers (general, talk, chapter, scene) were told;
+        the versions screen shows them
 
 screens:
 
@@ -69,6 +72,8 @@ screens:
       Ctrl+S: writes the talk to its folder now and links it (see folder-link); with no folder yet, asks for one;
         in reconnect, the same as Reconnect folder; without folder access, keeps it in this browser
       Ctrl+Z / Ctrl+Shift+Z: editor undo and redo; the stage follows like typing
+      menu Format talk: the source is rewritten as typstyle formats it at 100 columns, as one edit that undo takes back;
+        a source that does not parse stays
       Ctrl+K: opens the menu with its search focused
       Alt+O: opens the overview
       Ctrl+Enter: Present from the current scene and step

@@ -295,14 +295,14 @@ export class Store {
       const basis = { doc: this.state.good, source: this.state.source };
       const s = this.state.settings;
       const out = await g.run(
-        { scene: id, way, model, doc: basis.doc, source: basis.source, current: this.state.results[id], basis: this.basis.get(id), critic: s.models.final || s.models.redesign || model },
+        { scene: id, way, model, doc: basis.doc, source: basis.source, current: this.state.results[id], basis: this.basis.get(id), critic: s.models.final || s.models.redesign || model, rules: s.rules },
         ac.signal,
       );
       // A run that was cancelled or replaced while it ran may still answer; only the run the scene holds counts.
       if (ac.signal.aborted || this.runs.get(id) !== ac) return;
       this.basis.set(id, basis);
       const paid = out.included ? { included: true } : {};
-      const v: Version = { result: out.result, model: out.model, way, costUsd: out.costUsd, ...paid, ms: out.ms, at: new Date().toISOString(), score: out.score, why };
+      const v: Version = { result: out.result, model: out.model, way, costUsd: out.costUsd, ...paid, ms: out.ms, at: new Date().toISOString(), score: out.score, why, fed: out.fed };
       const day = today();
       const spend = { day, usd: (this.state.spend.day === day ? this.state.spend.usd : 0) + (out.costUsd ?? 0) };
       this.set({

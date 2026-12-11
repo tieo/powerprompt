@@ -2,6 +2,7 @@
 // cost money. The same layout is a folder on disk, a zip, and a record in IndexedDB.
 import type { SceneResult } from '@powerprompt/player';
 import type { Run } from '../model/estimates';
+import type { RulesFed } from '../model/generate';
 
 export interface Version {
   result: SceneResult;
@@ -17,6 +18,8 @@ export interface Version {
   score?: number;
   /** What it was made for ("scene look", "First design"). */
   why?: string;
+  /** Which rule tiers the model was told. */
+  fed?: RulesFed;
   /** The version it restores, by 0-based index, when it is a restore. */
   restores?: number;
 }

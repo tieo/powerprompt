@@ -92,6 +92,17 @@ function SettingsBody({ store }: { store: Store }) {
             );
           })}
         </div>
+        <h4>General rules</h4>
+        <div className="rules">
+          <textarea
+            className="rulesin"
+            aria-label="General rules for every talk"
+            placeholder="Rules for every talk, in your words"
+            rows={3}
+            defaultValue={s.rules}
+            onBlur={(e) => e.currentTarget.value !== s.rules && store.setSettings({ rules: e.currentTarget.value })}
+          />
+        </div>
         <h4>Automatic updates</h4>
         <div className="arow">
           <Switch className="tgl" isSelected={s.auto} onChange={(auto) => store.setSettings({ auto })} aria-label="Automatic updates">

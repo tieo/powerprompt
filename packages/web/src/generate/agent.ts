@@ -5,7 +5,7 @@
 import type { SceneResult, WordBox } from '@powerprompt/player';
 import { addUsage, EndpointError, NO_USAGE, type ChatAnswer, type ChatMessage, type ChatRequest, type Usage } from './endpoint';
 import { jsonOf } from './patch';
-import { AGENT_SYSTEM, CRITIC_SYSTEM } from './prompts';
+import { AGENT_SYSTEM, CRITIC_SYSTEM, withRules } from './prompts';
 import { looksOf, type ModelScene } from './scene';
 
 export const MAX_RENDERS = 5;
@@ -82,6 +82,8 @@ export interface AgentOptions {
   host: RenderHost;
   compute: Compute;
   signal: AbortSignal;
+  /** The user's general rules, added to the designer's system prompt. */
+  rules?: string;
   /** Per call: the designer's turns run long, the critic's are short. */
   turnTimeoutMs?: number;
 }
@@ -90,7 +92,7 @@ export async function redesign(o: AgentOptions): Promise<AgentRun> {
   const usage: Record<string, Usage> = {};
   const count = (model: string, u: Usage) => (usage[model] = addUsage(usage[model] ?? NO_USAGE, u));
   const messages: ChatMessage[] = [
-    { role: 'system', content: AGENT_SYSTEM },
+    { role: 'system', content: withRules(AGENT_SYSTEM, o.rules) },
     { role: 'user', content: `Scene:\n${JSON.stringify(o.scene, null, 1)}\n\nDesign the scene, render it, look, fix; at most ${MAX_RENDERS} renders.` },
   ];
   let renders = 0;

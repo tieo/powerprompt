@@ -17,6 +17,8 @@ export interface Settings {
   theme: Theme;
   /** Editor width in px; null: the default share of the window. */
   editorWidth: number | null;
+  /** The user's own general rules for every talk, added to what a model is told when it designs a scene. */
+  rules: string;
   /** How the left part edits the talk: the source text, or the script of steps and their words. */
   editMode: 'text' | 'ui';
 }
@@ -37,6 +39,7 @@ export const DEFAULTS: Settings = {
   theme: 'system',
   editorWidth: null,
   editMode: 'ui',
+  rules: '',
 };
 
 const KEY = 'powerprompt.settings';

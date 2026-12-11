@@ -109,3 +109,17 @@ test('a first visit with an empty talk kept in this browser opens the example; O
   await page.getByRole('menuitem', { name: /Open example talk/ }).click();
   await expect.poll(() => page.evaluate(() => (window as any).pp.get().name)).toBe('clocks');
 });
+
+test('Format talk: the source is rewritten as typstyle formats it, one undo takes it back', async ({ page }) => {
+  await open(page, { fixture: '', line: '155' });
+  const messy = '#scene(look:   "a bar"   )[\n   #state[   Hello    world  ]\n]\n';
+  await page.evaluate((m) => (window as any).pp.editor.replace(m), messy);
+  await page.keyboard.press('Control+K');
+  await page.getByRole('menuitem', { name: /Format talk/ }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).pp.get().source)).not.toBe(messy);
+  const formatted = await page.evaluate(() => (window as any).pp.get().source as string);
+  expect(formatted).toContain('#scene(look: "a bar")');
+  expect(await page.evaluate(() => (window as any).pp.get().doc.scenes.length)).toBe(1);
+  await page.evaluate(() => (window as any).pp.editor.undo());
+  await expect.poll(() => page.evaluate(() => (window as any).pp.get().source)).toBe(messy);
+});

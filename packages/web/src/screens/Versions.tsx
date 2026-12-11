@@ -174,6 +174,18 @@ function Column({ title, v, doc, scene, step, results, action }: { title: string
             </>
           )}
         </dd>
+        {v.fed && (
+          <>
+            <dt>Rules</dt>
+            <dd className="fed">
+              {(['general', 'talk', 'chapter', 'scene'] as const).map((t) => (
+                <span key={t} className={`fedc${v.fed![t] ? ' on' : ''}`} title={v.fed![t] ? `The ${t} rules were told to the model` : `No ${t} rules`}>
+                  {t}
+                </span>
+              ))}
+            </dd>
+          </>
+        )}
         <dt>Made by</dt>
         <dd>
           {modelName(v.model)}

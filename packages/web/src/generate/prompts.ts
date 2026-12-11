@@ -8,6 +8,9 @@ import critic from '../../../../proto/pipeline/prompts/critic.md?raw';
 import agent from './agent.md?raw';
 
 /** System prompt of a patch: the shared rules, the one-shot contract, the patch rules. */
+/** The user's general rules as a block of the system prompt; nothing where there are none. */
+export const withRules = (system: string, rules?: string) => (rules?.trim() ? `${system}\n\nThe user's general rules for every talk (they come before your own taste, after the exact words):\n${rules.trim()}` : system);
+
 export const PATCH_SYSTEM = common + contract + '\n\n' + patchRules.trimEnd();
 /** System prompt of a redesign agent. */
 export const AGENT_SYSTEM = common + agent;

@@ -16,6 +16,7 @@ import { Settings } from '../screens/Settings';
 import { Spend } from '../screens/Spend';
 import { FinalGeneration } from '../screens/FinalGeneration';
 import { ExportDialog } from '../screens/ExportDialog';
+import { formatSource } from '../model/typstyle';
 import { Versions } from '../screens/Versions';
 import { Workspace } from '../screens/Workspace';
 import { canRunOf, pricingOf, useApp, type Store } from './store';
@@ -63,6 +64,7 @@ export function useActions(store: Store, talks: Talks | null, host?: AppHost): A
       undo: () => store.editor?.undo(),
       redo: () => store.editor?.redo(),
       find: () => store.editor?.find(),
+      format: has ? () => void formatTalk(store) : null,
       'go-to-scene': has ? () => store.open('scenes') : null,
       overview: has ? () => store.show(s.screen === 'overview' ? 'workspace' : 'overview') : null,
       theme: host?.theme === false ? null : () => store.toggleTheme(),
@@ -281,4 +283,17 @@ function StorageError({ store }: { store: Store }) {
       </Button>
     </div>
   );
+}
+
+/** Rewrites the source as typstyle formats it, as one edit that undo takes back; a source that does not parse stays. */
+async function formatTalk(store: Store) {
+  const s = store.get();
+  if (s.errors.length) return;
+  try {
+    const next = await formatSource(s.source);
+    if (next !== store.get().source) store.editor ? store.editor.replace(next) : store.edit(next, s.cursor);
+  } catch (e) {
+    console.error('format failed', e);
+    store.storageFailed(e);
+  }
 }

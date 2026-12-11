@@ -1,3 +1,4 @@
+import wasm from 'vite-plugin-wasm';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
@@ -41,7 +42,7 @@ const syntax = fileURLToPath(new URL('./.syntax/', import.meta.url));
 export default defineConfig(({ mode }) => ({
   // Relative URLs only, so the build runs under any host name and base path.
   base: './',
-  plugins: [react(), playerFrame()],
+  plugins: [wasm(), react(), playerFrame()],
   define: { __BUILD__: JSON.stringify(buildId()) },
   resolve: {
     // The parser's wasm build (scripts/syntax.mjs); Node reads the wasm from disk, browsers fetch it next to the module.

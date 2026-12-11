@@ -22,6 +22,16 @@ export interface GenerateRequest {
   basis?: Basis;
   /** The model that judges a redesign's pictures. */
   critic: string;
+  /** The user's general rules (settings), told to the model beside the talk's, chapter's and scene's looks. */
+  rules?: string;
+}
+
+/** Which rule tiers a generation was told: the user's general rules, and the looks of the talk, chapter and scene. */
+export interface RulesFed {
+  general: boolean;
+  talk: boolean;
+  chapter: boolean;
+  scene: boolean;
 }
 
 export interface Generated {
@@ -34,6 +44,7 @@ export interface Generated {
   model: string;
   /** The critic's overall score of the result. */
   score?: number;
+  fed?: RulesFed;
 }
 
 export interface Generator {

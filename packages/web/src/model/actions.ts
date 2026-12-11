@@ -3,7 +3,7 @@
 
 export type ActionId =
   | 'new' | 'example' | 'open' | 'save' | 'rename' | 'import' | 'export-zip'
-  | 'undo' | 'redo' | 'find' | 'go-to-scene'
+  | 'undo' | 'redo' | 'find' | 'format' | 'go-to-scene'
   | 'overview' | 'theme'
   | 'next-step' | 'prev-step' | 'regenerate' | 'regenerate-with' | 'versions' | 'next-problem' | 'update-now' | 'cancel-update'
   | 'present' | 'open-on-phone' | 'final-generation'
@@ -46,6 +46,7 @@ export const GROUPS: { name: string; actions: ActionDef[] }[] = [
       { id: 'undo', icon: 'undo', label: 'Undo', keys: 'Ctrl Z' },
       { id: 'redo', icon: 'redo', label: 'Redo', keys: 'Ctrl Shift Z' },
       { id: 'find', icon: 'search', label: 'Find in source', keys: 'Ctrl F' },
+      { id: 'format', icon: 'list', label: 'Format talk' },
       { id: 'go-to-scene', icon: 'list', label: 'Go to scene', keys: 'Ctrl P' },
     ],
   },

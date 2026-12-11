@@ -25,6 +25,7 @@
     "@powerprompt/player": "workspace:*",
     "@powerprompt/syntax": "workspace:*",
     "@sentry/browser": "^11.23.0",
+    "@typstyle/typstyle-wasm-bundler": "^0.15.3",
     "codemirror-lang-typst": "^0.6.0",
     "fflate": "^0.8.3",
     "flubber": "^0.4.2",
@@ -33,7 +34,8 @@
     "react": "^19.3.1",
     "react-aria": "^3.54.0",
     "react-aria-components": "^1.23.0",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "vite-plugin-wasm": "^3.6.0"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

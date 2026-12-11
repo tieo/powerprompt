@@ -178,3 +178,23 @@ describe('the generator', () => {
     );
   });
 });
+
+describe('the user’s general rules', () => {
+  it('go into the system prompt of a patch, and the result records which tiers were told', async () => {
+    const after = source.replace('the arrows morph into one net arrow', 'the arrows merge into one thick arrow');
+    const next = parse(after, doc);
+    const css = EXAMPLE.versions.gps[0].result.css!;
+    const search = css.slice(css.indexOf('#gps'), css.indexOf('#gps') + 20);
+    handler = (q, _b, res) =>
+      q.url === '/v1/models' ? json(res, 200, MODELS) : json(res, 200, answer(JSON.stringify({ steps: null, edits: [{ field: 'css', search, replace: search + ' ' }] })));
+    const out = await gen().run({ scene: 'gps', way: 'patch', model: 'claude-haiku-5-5', doc: next, source: after, current: EXAMPLE.versions.gps[0].result, basis: { doc, source }, critic: 'claude-opus-5-5', rules: 'Never use red.' }, never);
+    const sent = calls.find((c) => c.url.endsWith('/chat/completions'))!.body;
+    expect(sent.messages[0].content).toContain('Never use red.');
+    expect(out.fed).toEqual({ general: true, talk: true, chapter: true, scene: true });
+  });
+  it('are no block of the prompt where there are none', async () => {
+    const { withRules } = await import('../../src/generate/prompts');
+    expect(withRules('SYS')).toBe('SYS');
+    expect(withRules('SYS', '   ')).toBe('SYS');
+  });
+});

@@ -258,6 +258,9 @@ importers:
       '@sentry/browser':
         specifier: ^11.23.0
         version: 11.23.0
+      '@typstyle/typstyle-wasm-bundler':
+        specifier: ^0.15.3
+        version: 0.15.3
       codemirror-lang-typst:
         specifier: ^0.6.0
         version: 0.6.0
@@ -285,6 +288,9 @@ importers:
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
+      vite-plugin-wasm:
+        specifier: ^3.6.0
+        version: 3.6.0(vite@8.4.1(@types/node@22.20.7)(esbuild@0.27.7))
     devDependencies:
       '@types/node':
         specifier: ^22.20.7
@@ -764,6 +770,9 @@ packages:
 
   '@types/vscode@1.106.1':
     resolution: {integrity: sha512-R/HV8u2h8CAddSbX8cjpdd7B8/GnE4UjgjpuGuHcbp1xV6yh4OeqU4L1pKjlwujCrSFS0MOpwJAIs/NexMB1fQ==}
+
+  '@typstyle/typstyle-wasm-bundler@0.15.3':
+    resolution: {integrity: sha512-p+VZDPpTaCxlOZfhHuSE2iGxGMpVHLauw9CUfAhMI1mOZajEoHbDzxkJB2PmJG/i32SrhNoMRfzCwR9Hllb16Q==}
 
   '@vitejs/plugin-react@6.3.1':
     resolution: {integrity: sha512-kYc/mQZ8hnpFXNJXdrbm6kUbLya+V+Q5o3V2j06tR+4lVSyY9Pgx0eBw+eYTVseNUiMY2hr/3PM/EHVOYNKuHw==}
@@ -1445,6 +1454,11 @@ packages:
   util-deprecate@1.0.2:
     resolution: {integrity: sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw==}
 
+  vite-plugin-wasm@3.6.0:
+    resolution: {integrity: sha512-mL/QPziiIA4RAA6DkaZZzOstdwbW5jO4Vz7Zenj0wieKWBlNvIvX5L5ljum9lcUX0ShNfBgCNLKTjNkRVVqcsw==}
+    peerDependencies:
+      vite: ^2 || ^3 || ^4 || ^5 || ^6 || ^7 || ^8
+
   vite@8.4.1:
     resolution: {integrity: sha512-2bl8n3+GkKBKQQR8CZC+t+3NvjWCBNh9S0Dbfu7hr7+Jjeg71jcZk7uKF6mo8GZXjIws+Nl6jhvAfHUO320VuQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -1966,6 +1980,8 @@ snapshots:
       csstype: 3.2.4
 
   '@types/vscode@1.106.1': {}
+
+  '@typstyle/typstyle-wasm-bundler@0.15.3': {}
 
   '@vitejs/plugin-react@6.3.1(vite@8.4.1(@types/node@22.20.7)(esbuild@0.27.7))':
     dependencies:
@@ -2646,6 +2662,10 @@ snapshots:
       react: 19.3.1
 
   util-deprecate@1.0.2: {}
+
+  vite-plugin-wasm@3.6.0(vite@8.4.1(@types/node@22.20.7)(esbuild@0.27.7)):
+    dependencies:
+      vite: 8.4.1(@types/node@22.20.7)(esbuild@0.27.7)
 
   vite@8.4.1(@types/node@22.20.7)(esbuild@0.27.7):
     dependencies:
