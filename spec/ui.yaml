@@ -37,13 +37,17 @@ screens:
   workspace:
     frames: [1, 2, 10, 11, 12, 13]
     layout: >
-      top bar (talk name, update progress while any, the linked folder, Present); editor on the left,
-      35 % of the width, 440 to 720 px; preview on the right: scene toolbar, stage as wide as the
-      pane and top-aligned, the scene's steps as thumbnails, then a row of neighbouring scenes
-      filling the rest of the height
+      one bar on top: the talk name (the menu), the overview and the scene list, then on the right update progress
+      while any, the linked folder, Versions, Regenerate with its model, Present; editor on the left, 35 % of the
+      width, 440 to 720 px; preview on the right: stage as wide as the pane and top-aligned, the scene's steps as
+      thumbnails, then a row of neighbouring scenes filling the rest of the height. The bar keeps one row at every
+      width: under 1000 px Versions and Regenerate show their icons only and the progress drops its cause; under
+      700 px the talk name shows its logo only and the Regenerate model and Present their icons
     states:
       at-rest: no update running, no problem; nothing but the editor and the preview shows status
-      updating: one or more scenes waiting or running; top bar item with one segment per scene,
+      updating: one or more scenes waiting or running; a progress item in the bar (a bar filling with the scenes done
+        and the count, one segment per scene from 1200 px, a failure marked by an alert icon beside the count; no
+        spinner, which would read as a second Regenerate),
         a rail in the editor gutter beside each, marks on the editor scrollbar, a chip on the stage
         of the scene on stage ("Patch in 1 s · Haiku 5.5 · ~$0.003 · ~10 s", then elapsed time)
       problem: a check failed on the scene on stage (cut off, missing word, text not in the source,
@@ -84,7 +88,7 @@ screens:
       wheel on stage: nothing, on purpose
       right/left arrow, space with the stage focused: next and previous step; past the last step,
         the next scene
-      click scene name in the scene toolbar: the scene list, filterable, Enter jumps
+      click scene name in the bar: the scene list, filterable, Enter jumps
       click Versions: the versions view of this scene
       click Regenerate: redesigns this scene with the redesign model
       click Regenerate model chevron: the regenerate menu (frame 14)

@@ -13,6 +13,11 @@ export const PREFIX = 'claude-code-';
 export const CLAUDE_CODE_MODELS = ['haiku', 'sonnet', 'opus'].map((m) => PREFIX + m);
 export const isClaudeCode = (id: string) => id.startsWith(PREFIX);
 
+/** The model each alias last ran as, from the init line `claude` writes first; an alias not yet run is absent. */
+export const resolvedModels = new Map<string, string>();
+const resolvedListeners = new Set<() => void>();
+export const onResolved = (f: () => void) => (resolvedListeners.add(f), { dispose: () => resolvedListeners.delete(f) });
+
 /** The `claude` program: the one inside the Claude Code extension first, else one on PATH; null without either. */
 export function findClaude(): string | null {
   // POWERPROMPT_CLAUDE names the program to use, or turns the source off as `none` (the end-to-end tests set it).
@@ -121,6 +126,12 @@ export async function claudeChat(bin: string, req: ChatRequest, token: vscode.Ca
       child.on('close', res);
     });
     if (token.isCancellationRequested) throw new Error('cancelled');
+    const lines = out.split('\n').map((l) => safeJson(l) as { type?: string; subtype?: string; model?: string } | null);
+    const ran = lines.find((m) => m?.type === 'system' && m.subtype === 'init' && typeof m.model === 'string')?.model;
+    if (ran && resolvedModels.get(req.model) !== ran) {
+      resolvedModels.set(req.model, ran);
+      for (const f of resolvedListeners) f();
+    }
     const result = out
       .split('\n')
       .map((l) => safeJson(l) as { type?: string; result?: string; is_error?: boolean; usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number } })

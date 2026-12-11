@@ -1,6 +1,6 @@
 // What a run costs and takes, estimated from the runs a talk has had per way and model, else from the measured seed
 // values in seed-estimates.json. A model with neither has no estimate; the UI says so rather than guessing.
-import { duration, money } from './format';
+import { duration, money, resolvedId } from './format';
 import seed from './seed-estimates.json';
 import type { Pricing } from '../host';
 
@@ -27,7 +27,8 @@ const SEED = seed.perScene as Record<'patch' | 'redesign', Record<string, Range2
 export function estimate(runs: Run[], way: 'patch' | 'redesign', model: string): Estimate | null {
   const r = runs.filter((x): x is Run & { costUsd: number } => x.way === way && x.model === model && x.costUsd != null);
   if (!r.length) {
-    const m = SEED[way][model];
+    // A Claude Code alias is priced and timed as the model it last ran as.
+    const m = SEED[way][model] ?? SEED[way][resolvedId(model)];
     return m ? { n: 0, usd: [m.usd[0], m.usd[1]], ms: [m.ms[0], m.ms[1]] } : null;
   }
   const usd = r.map((x) => x.costUsd).sort((a, b) => a - b);
@@ -42,12 +43,14 @@ export function basis(e: Estimate): string {
   return e.n ? `${e.n} ${e.n === 1 ? 'run' : 'runs'}` : 'typical';
 }
 
-/** "~$0.003 · ~10 s" for a range within 10 %, "$0.17 to $0.30 · 2.5 to 6 min" for a wide one; `times` scales to n scenes. */
+/** "~$0.003 · ~10 s" for a range within 10 %, "$0.17 to $0.30 · 2.5 to 6 min" for a wide one, the time alone on a seat; `times` scales the cost to n scenes. */
 export function estimateText(e: Estimate, times = 1, pricing: Pricing = 'metered'): string {
   const [ua, ub] = e.usd.map((v) => v * times);
   const [ma, mb] = e.ms;
-  const cost = pricing === 'included' ? 'included' : ub <= ua * 1.1 ? money((ua + ub) / 2, true) : `${money(ua)} to ${money(ub)}`;
   const time = mb <= ma * 1.1 ? `~${duration((ma + mb) / 2)}` : span(duration(ma), duration(mb));
+  // A seat has no price per run: its estimate is the time alone.
+  if (pricing === 'included') return time;
+  const cost = ub <= ua * 1.1 ? money((ua + ub) / 2, true) : `${money(ua)} to ${money(ub)}`;
   return `${cost} · ${time}`;
 }
 

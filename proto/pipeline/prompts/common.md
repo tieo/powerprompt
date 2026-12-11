@@ -17,7 +17,9 @@ Rules that always hold:
 3. A scene with N states has N steps and shows state i at step i; elements with `"state": i` enter at step i.
    Whether an earlier state's elements stay or give way follows the looks (something that "appears" joins what is
    there; states that each name their own shape replace each other). Changes between steps are morphs and motion,
-   never plain fades.
+   never plain fades. Something that stays across states while its values, labels or sizes change (bars, a chart,
+   a list, a diagram) is one set of elements that animates from the previous step's values to the new ones; never
+   a second copy that is shown in place of the first, which restarts it instead of morphing.
 4. The stage is 1280x720 px. No text may be cut off or leave the stage at any step. Size text from the letter
    counts you are given; a line of n letters at font size s px is about 0.55 * n * s px wide in a sans font.
 5. Work offline: no external URLs, fonts, images or scripts. Fonts available: system-ui, "DejaVu Sans",

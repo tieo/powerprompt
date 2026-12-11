@@ -2,6 +2,7 @@
 // writes a render, sees it rendered with the real words step by step together with a critic's verdict on the
 // pictures, fixes, and stops once the critic gives 8 or more and nothing is cut off, or after 5 renders. The render
 // tool and the script runner run in this client; the critic is a call of its own on the critic model.
+import { modelName } from '../model/format';
 import type { SceneResult, WordBox } from '@powerprompt/player';
 import { addUsage, EndpointError, NO_USAGE, type ChatAnswer, type ChatMessage, type ChatRequest, type Usage } from './endpoint';
 import { jsonOf } from './patch';
@@ -97,6 +98,7 @@ export async function redesign(o: AgentOptions): Promise<AgentRun> {
   ];
   let renders = 0;
   let turns = 0;
+  let lastAnswer = '';
   const scores: number[] = [];
   let best: { result: SceneResult; pass: boolean; overall: number } | null = null;
 
@@ -107,6 +109,16 @@ export async function redesign(o: AgentOptions): Promise<AgentRun> {
     messages.push({ role: 'assistant', content: a.message.content ?? null, ...(a.message.tool_calls?.length ? { tool_calls: a.message.tool_calls } : {}) });
     const calls = a.message.tool_calls ?? [];
     if (!calls.length) {
+      const text = typeof a.message.content === 'string' ? a.message.content : '';
+      // A tool call written as text that did not parse (a slip in the escaping of a long render) is sent back with
+      // what was wrong, so the model sends it again instead of the run ending without a design.
+      const broken = /<tool_call>([\s\S]*?)(<\/tool_call>|$)/.exec(text);
+      if (broken && turns < MAX_TURNS) {
+        lastAnswer = text;
+        messages.push({ role: 'user', content: `Your tool call was not valid JSON (${jsonError(broken[1])}). Send the call again as <tool_call>{"name": ..., "arguments": {...}}</tool_call> with valid JSON.` });
+        continue;
+      }
+      lastAnswer = text;
       // A model that answers with the render itself instead of calling the tool still delivers it.
       if (!best) {
         const r = jsonOf<SceneResult>(typeof a.message.content === 'string' ? a.message.content : null);
@@ -171,7 +183,11 @@ export async function redesign(o: AgentOptions): Promise<AgentRun> {
         content: [{ type: 'text', text: `The ${pictures.length} step picture(s) of the last render, in order.` }, ...pictures.map((url) => ({ type: 'image_url' as const, image_url: { url } }))],
       });
   }
-  if (!best) throw new EndpointError('the model gave no render');
+  if (!best) {
+    // The answer goes along as data for the log and the report; the message stays short for the screen.
+    console.warn('answered without a design', { model: o.model, turns, renders, answer: lastAnswer.slice(0, 1500) });
+    throw new EndpointError(`${modelName(o.model)} answered without a design`);
+  }
   return { result: best.result, usage, renders, turns, scores, passed: best.pass };
 }
 
@@ -198,5 +214,15 @@ async function criticise(o: AgentOptions, images: string[], count: (m: string, u
     if (o.signal.aborted) throw e;
     console.warn('critic failed', e);
     return null;
+  }
+}
+
+/** What is wrong with a tool call's JSON, in the parser's words, for the model to fix. */
+function jsonError(body: string): string {
+  try {
+    JSON.parse(body.trim());
+    return 'it has no "name"';
+  } catch (e) {
+    return (e as Error).message;
   }
 }

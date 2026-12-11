@@ -1,10 +1,10 @@
 import { memo, useState } from 'react';
-import { Button, Dialog, Heading, Input, Label, ListBox, ListBoxItem, Modal, ModalOverlay, NumberField, Popover, Select, SelectValue, Switch, TextField } from 'react-aria-components';
+import { Button, Dialog, Heading, Input, Label, ListBox, ListBoxItem, Modal, ModalOverlay, NumberField, Popover, Select, SelectValue, Switch, TextField, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 import { ChevronDown, X } from 'lucide-react';
-import { offeredModels, useApp, usePricing, type Store } from '../app/store';
+import { offeredModels, sourceOf, useApp, usePricing, type Store } from '../app/store';
 import { estimate, estimateText, talkEstimate, basis } from '../model/estimates';
 import { money, modelName } from '../model/format';
-import type { Action } from '../model/settings';
+import type { Action, Source } from '../model/settings';
 import { CheckMark } from './FirstRun';
 import { useEndpointCheck } from './endpoint';
 import { HostModelsState } from './HostModels';
@@ -37,6 +37,7 @@ function SettingsBody({ store }: { store: Store }) {
   const [check, runCheck] = useEndpointCheck(s.endpointModels.length ? { state: 'ok', models: s.endpointModels } : { state: 'idle' });
   const access = useApp(store, (x) => x.access);
   const offered = useApp(store, offeredModels);
+  const source = useApp(store, sourceOf);
   const pricing = usePricing(store);
   const models = access ? offered : check.state === 'ok' ? check.models : s.endpointModels;
   const choices = [...new Set([...models, ...Object.values(s.models).filter(Boolean)])];
@@ -44,7 +45,7 @@ function SettingsBody({ store }: { store: Store }) {
   const est = (a: Action, m: string) => {
     if (a === 'final') return talkEstimate(runs, m, scenes, pricing);
     const e = estimate(runs, a, m);
-    return e ? `${estimateText(e, 1, pricing)} · ${basis(e)}` : pricing === 'included' ? 'included' : null;
+    return e ? `${estimateText(e, 1, pricing)} · ${basis(e)}` : 'no estimate yet';
   };
   const full = Math.min(1, spend.usd / Math.max(0.0001, s.dailyLimitUsd));
   return (
@@ -57,6 +58,24 @@ function SettingsBody({ store }: { store: Store }) {
         </Button>
       </div>
       <div className="sgrid">
+        {source && (
+          <>
+            <h4>Models from</h4>
+            <div className="arow">
+              <ToggleButtonGroup
+                className="seg src"
+                selectionMode="single"
+                disallowEmptySelection
+                selectedKeys={[source]}
+                onSelectionChange={(k) => store.setSource([...k][0] as Source)}
+                aria-label="Models from"
+              >
+                <ToggleButton id="claude-code">Claude Code</ToggleButton>
+                <ToggleButton id="vscode">GitHub Copilot</ToggleButton>
+              </ToggleButtonGroup>
+            </div>
+          </>
+        )}
         <h4>Models per action</h4>
         <div className="mtable">
           {ACTIONS.map(([a, name]) => {

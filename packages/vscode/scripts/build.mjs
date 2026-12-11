@@ -2,7 +2,7 @@
 // packages/web in its vscode mode, with the player's frame as a file of its own), everything the .vsix ships.
 import { build } from 'esbuild';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -18,13 +18,16 @@ cpSync(join(root, '../../LICENSE'), join(root, 'LICENSE'));
 
 rmSync(join(root, 'dist'), { recursive: true, force: true });
 mkdirSync(join(root, 'dist'));
-await build({
-  entryPoints: [join(root, 'src/extension.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'cjs',
-  target: 'node20',
-  external: ['vscode'],
-  outfile: join(root, 'dist/extension.js'),
-  sourcemap: true,
-});
+for (const name of ['extension', 'core'])
+  await build({
+    entryPoints: [join(root, `src/${name}.ts`)],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    target: 'node20',
+    external: ['vscode'],
+    outfile: join(root, `dist/${name}.js`),
+    sourcemap: true,
+  });
+// Written last: a running extension installed from this checkout loads the new build once it changes.
+writeFileSync(join(root, '.build-id'), `${Date.now()}\n`);

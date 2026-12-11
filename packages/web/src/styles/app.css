@@ -278,6 +278,9 @@ button { font: inherit; color: inherit; }
 .sel { height: 32px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px; border-radius: 7px; border: 0; background: var(--well); color: var(--text); cursor: pointer; font-size: 13px; }
 .sel[data-pressed], .sel[aria-expanded="true"] { box-shadow: 0 0 0 2px var(--acc); }
 .dd { background: var(--raise); border-radius: 10px; box-shadow: var(--shadow); padding: 6px; outline: none; min-width: 320px; }
+/* A long model list scrolls inside the room the popover is given instead of running off the window. */
+.dd { overflow-y: auto; overscroll-behavior: contain; }
+.seg.src { margin: 0; width: 300px; flex: none; }
 .mlist { outline: none; }
 .mlist .opt { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; outline: none; }
 .mlist .opt[data-focused], .mlist .opt[data-hovered] { background: var(--hover); }
@@ -738,3 +741,9 @@ input.inp:focus { outline: none; border-color: var(--acc); }
 .fed { display: flex; gap: 6px; flex-wrap: wrap; }
 .fedc { font-size: 11.5px; padding: 1px 7px; border-radius: 9px; color: var(--faint); box-shadow: inset 0 0 0 1px var(--line2); }
 .fedc.on { color: var(--text); background: var(--acc-soft); box-shadow: none; }
+
+/* The count of scenes a press designs, beside its label. */
+.top .btn .n { font-weight: 600; font-variant-numeric: tabular-nums; background: var(--acc-soft); color: var(--acc); border-radius: 4px; padding: 0 5px; line-height: 18px; font-size: 12px; }
+/* The scene on stage among its neighbours. */
+.rail .tile.on .stg { outline: 2px solid var(--acc); outline-offset: 2px; }
+.rail .tile.on .tn { color: var(--acc); }

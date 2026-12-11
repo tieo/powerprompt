@@ -50,7 +50,6 @@ export function previewLayout(width: number, height: number, steps: number, othe
 /** The neighbouring scenes around the one on stage, centred on it where the talk allows. */
 export function neighbours(order: string[], current: string, count: number): string[] {
   const k = order.indexOf(current);
-  const others = order.filter((s) => s !== current);
-  const a = Math.max(0, Math.min(others.length - count, k - Math.floor(count / 2)));
-  return others.slice(a, a + count);
+  const a = Math.max(0, Math.min(order.length - count, k - Math.floor(count / 2)));
+  return order.slice(a, a + count);
 }

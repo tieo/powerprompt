@@ -94,8 +94,9 @@ describe('layout', () => {
   });
   it('centres the neighbours on the current scene', () => {
     const o = ['a', 'b', 'c', 'd', 'e', 'f'];
-    expect(neighbours(o, 'd', 2)).toEqual(['c', 'e']);
-    expect(neighbours(o, 'a', 3)).toEqual(['b', 'c', 'd']);
-    expect(neighbours(o, 'f', 3)).toEqual(['c', 'd', 'e']);
+    // The scene on stage keeps its place among them, so tiles never shift when another one is opened.
+    expect(neighbours(o, 'd', 2)).toEqual(['c', 'd']);
+    expect(neighbours(o, 'a', 3)).toEqual(['a', 'b', 'c']);
+    expect(neighbours(o, 'f', 3)).toEqual(['d', 'e', 'f']);
   });
 });

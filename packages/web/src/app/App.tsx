@@ -134,6 +134,23 @@ export function App({ store, talks, host }: { store: Store; talks: Talks | null;
     else document.documentElement.dataset.theme = theme;
   }, [theme]);
 
+  // A popover closes when the page loses focus, as a native menu does: an open one keeps focus inside itself and
+  // would pull it back from the rest of the host window (VS Code's other panels). Escape closes the innermost one
+  // through its own handler, so controlled and uncontrolled popovers close alike.
+  useEffect(() => {
+    const onBlur = () => {
+      for (let i = 0; i < 4 && document.querySelector('[data-placement]'); i++) {
+        const at = document.activeElement instanceof HTMLElement ? document.activeElement : document.body;
+        at.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        at.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape', bubbles: true, cancelable: true }));
+      }
+      store.close();
+      store.openDetails(null);
+    };
+    addEventListener('blur', onBlur);
+    return () => removeEventListener('blur', onBlur);
+  }, [store]);
+
   // Shortcuts of the menu, anywhere; keys the editor or an open dialog took for themselves come in prevented.
   const acts = useRef(actions);
   acts.current = actions;

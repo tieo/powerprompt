@@ -40,7 +40,7 @@ function RegenerateBody({ store }: { store: Store }) {
   const offered = useApp(store, offeredModels);
   const est = (w: Way, m: string, n = 1) => {
     const e = estimate(runs, w, m);
-    return e ? `${estimateText(e, n, pricing)} · ${basis(e)}` : pricing === 'included' ? 'included' : null;
+    return e ? `${estimateText(e, n, pricing)} · ${basis(e)}` : 'no estimate yet';
   };
   const models = [...new Set([...offered, settings.models.patch, settings.models.redesign, settings.models.final].filter(Boolean))];
   const run = () => {

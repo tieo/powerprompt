@@ -49,9 +49,9 @@ describe('models a seat pays for', () => {
     await expect(run(seat(['claude-haiku-4.5'], patch, 'Request blocked by content policy (Blocked)'))).rejects.toThrow('Request blocked by content policy (Blocked)');
   });
 
-  it('every estimate and cost shows "included"', () => {
+  it('an estimate on a seat is its time alone, and a cost shows "included"', () => {
     const e = { n: 3, usd: [0, 0] as [number, number], ms: [9000, 11000] as [number, number] };
-    expect(estimateText(e, 1, 'included')).toBe('included · 9 to 11 s');
+    expect(estimateText(e, 1, 'included')).toBe('9 to 11 s');
     expect(talkEstimate([], 'claude-opus-4.1', 12, 'included')).toBe('included');
     expect(costText(0.3, 'included')).toBe('included');
     expect(costText(null, 'metered')).toBe('cost unknown');

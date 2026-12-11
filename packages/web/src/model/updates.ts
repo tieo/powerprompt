@@ -28,12 +28,18 @@ export interface Policy {
   /** The model for patches, and for redesigns asked for by hand. */
   model: string;
   redesignModel: string;
+  /** Whether a scene has a design to patch; one without gets its first design as a redesign. Absent: every scene has. */
+  designed?: (id: string) => boolean;
 }
+
+/** A patch of a scene without a design is its first design: a redesign on the redesign model. */
+const wayFor = (id: string, way: Way, model: string, p: Policy): { way: Way; model: string } =>
+  way === 'patch' && p.designed?.(id) === false ? { way: 'redesign', model: p.redesignModel } : { way, model };
 
 export type UpdateEvent =
   | { type: 'edited'; stale: string[]; cause: string; now: number; why?: Record<string, string> }
   | { type: 'tick'; now: number }
-  | { type: 'update-now'; ids: string[]; now: number; way?: Way; model?: string }
+  | { type: 'update-now'; ids: string[]; now: number; way?: Way; model?: string; resume?: boolean }
   | { type: 'cancel'; id: string }
   | { type: 'finished'; id: string; now: number }
   | { type: 'failed'; id: string; message: string; now: number }
@@ -72,8 +78,9 @@ export function step(s: Updates, e: UpdateEvent, p: Policy): Step {
       if (!canRun(p)) return { state: s, start, abort };
       for (const [id, u] of Object.entries(scenes))
         if (u.phase === 'stale' && u.due != null && u.due <= e.now) {
-          scenes[id] = { phase: 'running', way: 'patch', model: p.model, startedAt: e.now, restarted: u.restarted };
-          start.push({ id, way: 'patch', model: p.model });
+          const w = wayFor(id, 'patch', p.model, p);
+          scenes[id] = { phase: 'running', ...w, startedAt: e.now, restarted: u.restarted };
+          start.push({ id, ...w });
         }
       return { state: start.length ? { ...s, scenes } : s, start, abort };
     }
@@ -84,9 +91,11 @@ export function step(s: Updates, e: UpdateEvent, p: Policy): Step {
       for (const id of e.ids) {
         const u = scenes[id];
         // A patch runs on what is out of date or failed; a redesign on any scene not already running.
-        if (u?.phase === 'running' || (way === 'patch' && (!u || u.phase === 'done'))) continue;
-        scenes[id] = { phase: 'running', way, model, startedAt: e.now };
-        start.push({ id, way, model });
+        // A resumed run (one a closed preview had going) runs again whatever the scene's state now.
+        if (u?.phase === 'running' || (!e.resume && way === 'patch' && (!u || u.phase === 'done'))) continue;
+        const w = wayFor(id, way, model, p);
+        scenes[id] = { phase: 'running', ...w, startedAt: e.now };
+        start.push({ id, ...w });
       }
       if (!s.cause && start.length) return { state: { scenes, cause: way === 'patch' ? 'Update' : 'Redesign' }, start, abort };
       return { state: { ...s, scenes }, start, abort };

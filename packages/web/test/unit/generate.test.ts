@@ -154,6 +154,25 @@ describe('the generator', () => {
     expect(out.costUsd).toBeCloseTo((3 * 1000 * 2 + 3 * 200 * 10 + 2 * (2000 * 4 + 100 * 20)) / 1e6, 9);
   });
 
+  it('sends a tool call written as broken JSON back to the model, which sends it again, instead of ending without a design', async () => {
+    let turn = 0;
+    handler = (q, b, res) => {
+      if (q.url === '/v1/models') return json(res, 200, MODELS);
+      const body = JSON.parse(b);
+      if (body.model === 'claude-opus-5-5') return json(res, 200, answer(JSON.stringify(verdict)));
+      turn++;
+      if (turn === 1) return json(res, 200, answer('<tool_call>{"name": "render", "arguments": {"render": {"html": "<div class="x"></div>"}}}</tool_call>'));
+      const render = { steps: 2, html: '<div data-pp="gps/t1"></div>', css: '#gps{}' };
+      if (turn === 2) return json(res, 200, answer('again', { tool_calls: [{ id: 'c2', type: 'function', function: { name: 'render', arguments: JSON.stringify({ render }) } }] }));
+      return json(res, 200, answer('done'));
+    };
+    const out = await gen().run({ scene: 'gps', way: 'redesign', model: 'claude-sonnet-5-5', doc, source, critic: 'claude-opus-5-5' }, never);
+    expect(out.result.css).toBe('#gps{}');
+    const told = calls.filter((c) => c.body?.model === 'claude-sonnet-5-5')[1].body.messages.at(-1);
+    expect(told.role).toBe('user');
+    expect(told.content).toMatch(/not valid JSON/);
+  });
+
   it('stops a redesign cancelled mid-run without another call', async () => {
     const ac = new AbortController();
     let n = 0;

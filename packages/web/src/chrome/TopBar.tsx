@@ -1,6 +1,6 @@
 import { forwardRef, useRef, useState } from 'react';
 import { Button, Dialog, ListBox, ListBoxItem, Popover, Select, SelectValue } from 'react-aria-components';
-import { ChevronDown, Coins, Play, RefreshCw } from 'lucide-react';
+import { ChevronDown, Coins, Play, RefreshCw, Sparkles } from 'lucide-react';
 import { offeredModels, useApp, useCanRun, usePricing, type Store } from '../app/store';
 import { costText, estimate, estimateText } from '../model/estimates';
 import { modelName, money } from '../model/format';
@@ -31,6 +31,7 @@ export const TopBar = forwardRef<HTMLButtonElement, { store: Store; talks?: Talk
       </Tip>
       <div className="spacer" />
       <Activity store={store} />
+      <FirstDesigns store={store} />
       <Limit store={store} />
       <FolderLink store={store} talks={talks} />
       {present && (
@@ -44,6 +45,32 @@ export const TopBar = forwardRef<HTMLButtonElement, { store: Store; talks?: Talk
     </div>
   );
 });
+
+/**
+ * The scenes that have no design and no run coming: one press designs them all on the redesign model. Their count and
+ * time show before anything runs, since each is a model run of its own.
+ */
+export function FirstDesigns({ store }: { store: Store }) {
+  const scenes = useApp(store, (s) => s.good.scenes);
+  const results = useApp(store, (s) => s.results);
+  const updates = useApp(store, (s) => s.updates.scenes);
+  const model = useApp(store, (s) => s.settings.models.redesign);
+  const runs = useApp(store, (s) => s.runs);
+  const pricing = usePricing(store);
+  const canRun = useCanRun(store);
+  const ids = scenes.filter((s) => !results[s.id]?.html && !updates[s.id]).map((s) => s.id);
+  if (!ids.length || !model) return null;
+  const e = estimate(runs, 'redesign', model);
+  return (
+    <Tip text={`Generates the slides of ${ids.length === 1 ? 'the 1 scene' : `the ${ids.length} scenes`} that only show their text so far · ${modelName(model)}${e ? ` · all at once, ${estimateText(e, ids.length, pricing)}` : ''}`}>
+      <Button className="btn" isDisabled={!canRun} onPress={() => store.updateNow(ids, 'redesign', model)} data-testid="first-designs">
+        <Sparkles size={14} aria-hidden />
+        <span className="lbl">Generate</span>
+        <b className="n">{ids.length}</b>
+      </Button>
+    </Tip>
+  );
+}
 
 /** One segment per scene of the current update round. */
 export function Activity({ store }: { store: Store }) {
@@ -135,7 +162,7 @@ function Waiting({ store, ids }: { store: Store; ids: string[] }) {
   const offered = useApp(store, offeredModels);
   const [model, setModel] = useState(settings.models.patch);
   const e = estimate(runs, 'patch', model);
-  const per = e ? estimateText(e, 1, pricing) : pricing === 'included' ? 'included' : null;
+  const per = e ? estimateText(e, 1, pricing) : null;
   const total = pricing === 'included' ? 'included' : e ? costText(((e.usd[0] + e.usd[1]) / 2) * ids.length, pricing, true) : null;
   const models = [...new Set([...offered, settings.models.patch].filter(Boolean))];
   const full = Math.min(1, spend.usd / Math.max(0.0001, settings.dailyLimitUsd));

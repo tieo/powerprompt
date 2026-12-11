@@ -165,13 +165,15 @@ export function useNow(on: boolean) {
   return now;
 }
 
-/** What a run costs and takes; a seat's run costs "included" even before its time is known. */
+/** What a run costs and takes; null before any run or measured value says. */
 function useEstimate(store: Store, way: 'patch' | 'redesign', model: string): { text: string; ms: number | null } | null {
   const runs = useApp(store, (s) => s.runs);
   const pricing = useApp(store, pricingOf);
   const e = estimate(runs, way, model);
-  if (e) return { text: estimateText(e, 1, pricing), ms: (e.ms[0] + e.ms[1]) / 2 };
-  return pricing === 'included' ? { text: 'included', ms: null } : null;
+  if (!e) return null;
+  // `text` is "cost · time", the cost empty on a seat, which has no price per run.
+  const t = estimateText(e, 1, pricing);
+  return { text: pricing === 'included' ? ` · ${t}` : t, ms: (e.ms[0] + e.ms[1]) / 2 };
 }
 
 function Progress({ update, store }: { update: Extract<SceneUpdate, { phase: 'running' }>; store: Store }) {
@@ -198,7 +200,10 @@ export function UpdateChip({ store, scene, update, missing }: { store: Store; sc
   const open = useApp(store, (s) => s.details === scene);
   const model = useApp(store, (s) => s.settings.models.patch);
   const runModel = update?.phase === 'running' ? update.model : model;
-  const est = useEstimate(store, 'patch', runModel);
+  const way = update?.phase === 'running' ? update.way : 'patch';
+  const est = useEstimate(store, way, runModel);
+  // A seat has no price per run, so a run shows its time and nothing about money.
+  const cost = est?.text.split(' · ')[0] || null;
   const now = useNow(update?.phase === 'running' || (update?.phase === 'stale' && update.due != null));
   const name = runModel ? modelName(runModel) : '';
   let body: React.ReactNode;
@@ -209,17 +214,17 @@ export function UpdateChip({ store, scene, update, missing }: { store: Store; sc
       <>
         <Ring f={1 - left / 2000} />
         Patch in {Math.ceil(left / 1000)} s<span className="sep" />
-        <span className="est">{[name, est?.text].filter(Boolean).join(' · ')}</span>
+        <span className="est">{[name, cost, est?.ms ? est.text.split(' · ')[1] : null].filter(Boolean).join(' · ')}</span>
       </>
     );
   } else if (update?.phase === 'running') {
     body = (
       <>
         <LoaderCircle size={12} className="spin acc" aria-hidden />
-        Patch
+        {way === 'redesign' ? 'Redesign' : 'Patch'}
         <span className="est">{duration(now - update.startedAt)}{est?.ms ? ` of ${est.text.split(' · ')[1]}` : ''}</span>
         <span className="sep" />
-        <span className="est">{[name, est?.text.split(' · ')[0]].filter(Boolean).join(' · ')}</span>
+        <span className="est">{[name, cost].filter(Boolean).join(' · ')}</span>
         {update.restarted && (
           <>
             <span className="sep" />
@@ -238,15 +243,13 @@ export function UpdateChip({ store, scene, update, missing }: { store: Store; sc
   } else if (update?.phase === 'stale') {
     body = (
       <>
-        <CircleDashed size={12} aria-hidden />
-        Out of date
+        <CircleDashed size={12} aria-label="Out of date" />
       </>
     );
   } else if (missing) {
     body = (
       <>
-        <CircleDashed size={12} aria-hidden />
-        No design yet
+        <CircleDashed size={12} aria-label="No design yet" />
       </>
     );
   } else return null;
@@ -279,7 +282,7 @@ function UpdateDetails({ store, scene, update, model, est }: { store: Store; sce
     <div className="det">
       <dl>
         <dt>Way</dt>
-        <dd>Patch</dd>
+        <dd>{update?.phase === 'running' && update.way === 'redesign' ? 'Redesign' : 'Patch'}</dd>
         <dt>Model</dt>
         <dd>{model ? modelName(model) : 'none set'}</dd>
         <dt>Estimate</dt>

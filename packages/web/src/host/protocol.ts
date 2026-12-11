@@ -48,6 +48,13 @@ export type FromWebview =
   | { type: 'edit'; source: string }
   /** Text in the script's Text / UI switch: the talk reopens in VS Code's text editor with the preview beside it. */
   | { type: 'edit-as-text' }
+  /** A model run starting, with its cause, for the extension's log. */
+  | { type: 'run'; scene: string; way: 'patch' | 'redesign'; model: string; why?: string }
+  | { type: 'run-end'; scene: string; ms: number; model: string; error?: string }
+  /** A console error or warning of the preview. */
+  | { type: 'console'; level: 'error' | 'warn'; message: string }
+  /** The preview's state in brief, as JSON, whenever it changed. */
+  | { type: 'state'; json: string }
   | { type: 'store'; files: TalkFiles }
   | { type: 'setting'; key: string; value: string }
   | { type: 'models-refresh' }

@@ -53,6 +53,68 @@ async function start() {
   store.checker = checkScene;
   store.scheduleChecks([]);
   store.editAsText = () => bridge.post({ type: 'edit-as-text' });
+  store.onRun = (scene, way, model, why) => bridge.post({ type: 'run', scene, way, model, why });
+  store.onRunEnd = (scene, end) => bridge.post({ type: 'run-end', scene, ...end });
+  // Console errors and warnings of the preview reach the extension's log, where a session can read them.
+  for (const level of ['error', 'warn'] as const) {
+    const orig = console[level].bind(console);
+    console[level] = (...args: unknown[]) => {
+      orig(...args);
+      const message = args.map((a) => (a instanceof Error ? `${a.message}\n${a.stack ?? ''}` : typeof a === 'string' ? a : safeString(a))).join(' ');
+      bridge.post({ type: 'console', level, message: message.slice(0, 4000) });
+    };
+  }
+  // The runs going are kept in VS Code's storage as they change, so a preview that closes mid-run (a reload, a
+  // reconnect) starts them again once its models are listed.
+  const inflightKey = `inflight:${init.name}`;
+  const storage = bridge.storage(init.settings);
+  const pending = (() => {
+    try {
+      return JSON.parse(init.settings[inflightKey] ?? '[]') as { id: string; way: 'patch' | 'redesign'; model: string }[];
+    } catch (e) {
+      console.warn('the runs kept from the last preview are unreadable', e);
+      return [];
+    }
+  })();
+  let resumed = !pending.length;
+  let lastInflight = init.settings[inflightKey] ?? '[]';
+  store.subscribe(() => {
+    const s = store.get();
+    if (!resumed && s.access?.state === 'ready') {
+      resumed = true;
+      store.resume(pending);
+    }
+    if (!resumed) return;
+    const now = JSON.stringify(Object.entries(s.updates.scenes).flatMap(([id, u]) => (u.phase === 'running' ? [{ id, way: u.way, model: u.model }] : [])));
+    if (now !== lastInflight) storage.setItem(inflightKey, (lastInflight = now));
+  });
+  // Main-thread stalls of the preview over the last 10 s, for the state file: how laggy the preview is right now.
+  const stalls: { at: number; ms: number }[] = [];
+  try {
+    new PerformanceObserver((l) => {
+      for (const e of l.getEntries()) stalls.push({ at: e.startTime, ms: Math.round(e.duration) });
+      while (stalls.length > 200) stalls.shift();
+    }).observe({ type: 'longtask', buffered: true });
+  } catch (e) {
+    console.warn('long tasks are not observable here', e);
+  }
+  setInterval(() => {
+    const now = performance.now();
+    const recent = stalls.filter((s) => now - s.at < 10_000);
+    const perf = { stalledMsLast10s: recent.reduce((a, s) => a + s.ms, 0), longestMs: Math.max(0, ...recent.map((s) => s.ms)), frames: document.querySelectorAll('iframe').length };
+    bridge.post({ type: 'console', level: 'warn', message: `perf ${JSON.stringify(perf)}` });
+  }, 10_000);
+  // What the preview holds, written by the extension to a file a session reads to see what it sees.
+  let lastState = '';
+  let stateTimer: ReturnType<typeof setTimeout> | null = null;
+  store.subscribe(() => {
+    if (stateTimer) return;
+    stateTimer = setTimeout(() => {
+      stateTimer = null;
+      const text = JSON.stringify(introspect(store.get()), null, 1);
+      if (text !== lastState) bridge.post({ type: 'state', json: (lastState = text) });
+    }, 500);
+  });
   // The script beside the preview where the talk was opened to edit; the preview alone beside VS Code's text editor.
   const host: AppHost = { side: init.layout === 'script' ? undefined : null, keys: ['save', 'undo', 'redo'], rename: false, theme: false };
   store.generator = createGenerator({
@@ -102,3 +164,33 @@ async function start() {
 }
 
 start().catch(failed);
+
+const safeString = (a: unknown) => {
+  try {
+    return JSON.stringify(a);
+  } catch {
+    return String(a);
+  }
+};
+
+/** The preview's state in brief: scenes with their update and design, problems, models and the settings that steer runs. */
+function introspect(s: ReturnType<Store['get']>) {
+  return {
+    at: new Date().toISOString(),
+    screen: s.screen,
+    overlay: s.overlay,
+    spot: s.spot,
+    errors: s.errors,
+    cause: s.updates.cause,
+    scenes: s.good.scenes.map((sc) => ({
+      id: sc.id,
+      chapter: sc.chapter,
+      designed: !!s.results[sc.id]?.html,
+      versions: s.versions[sc.id]?.length ?? 0,
+      update: s.updates.scenes[sc.id] ?? null,
+      problems: s.problems.filter((p) => p.scene === sc.id).map((p) => ({ kind: p.kind, id: p.id })),
+    })),
+    models: { access: s.access, chosen: s.settings.models, source: s.settings.source, auto: s.settings.auto },
+    runs: s.runs.filter((r) => r.way !== 'swap').slice(-20),
+  };
+}

@@ -15,6 +15,22 @@ describe('updates', () => {
     expect(r.state.scenes.a.phase).toBe('running');
   });
 
+  it('gives a scene without a design its first design with the redesign model, never a patch', () => {
+    const p: Policy = { ...on, designed: (id) => id !== 'new' };
+    const s = step(idle, { type: 'edited', stale: ['old', 'new'], cause: 'Chapter 1 look', now: 0 }, p).state;
+    expect(step(s, { type: 'tick', now: 2000 }, p).start).toEqual([
+      { id: 'old', way: 'patch', model: 'm' },
+      { id: 'new', way: 'redesign', model: 'r' },
+    ]);
+    // Update now on such a scene designs it too.
+    expect(step(s, { type: 'update-now', ids: ['new'], now: 0, way: 'patch' }, p).start).toEqual([{ id: 'new', way: 'redesign', model: 'r' }]);
+  });
+
+  it('runs a resumed patch again on a scene with nothing pending, which a plain patch skips', () => {
+    expect(step(idle, { type: 'update-now', ids: ['a'], now: 0, way: 'patch' }, on).start).toEqual([]);
+    expect(step(idle, { type: 'update-now', ids: ['a'], now: 0, way: 'patch', resume: true }, on).start).toEqual([{ id: 'a', way: 'patch', model: 'm' }]);
+  });
+
   it('cancels a running scene typed in again and restarts it later', () => {
     let s = step(idle, { type: 'edited', stale: ['a'], cause: 'look', now: 0 }, on).state;
     s = step(s, { type: 'tick', now: 2000 }, on).state;

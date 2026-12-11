@@ -26,6 +26,20 @@ describe('fill', () => {
     expect(n).toBeGreaterThan(300);
     expect(bad).toEqual([]);
   });
+  it('keeps the words a step leaves unchanged, so their animations run on instead of starting over', () => {
+    const node = document.createElement('div');
+    const w = (plain: string) => ({ plain, inline: [{ t: 'text', v: plain }] }) as never;
+    fill(node, { kind: 'text', words: w('Der Kran hebt …') });
+    const before = Array.from(node.querySelectorAll('.pp-w'));
+    fill(node, { kind: 'text', words: w('Der Kran hebt die …') });
+    const after = Array.from(node.querySelectorAll('.pp-w'));
+    expect(after.map((e) => e.textContent)).toEqual(['Der', 'Kran', 'hebt', 'die', '…']);
+    expect(after.slice(0, 3)).toEqual(before.slice(0, 3));
+    expect(after.slice(0, 3).every((e, i) => e === before[i])).toBe(true);
+    expect(after[3]).not.toBe(before[3]);
+    expect(shownLines(node)).toEqual(['Der Kran hebt die …']);
+    expect(node.style.getPropertyValue('--n')).toBe('15');
+  });
   it('wraps marks inside words', () => {
     const node = document.createElement('div');
     fill(node, { kind: 'text', words: { plain: 'a bc', inline: [{ t: 'text', v: 'a ' }, { t: 'strong', c: [{ t: 'text', v: 'bc' }] }] } });

@@ -3,43 +3,39 @@ import type { Problem } from '../fixtures/states';
 import type { SceneUpdate } from '../model/updates';
 import { CircleDashed, CircleX, LoaderCircle, TriangleAlert } from '../ui/icons';
 
-/** A scene's status on its tile or card, shown only when there is something to know. */
+/** A scene's status on its tile or card as an icon, shown only when there is something to know; the words are its label for assistive tech. */
 export function Badge({ update, problems, long }: { update?: SceneUpdate; problems: Problem[]; long?: boolean }) {
   if (update?.phase === 'running')
     return (
-      <span className="cst work">
+      <span className="cst work" role="img" aria-label={update.way === 'patch' ? 'Patching' : 'Redesigning'}>
         <LoaderCircle size={12} className="spin" aria-hidden />
-        <span className="t">{update.way === 'patch' ? 'Patch' : 'Redesign'}</span>
       </span>
     );
   if (update?.phase === 'failed') {
-    const code = update.message.match(/^\d{3}/)?.[0];
     return (
-      <span className="cst err">
+      <span className="cst err" role="img" aria-label={update.message}>
         <CircleX size={12} aria-hidden />
-        <span className="t">{long ? short(update.message) : code ?? 'Failed'}</span>
+        {long && <span className="t">{short(update.message)}</span>}
       </span>
     );
   }
   if (update?.phase === 'stale')
     return (
-      <span className="cst stale">
+      <span className="cst stale" role="img" aria-label="Out of date">
         <CircleDashed size={12} aria-hidden />
-        <span className="t">Out of date</span>
       </span>
     );
   if (problems.length)
     return (
-      <span className="cst prob">
+      <span className="cst prob" role="img" aria-label={problems.length === 1 ? '1 problem' : `${problems.length} problems`}>
         <TriangleAlert size={12} aria-hidden />
-        <span className="t">{problems.length === 1 ? '1 problem' : `${problems.length} problems`}</span>
+        <span className="t">{problems.length}</span>
       </span>
     );
   if (update?.phase === 'done')
     return (
-      <span className="cst done">
+      <span className="cst done" role="img" aria-label="Updated">
         <Check size={12} aria-hidden />
-        <span className="t">Updated</span>
       </span>
     );
   return null;

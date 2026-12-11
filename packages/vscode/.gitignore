@@ -3,3 +3,4 @@ media
 *.vsix
 .test
 LICENSE
+.build-id

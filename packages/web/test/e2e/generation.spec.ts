@@ -109,3 +109,25 @@ test('compare: one scene on two models, one after the other, each kept as a vers
   expect(vs.slice(-2).map((v: { model: string }) => v.model)).toEqual(['claude-haiku-5-5', 'claude-opus-5-5']);
   expect((await state(page)).updates.scenes.truetime.phase).toBe('done');
 });
+
+test('an open popover closes when the page loses focus, so focus can go to the rest of the host window', async ({ page }) => {
+  await open(page, { fixture: 'working', generator: 'fake' });
+  await page.getByRole('button', { name: 'Regenerate with a choice of scope, way and model' }).click();
+  const menu = page.getByRole('dialog', { name: 'Regenerate' });
+  await expect(menu).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect(menu).toBeHidden();
+  expect((await state(page)).overlay).toBe(null);
+});
+
+test('scenes without a design show their count in the top bar, and one press designs them all', async ({ page }) => {
+  await open(page, { fixture: '', generator: 'fake', ms: '60000' });
+  const s = await state(page);
+  const without = s.good.scenes.filter((sc: any) => !s.results[sc.id]?.html).length;
+  const btn = page.getByTestId('first-designs');
+  if (!without) return expect(btn).toHaveCount(0);
+  await expect(btn).toContainText(String(without));
+  await btn.click();
+  await expect.poll(async () => Object.values((await state(page)).updates.scenes).filter((u: any) => u.phase === 'running' && u.way === 'redesign').length).toBe(without);
+  await expect(btn).toHaveCount(0);
+});

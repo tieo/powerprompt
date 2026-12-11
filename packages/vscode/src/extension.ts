@@ -1,58 +1,54 @@
-// powerprompt in VS Code: the preview of a .typ talk as a custom editor beside VS Code's text editor (Open Preview to
-// the Side, or Reopen Editor With…), generating through the models VS Code offers. It runs where the workspace is,
-// a Remote SSH host included, or locally.
+// Loads the extension's core (core.ts, built to dist/core.js). Installed from a source checkout (its folder in the
+// extensions directory links to packages/vscode), each build loads the new core in place: the build writes
+// .build-id last, the core's registrations are disposed, the rebuilt core starts, and the open previews reopen on it.
+// Restarting VS Code's extension host instead would also restart every other extension in the window.
+import { realpathSync, watch } from 'node:fs';
+import { join } from 'node:path';
 import * as vscode from 'vscode';
-import { Models, chat } from './lm';
-import { PreviewProvider, SCRIPT_TYPE, VIEW_TYPE } from './preview';
+
+const TYPES = ['powerprompt.preview', 'powerprompt.script'];
+type Core = { start(context: vscode.ExtensionContext, subs: vscode.Disposable[]): unknown; runsInProgress?: () => number };
 
 export function activate(context: vscode.ExtensionContext) {
-  const log = vscode.window.createOutputChannel('powerprompt', { log: true });
-  const models = new Models();
-  const provider = new PreviewProvider(context, models, log);
-  const script = new PreviewProvider(context, models, log, 'script');
-  const target = (uri?: vscode.Uri) => uri ?? vscode.window.activeTextEditor?.document.uri ?? activeCustomUri();
-  context.subscriptions.push(
-    log,
-    models,
-    vscode.window.registerCustomEditorProvider(VIEW_TYPE, provider, { webviewOptions: { retainContextWhenHidden: true } }),
-    vscode.window.registerCustomEditorProvider(SCRIPT_TYPE, script, { webviewOptions: { retainContextWhenHidden: true } }),
-    // UI: the talk in the script beside its preview, in the column it is in.
-    vscode.commands.registerCommand('powerprompt.editAsUi', async (uri?: vscode.Uri) => {
-      const t = target(uri);
-      if (!t) return void vscode.window.showWarningMessage('Open a .typ talk first.');
-      const col = vscode.window.activeTextEditor?.viewColumn ?? vscode.ViewColumn.Active;
-      // The preview beside it shows the same as the script's own right side, so it closes.
-      const side = provider.panels.get(t.toString());
-      side?.dispose();
-      await vscode.commands.executeCommand('vscode.openWith', t, SCRIPT_TYPE, { viewColumn: col });
-    }),
-    // Text: VS Code's own text editor on the talk, with the preview beside it.
-    vscode.commands.registerCommand('powerprompt.editAsText', async (uri?: vscode.Uri) => {
-      const t = target(uri);
-      if (!t) return;
-      const panel = script.panels.get(t.toString());
-      const col = panel?.viewColumn ?? vscode.ViewColumn.Active;
-      await vscode.commands.executeCommand('vscode.openWith', t, 'default', { viewColumn: col });
-      panel?.dispose();
-      await vscode.commands.executeCommand('vscode.openWith', t, VIEW_TYPE, { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true });
-    }),
-    vscode.commands.registerCommand('powerprompt.openPreview', async (uri?: vscode.Uri) => {
-      const target = uri ?? vscode.window.activeTextEditor?.document.uri;
-      if (!target) return void vscode.window.showWarningMessage('Open a .typ talk first.');
-      const open = provider.panels.get(target.toString());
-      if (open) return open.reveal(open.viewColumn, true);
-      await vscode.commands.executeCommand('vscode.openWith', target, VIEW_TYPE, { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true });
-    }),
-  );
-  void models.refresh();
-  // What the end-to-end tests read; nothing else uses it.
-  return { provider, script, models, chat };
+  const file = join(context.extensionPath, 'dist', 'core.js');
+  let subs: vscode.Disposable[] = [];
+  let core: Core | null = null;
+  const load = () => {
+    delete require.cache[require.resolve(file)];
+    core = require(file) as Core;
+    return core.start(context, subs);
+  };
+  const api = load();
+  context.subscriptions.push({ dispose: () => subs.splice(0).forEach((d) => d.dispose()) });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  if (realpathSync(context.extensionPath) !== context.extensionPath) {
+    const w = watch(context.extensionPath, (_, name) => {
+      if (name !== '.build-id') return;
+      clearTimeout(timer);
+      timer = setTimeout(() => void reload(), 300);
+    });
+    context.subscriptions.push({ dispose: () => w.close() });
+  }
+  async function reload() {
+    // Reopening a preview cancels its runs, so a new build waits until none is going.
+    if ((core?.runsInProgress?.() ?? 0) > 0) {
+      timer = setTimeout(() => void reload(), 5000);
+      return;
+    }
+    const open = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && TYPES.includes(t.input.viewType));
+    const again = open.map((t) => ({ uri: (t.input as vscode.TabInputCustom).uri, type: (t.input as vscode.TabInputCustom).viewType, column: t.group.viewColumn }));
+    await vscode.window.tabGroups.close(open, true);
+    subs.splice(0).forEach((d) => d.dispose());
+    try {
+      load();
+    } catch (e) {
+      void vscode.window.showErrorMessage(`powerprompt: the rebuilt extension did not start: ${e instanceof Error ? e.message : String(e)}`);
+      return;
+    }
+    for (const a of again) await vscode.commands.executeCommand('vscode.openWith', a.uri, a.type, { viewColumn: a.column, preserveFocus: true });
+  }
+  // What the end-to-end tests read, from the core that started first.
+  return api;
 }
 
 export function deactivate() {}
-
-/** The talk of the custom editor in front, where no text editor is active. */
-function activeCustomUri(): vscode.Uri | undefined {
-  const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
-  return input instanceof vscode.TabInputCustom ? input.uri : undefined;
-}

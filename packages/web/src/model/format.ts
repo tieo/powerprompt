@@ -2,11 +2,16 @@
 
 const KNOWN: Record<string, string> = { gpt: 'GPT', claude: '' };
 
+/** The model each alias id last ran as, as the host reported it (`claude-code-sonnet` → `claude-sonnet-5-5`). */
+let resolved: Record<string, string> = {};
+export const setResolvedModels = (m: Record<string, string> | undefined) => void (resolved = m ?? {});
+export const resolvedId = (id: string) => resolved[id] ?? id;
+
 /** `claude-haiku-5-5` as Haiku 5.5, `gpt-5.5` as GPT-5.5, `gemini-3-pro` as Gemini 3 Pro; other ids stay as they are. */
 export function modelName(id: string): string {
-  // Claude Code's models run on the user's Claude sign-in: `claude-code-sonnet` as Sonnet (Claude Code).
+  // A Claude Code alias reads as the model it last ran as (Sonnet 5.5); before its first run only its family is known.
   const cc = /^claude-code-(\w+)$/.exec(id);
-  if (cc) return `${cc[1][0].toUpperCase()}${cc[1].slice(1)} (Claude Code)`;
+  if (cc) return resolved[id] ? modelName(resolved[id]) : `${cc[1][0].toUpperCase()}${cc[1].slice(1)}`;
   const parts = id.split('-').filter((p) => KNOWN[p] !== '');
   if (!parts.length || parts.some((p) => !/^[a-z0-9.]+$/i.test(p))) return id;
   if (parts[0] === 'gpt') return 'GPT-' + parts.slice(1).join('-');

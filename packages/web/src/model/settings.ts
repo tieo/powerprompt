@@ -4,6 +4,9 @@
 export type Action = 'patch' | 'redesign' | 'final';
 /** `system` follows the operating system's scheme until one is chosen. */
 export type Theme = 'system' | 'dark' | 'light';
+/** Where the host's models come from: Claude Code's (`claude-code-…`, on the user's Claude sign-in) or the ones VS Code
+ *  lists itself (GitHub Copilot and any other vendor). */
+export type Source = 'claude-code' | 'vscode';
 
 export interface Settings {
   /** Base URL of an OpenAI compatible API; relative ("v1") resolves against the page. Empty: none saved yet. */
@@ -21,6 +24,8 @@ export interface Settings {
   rules: string;
   /** How the left part edits the talk: the source text, or the script of steps and their words. */
   editMode: 'text' | 'ui';
+  /** Which source's models to offer where the host has both; null: Claude Code's. */
+  source: Source | null;
 }
 
 /** What was spent today in this browser, against the daily limit. */
@@ -40,6 +45,7 @@ export const DEFAULTS: Settings = {
   editorWidth: null,
   editMode: 'ui',
   rules: '',
+  source: null,
 };
 
 const KEY = 'powerprompt.settings';

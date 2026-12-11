@@ -89,8 +89,49 @@ export interface FillInput {
 
 /** Fills the node and returns the lines it now shows; `shape` may change the lines first (a count in progress). */
 export function fill(node: HTMLElement, input: FillInput, shape?: (lines: Line[]) => Line[]): string[] {
+  // Built apart, then merged in: what a step leaves unchanged keeps its elements, so their animations run on.
+  const fresh = node.ownerDocument.createElement(node.tagName);
+  const lines = build(fresh, input, shape);
+  merge(node, fresh);
+  node.setAttribute('data-pp-kind', input.kind);
+  node.style.setProperty('--n', fresh.style.getPropertyValue('--n'));
+  if (input.kind === 'table' && input.columns) node.style.setProperty('--cols', String(input.columns));
+  return lines;
+}
+
+/**
+ * Makes `node`'s children equal to `fresh`'s: an old child equal to the new one at its place stays, and so does each
+ * equal leading word of a line; everything from the first difference on is the new content.
+ */
+function merge(node: HTMLElement, fresh: HTMLElement) {
+  const old = Array.from(node.childNodes);
+  const next = Array.from(fresh.childNodes);
+  next.forEach((n, i) => {
+    const o = old[i];
+    if (o && o.isEqualNode(n)) return;
+    if (o instanceof HTMLElement && n instanceof HTMLElement && o.tagName === n.tagName && o.className === n.className && o.className === 'pp-line') {
+      sameAttributes(o, n);
+      const oc = Array.from(o.childNodes);
+      const nc = Array.from(n.childNodes);
+      let k = 0;
+      while (k < oc.length && k < nc.length && oc[k].isEqualNode(nc[k])) k++;
+      for (const c of oc.slice(k)) c.remove();
+      o.append(...nc.slice(k));
+      return;
+    }
+    if (o) o.replaceWith(n);
+    else node.append(n);
+  });
+  for (const o of old.slice(next.length)) o.remove();
+}
+
+function sameAttributes(o: HTMLElement, n: HTMLElement) {
+  for (const a of Array.from(o.attributes)) if (!n.hasAttribute(a.name)) o.removeAttribute(a.name);
+  for (const a of Array.from(n.attributes)) if (o.getAttribute(a.name) !== a.value) o.setAttribute(a.name, a.value);
+}
+
+function build(node: HTMLElement, input: FillInput, shape?: (lines: Line[]) => Line[]): string[] {
   const doc = node.ownerDocument;
-  node.textContent = '';
   node.setAttribute('data-pp-kind', input.kind);
   if (input.kind === 'table' && input.columns) {
     const lines = input.words.plain.split('\n');

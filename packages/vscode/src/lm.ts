@@ -3,11 +3,12 @@
 import * as vscode from 'vscode';
 import type { ChatAnswer, ChatMessage, ChatRequest } from '../../web/src/generate/endpoint';
 import type { HostModels } from '../../web/src/host';
-import { CLAUDE_CODE_MODELS, claudeChat, findClaude, isClaudeCode } from './claude';
+import { CLAUDE_CODE_MODELS, claudeChat, findClaude, isClaudeCode, onResolved, resolvedModels } from './claude';
 
 export type ModelsState = Omit<HostModels, 'name' | 'pricing'>;
 
 const COPILOT = 'github.copilot-chat';
+const RESOLVED_KEY = 'powerprompt.resolvedModels';
 
 /** VS Code's chat models as the preview lists them, kept current with VS Code's own change event. */
 export class Models implements vscode.Disposable {
@@ -16,6 +17,15 @@ export class Models implements vscode.Disposable {
   readonly onDidChange = this.emitter.event;
   private sub = vscode.lm.onDidChangeChatModels(() => void this.refresh());
   private round = 0;
+  // What each Claude Code alias ran as survives a reload, so names are known before the first run of a session.
+  private resolvedSub = onResolved(() => {
+    void this.memo?.update(RESOLVED_KEY, Object.fromEntries(resolvedModels));
+    this.set({ ...this.state, resolved: Object.fromEntries(resolvedModels) });
+  });
+
+  constructor(private memo?: vscode.Memento) {
+    for (const [k, v] of Object.entries(memo?.get<Record<string, string>>(RESOLVED_KEY) ?? {})) if (!resolvedModels.has(k)) resolvedModels.set(k, v);
+  }
 
   async refresh(): Promise<ModelsState> {
     const round = ++this.round;
@@ -29,6 +39,7 @@ export class Models implements vscode.Disposable {
     } catch (e) {
       next = { state: 'failed', models: [], message: messageOf(e) };
     }
+    if (resolvedModels.size) next.resolved = Object.fromEntries(resolvedModels);
     if (round === this.round) this.set(next);
     return this.state;
   }
@@ -40,6 +51,7 @@ export class Models implements vscode.Disposable {
 
   dispose() {
     this.sub.dispose();
+    this.resolvedSub.dispose();
     this.emitter.dispose();
   }
 }

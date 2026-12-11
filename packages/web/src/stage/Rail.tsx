@@ -7,7 +7,7 @@ import { stepCount } from '../model/locate';
 import { Badge } from './Badge';
 import { Still } from './PlayerFrame';
 
-/** The scenes around the one on stage (it is left out, since the stage shows it), each on its last step. */
+/** The scenes around the one on stage, each on its last step; the one on stage is among them, marked, in its place. */
 export function Rail({ store, doc, results, scene, count, width, behind = false }: { store: Store; doc: Document; results: Record<string, SceneResult>; scene: string; count: number; width: number; behind?: boolean }) {
   const updates = useApp(store, (s) => s.updates);
   const problems = useApp(store, (s) => s.problems);
@@ -29,7 +29,7 @@ export function Rail({ store, doc, results, scene, count, width, behind = false 
           const sc = doc.scenes.find((s) => s.id === id)!;
           const u = updates.scenes[id];
           return (
-            <Button key={id} className="tile" aria-label={`Scene ${order.indexOf(id) + 1}, ${id}`} onPress={() => store.goToScene(id)} style={{ width }}>
+            <Button key={id} className={`tile${id === scene ? ' on' : ''}`} aria-current={id === scene || undefined} aria-label={`Scene ${order.indexOf(id) + 1}, ${id}`} onPress={() => store.goToScene(id)} style={{ width }}>
               <span className={`stg${u?.phase === 'failed' ? ' dim' : ''}${u?.phase === 'stale' ? ' stale' : ''}`}>
                 <Still doc={doc} results={results} scene={id} step={stepCount(sc) - 1} width={width} />
                 {u?.phase === 'running' && <span className="prog" />}

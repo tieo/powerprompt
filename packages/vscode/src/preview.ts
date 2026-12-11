@@ -2,6 +2,9 @@
 // state and save stay VS Code's. Its webview runs the web client's preview (packages/web/src/vscode.tsx); this side
 // hands it the document, the cursor, the .powerprompt files beside the talk, the settings and the models.
 import { createHash } from 'node:crypto';
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import * as vscode from 'vscode';
 import type { FromWebview, ToWebview } from '../../web/src/host/protocol';
 import { chat, messageOf, type Models } from './lm';
@@ -116,6 +119,16 @@ export class PreviewProvider implements vscode.CustomTextEditorProvider {
             }
             return;
           }
+          case 'run':
+            return void this.log.info(`${document.uri.fsPath}: ${m.way} of ${m.scene} on ${m.model}${m.why ? ` (${m.why})` : ''}`);
+          case 'run-end':
+            if (m.error) return void this.log.error(`${document.uri.fsPath}: ${m.scene} failed after ${Math.round(m.ms / 1000)} s on ${m.model}: ${m.error}`);
+            return void this.log.info(`${document.uri.fsPath}: ${m.scene} done in ${Math.round(m.ms / 1000)} s on ${m.model}`);
+          case 'console':
+            return void this.log[m.level](`${document.uri.fsPath}: preview console: ${m.message}`);
+          case 'state':
+            running.set(document.uri.toString(), runningIn(m.json));
+            return void writeState(document.uri.fsPath, m.json, this.log);
           case 'edit-as-text':
             return void vscode.commands.executeCommand('powerprompt.editAsText', document.uri);
           case 'store':
@@ -278,3 +291,33 @@ const nonceOf = () => {
   crypto.getRandomValues(a);
   return Buffer.from(a).toString('base64').replace(/[^A-Za-z0-9]/g, '');
 };
+
+/**
+ * The preview's state in brief, in ~/.local/state/powerprompt/<talk path with / as %>.json: what a session reads to
+ * see what the preview shows. Written whole through a temporary file, so a reader never sees half of it.
+ */
+function writeState(talk: string, json: string, log: vscode.LogOutputChannel) {
+  const dir = join(homedir(), '.local', 'state', 'powerprompt');
+  const file = join(dir, `${talk.replace(/[\\/:]/g, '%')}.json`);
+  try {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(`${file}.tmp`, json);
+    renameSync(`${file}.tmp`, file);
+  } catch (e) {
+    log.warn(`${talk}: state file not written: ${messageOf(e)}`);
+  }
+}
+
+/** Per talk, the scenes its preview is running a model on, from the state it last sent. */
+const running = new Map<string, number>();
+/** How many runs the open previews have going: a reload of the extension waits until there are none. */
+export const runsInProgress = () => [...running.values()].reduce((a, b) => a + b, 0);
+
+function runningIn(json: string): number {
+  try {
+    const s = JSON.parse(json) as { scenes?: { update?: { phase?: string } | null }[] };
+    return (s.scenes ?? []).filter((x) => x.update?.phase === 'running').length;
+  } catch {
+    return 0;
+  }
+}

@@ -1,6 +1,7 @@
 // The workspace's state and every change to it. The editor owns the text; each change is parsed at once, and what
 // it needs is decided from the parser's diff (model/edit.ts) and the update step function (model/updates.ts).
 // Components read through useApp and call the methods; nothing else writes the state.
+import { setResolvedModels } from '../model/format';
 import { useSyncExternalStore } from 'react';
 import type { SceneResult } from '@powerprompt/player';
 import { diff, parse, type Diagnostic, type Diff, type Document } from '@powerprompt/syntax';
@@ -8,7 +9,7 @@ import { errorsOf, needOf } from '../model/edit';
 import type { Run } from '../model/estimates';
 import type { Basis, Generator } from '../model/generate';
 import { locate, offsetOf, stepFrom, type Spot } from '../model/locate';
-import { DEFAULTS, loadSettings, saveSpend, shownTheme, loadSpend, saveSettings, today, underLimit, type Settings, type Spend } from '../model/settings';
+import { DEFAULTS, loadSettings, saveSpend, shownTheme, loadSpend, saveSettings, today, underLimit, type Settings, type Source, type Spend } from '../model/settings';
 import { idle, step as updateStep, type Policy, type UpdateEvent, type Updates } from '../model/updates';
 import { FIXTURE_NOW, type Fixture, type Problem } from '../fixtures/states';
 import { currentResults, type StoredTalk, type Version } from '../storage/files';
@@ -194,6 +195,7 @@ export class Store {
       delayMs: 2000,
       model: s.models.patch,
       redesignModel: s.models.redesign,
+      designed: (id) => !!this.state.results[id]?.html,
     };
   }
 
@@ -275,6 +277,10 @@ export class Store {
     }
   }
   private ignored = new Set<string>();
+  /** Told of every model run as it starts, with what caused it, for the host's log. */
+  onRun?: (scene: string, way: 'patch' | 'redesign', model: string, why?: string) => void;
+  /** Told when a run ends: its time, the model that answered, and the error where it failed. Cancelled runs are not told. */
+  onRunEnd?: (scene: string, end: { ms: number; model: string; error?: string }) => void;
 
   /** Ticks only while a scheduled run waits, so an idle workspace runs no timer. */
   private armTimer() {
@@ -291,6 +297,8 @@ export class Store {
     if (!g) return;
     const ac = new AbortController();
     this.runs.set(id, ac);
+    const t0 = Date.now();
+    this.onRun?.(id, way, model, why);
     try {
       const basis = { doc: this.state.good, source: this.state.source };
       const s = this.state.settings;
@@ -314,10 +322,13 @@ export class Store {
       });
       if (this.persist) saveSpend(this.storage, spend);
       this.scheduleChecks([id]);
+      this.onRunEnd?.(id, { ms: out.ms, model: out.model });
       this.dispatch({ type: 'finished', id, now: this.now() });
     } catch (e) {
       if (ac.signal.aborted) return;
-      this.dispatch({ type: 'failed', id, message: e instanceof Error ? e.message : String(e), now: this.now() });
+      const message = e instanceof Error ? e.message : String(e);
+      this.onRunEnd?.(id, { ms: Date.now() - t0, model, error: e instanceof Error && e.stack ? `${message}\n${e.stack}` : message });
+      this.dispatch({ type: 'failed', id, message, now: this.now() });
     } finally {
       if (this.runs.get(id) === ac) this.runs.delete(id);
     }
@@ -451,6 +462,11 @@ export class Store {
     this.dispatch({ type: 'cancel', id: scene });
     this.set({ details: null });
   }
+  /** Starts again the runs a preview had going when it closed, each on its way and model. */
+  resume(runs: { id: string; way: 'patch' | 'redesign'; model: string }[]) {
+    const known = new Set(this.state.good.scenes.map((s) => s.id));
+    for (const r of runs) if (known.has(r.id)) this.dispatch({ type: 'update-now', ids: [r.id], now: this.now(), way: r.way, model: r.model, resume: true });
+  }
   updateNow(ids?: string[], way: 'patch' | 'redesign' = 'patch', model?: string) {
     const stale = ids ?? Object.entries(this.state.updates.scenes).filter(([, u]) => u.phase === 'stale' || u.phase === 'failed').map(([id]) => id);
     this.dispatch({ type: 'update-now', ids: stale, now: this.now(), way, model });
@@ -502,14 +518,27 @@ export class Store {
 
   /** The host's models changed (listed, gone, failed); a model per action is picked where none of them is set. */
   setAccess(access: HostModels) {
+    setResolvedModels(access.resolved);
     this.set({ access });
-    if (access.state === 'ready') {
-      const m = this.state.settings.models;
-      const picked = hostDefaults(access.models);
-      const models = { patch: access.models.includes(m.patch) ? m.patch : picked.patch, redesign: access.models.includes(m.redesign) ? m.redesign : picked.redesign, final: access.models.includes(m.final) ? m.final : picked.final };
-      if (models.patch !== m.patch || models.redesign !== m.redesign || models.final !== m.final) this.setSettings({ models });
-    }
+    if (access.state === 'ready') this.pickModels();
     this.armTimer();
+  }
+
+  /** Offers the models of one source (Claude Code or VS Code's own); the actions move to that source's models. */
+  setSource(source: Source) {
+    this.setSettings({ source });
+    this.pickModels();
+  }
+
+  /** Keeps each action's model where the offered models still have it, else picks that action's default from them. */
+  private pickModels() {
+    const offered = offeredModels(this.state);
+    if (!offered.length) return;
+    const m = this.state.settings.models;
+    const picked = hostDefaults(offered);
+    const keep = (a: 'patch' | 'redesign' | 'final') => (offered.includes(m[a]) ? m[a] : picked[a]);
+    const models = { patch: keep('patch'), redesign: keep('redesign'), final: keep('final') };
+    if (models.patch !== m.patch || models.redesign !== m.redesign || models.final !== m.final) this.setSettings({ models });
   }
 
   setSettings(patch: Partial<Settings>) {
@@ -641,8 +670,27 @@ function causeOf(prev: Document, next: Document, stale: string[]): string {
   return stale.length === 1 ? `${stale[0]} changed` : `${stale.length} scenes changed`;
 }
 
-/** The models the user can pick from: the host's, else the endpoint's last listing. */
-export const offeredModels = (s: AppState): string[] => (s.access ? s.access.models : s.settings.endpointModels);
+export const isClaudeCodeModel = (id: string) => id.startsWith('claude-code-');
+
+/** The source whose models are offered, where the host lists both Claude Code's and VS Code's own; else null. */
+export function sourceOf(s: AppState): Source | null {
+  const all = s.access?.models ?? [];
+  if (!all.some(isClaudeCodeModel) || all.every(isClaudeCodeModel)) return null;
+  return s.settings.source ?? 'claude-code';
+}
+
+// One array per listing and source, so a component that reads the offered models re-renders only when they change.
+let offeredCache: { from: string[]; source: Source | null; models: string[] } | null = null;
+
+/** The models the user can pick from: the host's of the chosen source, else the endpoint's last listing. */
+export const offeredModels = (s: AppState): string[] => {
+  if (!s.access) return s.settings.endpointModels;
+  const source = sourceOf(s);
+  if (!source) return s.access.models;
+  if (offeredCache?.from !== s.access.models || offeredCache.source !== source)
+    offeredCache = { from: s.access.models, source, models: s.access.models.filter((m) => isClaudeCodeModel(m) === (source === 'claude-code')) };
+  return offeredCache.models;
+};
 
 export const pricingOf = (s: AppState): Pricing => s.access?.pricing ?? 'metered';
 

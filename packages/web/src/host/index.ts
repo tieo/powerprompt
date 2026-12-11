@@ -32,4 +32,6 @@ export interface HostModels {
   models: string[];
   /** The host's own words for `none` or `failed`. */
   message?: string;
+  /** The model an alias id ran as, where the host has seen it run (`claude-code-sonnet` → `claude-sonnet-5-5`). */
+  resolved?: Record<string, string>;
 }
