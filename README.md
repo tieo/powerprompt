@@ -23,8 +23,9 @@ OpenAI-compatible endpoint.
 
 The web client and the VS Code extension work: edit a talk as text or as a script of steps beside the live result, generate
 scenes through an OpenAI-compatible endpoint, VS Code's models (Copilot) or Claude Code, keep every version of a scene.
-Exports (PDF, PowerPoint, Confluence) and the documentation version are not built yet; [spec/audit.md](spec/audit.md)
-lists every requirement with what exists and what is missing.
+Exports to PDF, PowerPoint, a documentation page and Confluence are built; [spec/audit.md](spec/audit.md) lists every
+requirement with what exists and what is missing. To install the VS Code extension, give a coding agent the line in
+[INSTALL.md](INSTALL.md).
 
 - [spec/requirements.md](spec/requirements.md): statements, needs, requirements and the open design questions
 - [spec/research.md](spec/research.md): existing tools and building blocks
