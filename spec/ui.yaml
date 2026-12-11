@@ -369,6 +369,9 @@ vscode:
     the custom editor shows the script (UI) with the result on the right; the Text / UI switch reopens the talk in
     VS Code's own text editor with the preview beside it (Text), and the editor title button on a .typ reopens it in
     the script (UI); the preview opened to the side shows the workspace's preview column over the whole webview
+  highlighting: a .typ is the language Typst in VS Code's own text editor (the extension contributes the language and a
+    TextMate grammar): #calls and their named arguments, strings, headings, list markers, labels, raw blocks and
+    comments are coloured by the theme
   states:
     loading: the webview's script is starting; a spinner where the stage goes
     load-failed: the webview's script did not start within 10 s or threw while starting; the error's own message and

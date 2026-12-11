@@ -13,6 +13,21 @@
   "main": "./dist/extension.js",
   "activationEvents": [],
   "contributes": {
+    "languages": [
+      {
+        "id": "typst",
+        "aliases": ["Typst"],
+        "extensions": [".typ"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "typst",
+        "scopeName": "source.typst",
+        "path": "./syntaxes/typst.tmLanguage.json"
+      }
+    ],
     "customEditors": [
       {
         "viewType": "powerprompt.preview",

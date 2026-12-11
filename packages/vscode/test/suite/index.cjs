@@ -131,6 +131,9 @@ exports.run = async function run() {
       async () => {
         const text = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputText && t.input.uri.fsPath === TALK.fsPath);
         assert.equal(text.length, 1);
+        // The grammar this extension contributes: a .typ is Typst, highlighted in VS Code's own text editor.
+        assert.equal(textEditor().document.languageId, 'typst');
+        await shot('text-highlighted');
         const pkg = vscode.extensions.all.find((x) => x.packageJSON.name === 'powerprompt').packageJSON;
         assert.equal(pkg.contributes.customEditors[0].priority, 'option');
       },

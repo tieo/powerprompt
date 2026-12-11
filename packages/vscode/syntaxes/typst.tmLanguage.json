@@ -1,0 +1,61 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Typst",
+  "scopeName": "source.typst",
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#call" },
+    { "include": "#heading" },
+    { "include": "#list" },
+    { "include": "#label" },
+    { "include": "#raw" },
+    { "include": "#emphasis" }
+  ],
+  "repository": {
+    "comment": {
+      "patterns": [
+        { "name": "comment.line.double-slash.typst", "match": "//.*$" },
+        { "name": "comment.block.typst", "begin": "/\\*", "end": "\\*/" }
+      ]
+    },
+    "call": {
+      "begin": "(#)([A-Za-z_][\\w-]*(?:\\.[A-Za-z_][\\w-]*)*)(?=[(\\[]|\\b)",
+      "beginCaptures": { "1": { "name": "punctuation.definition.keyword.typst" }, "2": { "name": "entity.name.function.typst" } },
+      "end": "(?![(\\[])",
+      "patterns": [{ "include": "#args" }, { "include": "#body" }]
+    },
+    "args": {
+      "begin": "\\(",
+      "end": "\\)",
+      "patterns": [
+        { "include": "#string" },
+        { "name": "variable.parameter.typst", "match": "[A-Za-z_][\\w-]*(?=\\s*:)" },
+        { "name": "constant.numeric.typst", "match": "-?\\d+(?:\\.\\d+)?(?:pt|mm|cm|in|em|%|fr|s|ms)?" },
+        { "name": "constant.language.typst", "match": "\\b(?:true|false|none|auto)\\b" },
+        { "include": "#body" },
+        { "include": "#args" }
+      ]
+    },
+    "body": {
+      "begin": "\\[",
+      "end": "\\]",
+      "patterns": [{ "include": "$self" }]
+    },
+    "string": { "name": "string.quoted.double.typst", "begin": "\"", "end": "\"", "patterns": [{ "name": "constant.character.escape.typst", "match": "\\\\." }] },
+    "heading": { "name": "markup.heading.typst", "match": "^\\s*=+\\s.*$" },
+    "list": { "match": "^\\s*([-+]|\\d+\\.)\\s", "captures": { "1": { "name": "markup.list.typst punctuation.definition.list.typst" } } },
+    "label": { "name": "entity.name.tag.typst", "match": "<[\\w:.-]+>" },
+    "raw": {
+      "patterns": [
+        { "name": "markup.raw.block.typst", "begin": "```[\\w-]*", "end": "```" },
+        { "name": "markup.raw.inline.typst", "match": "`[^`]*`" }
+      ]
+    },
+    "emphasis": {
+      "patterns": [
+        { "name": "markup.bold.typst", "match": "\\*[^*\\n]+\\*" },
+        { "name": "markup.italic.typst", "match": "(?<![\\w])_[^_\\n]+_(?![\\w])" }
+      ]
+    }
+  }
+}
