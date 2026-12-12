@@ -2,6 +2,7 @@
 // it needs is decided from the parser's diff (model/edit.ts) and the update step function (model/updates.ts).
 // Components read through useApp and call the methods; nothing else writes the state.
 import { setResolvedModels } from '../model/format';
+import { ChangeSet, type ChangeDesc } from '@codemirror/state';
 import { useSyncExternalStore } from 'react';
 import type { SceneResult } from '@powerprompt/player';
 import { diff, parse, type Diagnostic, type Diff, type Document } from '@powerprompt/syntax';
@@ -14,7 +15,7 @@ import { idle, step as updateStep, type Policy, type UpdateEvent, type Updates }
 import { FIXTURE_NOW, type Fixture, type Problem } from '../fixtures/states';
 import { currentResults, type StoredTalk, type Version } from '../storage/files';
 import type { HostModels, Pricing } from '../host';
-import type { FolderLink } from '../model/sync';
+import { replacement, type FolderLink } from '../model/sync';
 import type { ExportKind } from '../export';
 import { downloadFile, type Saver } from '../export/save';
 
@@ -336,6 +337,18 @@ export class Store {
 
   // ---- the editor ----
 
+  // The player still uses the last valid source's offsets while the editor holds incomplete syntax.
+  private pendingText?: { source: string; changes: ChangeDesc };
+
+  private spotAt(cursor: number) {
+    const pending = this.pendingText;
+    return locate(this.state.good, pending ? pending.changes.invertedDesc.mapPos(cursor) : cursor, pending?.source ?? this.state.source);
+  }
+
+  private editorOffset(at: number) {
+    return this.pendingText?.changes.mapPos(at, 1) ?? at;
+  }
+
   /** The editor's text changed: parse within the keystroke, route what changed. */
   edit(source: string, cursor: number) {
     const t0 = performance.now();
@@ -348,9 +361,17 @@ export class Store {
     const need = needOf(doc, d);
     if (need.kind === 'parse-error') {
       // The last good model stays on stage; the cursor still picks the step in it.
-      this.set({ source, doc, errors, cursor, spot: locate(prev, cursor, source), dirty: true });
+      const before = this.state.source;
+      const change = replacement(before, source);
+      if (change) {
+        const delta = ChangeSet.of(change, before.length, '\n').desc;
+        const pending = this.pendingText;
+        this.pendingText = { source: pending?.source ?? before, changes: pending ? pending.changes.composeDesc(delta) : delta };
+      }
+      this.set({ source, doc, errors, cursor, spot: this.spotAt(cursor), dirty: true });
       return;
     }
+    this.pendingText = undefined;
     const removed = prev.scenes.filter((s) => !doc.scenes.some((n) => n.id === s.id)).map((s) => s.id);
     this.set({ source, doc, good: doc, errors: [], cursor, spot: locate(doc, cursor, source), dirty: true, problems: this.state.problems.filter((p) => !removed.includes(p.scene)) });
     if (removed.length) this.dispatch({ type: 'removed', ids: removed });
@@ -383,7 +404,7 @@ export class Store {
   /** The cursor moved in the editor (or the selection's start). */
   cursorAt(cursor: number) {
     if (cursor === this.state.cursor) return;
-    const spot = locate(this.state.good, cursor, this.state.source);
+    const spot = this.spotAt(cursor);
     const same = spot?.scene === this.state.spot?.scene && spot?.step === this.state.spot?.step;
     if (!same) this.moveAt = performance.now();
     this.set(same ? { cursor } : { cursor, spot });
@@ -392,8 +413,9 @@ export class Store {
 
   /** Moves the cursor (and with it the stage) to a scene and step. */
   goTo(spot: Spot) {
-    const at = offsetOf(this.state.good, spot);
-    if (at == null) return;
+    const offset = offsetOf(this.state.good, spot);
+    if (offset == null) return;
+    const at = this.editorOffset(offset);
     this.set({ spot, cursor: at });
     this.scheduleChecks([]);
     this.editor?.moveCursor(at);
@@ -403,8 +425,9 @@ export class Store {
   goToScene(id: string) {
     const sc = this.state.good.scenes.find((s) => s.id === id);
     if (!sc) return;
-    this.set({ spot: { scene: id, step: 0 }, cursor: sc.range.start });
-    this.editor?.moveCursor(sc.range.start);
+    const at = this.editorOffset(sc.range.start);
+    this.set({ spot: { scene: id, step: 0 }, cursor: at });
+    this.editor?.moveCursor(at);
   }
 
   /** Next or previous step; past the last step of a scene, the next scene. */
@@ -596,6 +619,7 @@ export class Store {
   load(t: StoredTalk, place: AppState['place'], dirty = false) {
     for (const ac of this.runs.values()) ac.abort();
     this.runs.clear();
+    this.pendingText = undefined;
     const doc = parseOrEmpty(t.source);
     const good = errorsOf(doc).length ? parseOrEmpty('') : doc;
     this.set({

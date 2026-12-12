@@ -6,7 +6,7 @@ import fc from 'fast-check';
 import type { Document } from '@powerprompt/syntax';
 import { Store } from '../../src/app/store';
 import { EXAMPLE } from '../../src/fixtures/example';
-import { locate, stepCount, type Spot } from '../../src/model/locate';
+import { locate, offsetOf, stepCount, type Spot } from '../../src/model/locate';
 import { StageSync } from '../../src/stage/sync';
 
 /** A player that keeps its own model and position and applies commands in order, each after a scheduler turn. */
@@ -99,6 +99,27 @@ const act: fc.Arbitrary<Act> = fc.oneof(
 );
 
 describe('the stage follows the cursor', () => {
+  it('maps in both directions across incomplete edits at different positions', () => {
+    const store = new Store({ talk: EXAMPLE, fixture: {}, storage: null });
+    const { source, good } = store.get();
+    const prefix = '#box[unknown]\n';
+    const target = { scene: 'truetime', step: 1 };
+    const at = offsetOf(good, target)!;
+    store.edit(prefix + source, prefix.length);
+    const insert = source.indexOf('Wait out');
+    const text = prefix + source.slice(0, insert) + prefix + source.slice(insert);
+    store.edit(text, insert + 2 * prefix.length);
+    expect(store.get().good).toBe(good);
+    expect(store.get().spot).toEqual(target);
+    store.goTo(target);
+    expect(store.get().cursor).toBe(at + prefix.length);
+    store.cursorAt(text.indexOf('Commit wait:'));
+    expect(store.get().spot).toEqual({ scene: 'truetime', step: 2 });
+    store.edit(source, at);
+    expect(store.get().spot).toEqual(target);
+    store.destroy();
+  });
+
   it('shows the scene and step under the cursor whenever things settle', async () => {
     await fc.assert(
       fc.asyncProperty(fc.scheduler(), fc.array(act, { minLength: 1, maxLength: 25 }), async (s, acts) => {
@@ -125,9 +146,11 @@ describe('the stage follows the cursor', () => {
           await s.waitAll();
           await new Promise((r) => setTimeout(r, 0));
         }
-        const { good, cursor } = store.get();
+        const { good, cursor, source, errors, spot } = store.get();
         if (!good.scenes.length) return;
-        expect(player.pos).toEqual(locate(good, cursor));
+        // Invalid text has different offsets from the model. The player follows the mapped spot.
+        if (!errors.length) expect(spot).toEqual(locate(good, cursor, source));
+        expect(player.pos).toEqual(spot);
         store.destroy();
       }),
       { numRuns: 200 },

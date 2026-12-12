@@ -10,7 +10,7 @@ import { reporter } from './report';
 import { boxes, boxOf, editorView, windowNow, type Box } from './state';
 
 export interface Finding {
-  kind: 'editor-line-tall' | 'editor-gap' | 'editor-blank' | 'overflow' | 'missing-strip' | 'missing-rail' | 'growing';
+  kind: 'editor-line-tall' | 'editor-gap' | 'editor-blank' | 'overflow' | 'missing-stage' | 'missing-strip' | 'missing-rail' | 'growing';
   /** The once-per-load key: the kind, with the part for overflow. */
   key: string;
   message: string;
@@ -122,6 +122,9 @@ export function previewFindings(store: Store, stillFor = Infinity): Finding[] {
   const scene = s.good.scenes.find((x) => x.id === s.spot?.scene);
   if (scene && stillFor >= SETTLE_MS) {
     const L = paneLayout({ width: Math.round(p.width), height: Math.round(p.height) }, scene.states, s.good.scenes.length - 1);
+    const stage = pv.querySelector('[data-testid=stage]')?.getBoundingClientRect();
+    if (!stage || !stage.width || !stage.height)
+      out.push({ kind: 'missing-stage', key: 'missing-stage', message: 'the current slide has no visible area', data: { layout: L } });
     if (L.thumb > 0 && scene.states >= 2 && !pv.querySelector('.strip'))
       out.push({ kind: 'missing-strip', key: 'missing-strip', message: `no step strip for a scene of ${scene.states} steps, layout gives it ${L.thumb} px`, data: { layout: L, states: scene.states } });
     if (L.tiles > 0 && s.settings.endpoint && !pv.querySelector('.rail'))

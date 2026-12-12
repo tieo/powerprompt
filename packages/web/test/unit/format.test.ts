@@ -83,6 +83,18 @@ describe('layout', () => {
         if (steps >= 2) expect(L.thumb, `${w}x${h}, ${steps} steps`).toBeGreaterThan(0);
       }
   });
+  it('never shrinks the live slide as a pane grows taller, including when a row first fits', () => {
+    for (const width of [158, 320, 440, 700, 1100]) {
+      let last = 0;
+      for (let height = 120; height < 950; height++) {
+        const { stage } = previewLayout(width, height, 3, 12);
+        expect(stage).toBeGreaterThanOrEqual(Math.max(1, last));
+        expect(stage).toBeLessThanOrEqual(width);
+        expect(Math.round(stage * 9 / 16) + 42).toBeLessThanOrEqual(height);
+        last = stage;
+      }
+    }
+  });
   it('keeps the step strip inside the preview at every width', () => {
     // A 390 px window drew three 106 px thumbnails and their arrows 418 px wide in a 358 px pane (layout check overflow).
     for (let P = 200; P <= 3000; P += 7)

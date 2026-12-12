@@ -41,7 +41,14 @@ export class PreviewProvider implements vscode.CustomTextEditorProvider {
     let ready = false;
     let boot: ReturnType<typeof setTimeout> | undefined;
 
+    const readFiles = () => readTalkFiles(document.uri).catch((e) => {
+      this.log.error(`${document.uri.fsPath}: .powerprompt not read: ${messageOf(e)}`);
+      return {};
+    });
+    let opening: ReturnType<typeof readFiles> | undefined;
     const load = async () => {
+      // Read the scene results while the webview loads its modules.
+      opening = readFiles();
       ready = false;
       clearTimeout(boot);
       try {
@@ -67,16 +74,16 @@ export class PreviewProvider implements vscode.CustomTextEditorProvider {
           case 'ready': {
             ready = true;
             clearTimeout(boot);
+            // Capture source and selection together after I/O: edits made before init have no listener yet.
+            const files = await (opening ?? readFiles());
+            opening = undefined;
             post({
               type: 'init',
               name: talkName(document.uri),
               source: document.getText(),
               cursor: cursor(),
               dirty: document.isDirty,
-              files: await readTalkFiles(document.uri).catch((e) => {
-                this.log.error(`${document.uri.fsPath}: .powerprompt not read: ${messageOf(e)}`);
-                return {};
-              }),
+              files,
               settings: this.settings(),
               // A frame's navigation never reaches the webview's resource loader, so the frame is srcdoc.
               frameUrl: null,

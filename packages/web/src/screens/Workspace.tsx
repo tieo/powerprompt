@@ -60,7 +60,7 @@ export const Workspace = memo(function Workspace({ store, side }: { store: Store
   const E = body.width ? editorWidth(body.width, chosen) : 0;
   if (side === null)
     return (
-      <div className="body" ref={bodyRef} style={{ gridTemplateColumns: '1fr' }}>
+      <div className="body preview-only" ref={bodyRef} style={{ gridTemplateColumns: 'minmax(0, 1fr)', gridTemplateRows: 'minmax(0, 1fr)' }}>
         <Preview store={store} />
       </div>
     );
@@ -112,6 +112,7 @@ function Preview({ store }: { store: Store }) {
   const spot = useApp(store, (s) => s.spot);
   const endpoint = useApp(store, (s) => s.settings.endpoint);
   const access = useApp(store, (s) => s.access);
+  const [painted, setPainted] = useState(false);
   const thumbsDoc = useSettled(good, 300);
   const thumbsResults = useSettled(results, 300);
   const scene = good.scenes.find((s) => s.id === spot?.scene);
@@ -134,10 +135,10 @@ function Preview({ store }: { store: Store }) {
       {box.width > 0 && spot && scene && (
         <>
           <Toolbar store={store} />
-          <Stage store={store} width={L.stage} />
-          <Strip store={store} doc={thumbsDoc} results={thumbsResults} scene={thumbScene!} width={L.thumb} behind={behind} />
+          <Stage store={store} width={L.stage} onPaint={setPainted} />
+          {painted && <Strip store={store} doc={thumbsDoc} results={thumbsResults} scene={thumbScene!} width={L.thumb} behind={behind} />}
           {models ? (
-            <Rail store={store} doc={thumbsDoc} results={thumbsResults} scene={thumbScene!} count={L.tiles} width={L.tile} behind={behind} />
+            painted && <Rail store={store} doc={thumbsDoc} results={thumbsResults} scene={thumbScene!} count={L.tiles} width={L.tile} behind={behind} />
           ) : access ? (
             <HostModelsState store={store} />
           ) : (

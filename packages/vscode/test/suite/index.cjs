@@ -110,12 +110,69 @@ exports.run = async function run() {
       async () => {
         const doc = await vscode.workspace.openTextDocument(TALK);
         await vscode.window.showTextDocument(doc, vscode.ViewColumn.One);
+        const opened = Date.now();
         await vscode.commands.executeCommand('powerprompt.openPreview');
         await until(() => previewTabs().length === 1, 'a preview tab');
         assert.equal(previewTabs()[0].group.viewColumn, vscode.ViewColumn.Two);
         assert.equal(vscode.window.activeTextEditor?.document.uri.fsPath, TALK.fsPath);
         await preview();
+        const slide = (await stage()).frameLocator('iframe');
+        const title = slide.locator('.ct-title .pp-ch').first();
+        await title.waitFor({ state: 'visible' });
+        await until(() => title.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const line = el.closest('.ct-title').getBoundingClientRect();
+          return el.checkVisibility({ opacityProperty: true }) && r.top < line.bottom && r.bottom > line.top &&
+            r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
+        }), 'the title has entered the slide');
+        log(`    first visible title character after ${Date.now() - opened} ms including CDP polling`);
         await shot('open');
+      },
+    ],
+    [
+      'visible fit after zoom and resize in a preview beside the editor',
+      async () => {
+        const f = await preview();
+        const player = await f.locator('[data-testid=stage] iframe').elementHandle();
+        const measure = () => f.evaluate(() => {
+          const pane = document.querySelector('.pv').getBoundingClientRect();
+          const stage = document.querySelector('[data-testid=stage]').getBoundingClientRect();
+          return { zoom: devicePixelRatio, width: innerWidth, height: innerHeight, pane: pane.height,
+            slide: stage.width, fits: stage.left >= pane.left - 1 && stage.right <= pane.right + 1 &&
+              stage.bottom <= pane.bottom + 1 && Math.abs(stage.height - stage.width * 9 / 16) < 1 };
+        });
+        const initial = await measure();
+        const check = async (changed) => {
+          // Electron changes the pixel ratio before the workbench finishes laying out its editor groups.
+          // Compare against the last settled size, never an intermediate frame from the previous command.
+          const size = await until(async () => {
+            const m = await measure();
+            return changed(m) && m.pane >= m.height - 48 && Math.abs(m.slide - (m.width - 32)) < 2 && m.fits && m;
+          }, 'the live slide fits the full preview pane');
+          log('    fit ' + JSON.stringify(size));
+          assert.ok(await player.evaluate((el) => el.isConnected));
+          return size;
+        };
+        try {
+          await cursorTo(lineOf(textEditor().document, 'Wait out'));
+          await until(async () => (await stageText()).includes('Wait out'), 'the selected words');
+          let before = initial;
+          for (const action of ['zoomIn', 'zoomIn', 'zoomOut']) {
+            await vscode.commands.executeCommand('workbench.action.' + action);
+            before = await check((m) => action === 'zoomIn'
+              ? m.zoom > before.zoom && m.height < before.height
+              : m.zoom < before.zoom && m.height > before.height);
+          }
+          await vscode.commands.executeCommand('workbench.action.zoomReset');
+          await check((m) => Math.abs(m.zoom - initial.zoom) < 0.01 && Math.abs(m.height - initial.height) < 4);
+          await page.setViewportSize({ width: 900, height: 500 });
+          await check((m) => m.height < 500);
+          assert.equal(await label(), 'Scene truetime, step 2');
+          assert.ok((await stageText()).includes('Wait out'));
+        } finally {
+          await vscode.commands.executeCommand('workbench.action.zoomReset');
+          await page.setViewportSize({ width: 1600, height: 1000 });
+        }
       },
     ],
     [

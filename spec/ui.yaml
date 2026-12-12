@@ -99,7 +99,11 @@ screens:
       drag the split between editor and preview: resizes both; the stage keeps 16:9; kept per browser
       drop a .typ file on the window: opens it as a new talk; with unsaved changes, asks first
       browser back: nothing, on purpose (the app is one page)
-      window resize: the layout recomputes once per frame; no size read from content feeds back
+      window resize or host zoom: keep the current scene, step, focus and cursor. Fit the live 16:9 slide first,
+        then show steps and neighbours where they fit. A preview without an editor uses the whole pane.
+        Keep the player mounted during reflow. Render it before starting the thumbnail players.
+      move while loading: show the latest selected step as soon as the live player is ready
+      invalid edit: keep the last valid slide and map cursor moves between the edited and last valid text
 
   script:
     what: the UI way to edit the talk; the workspace's left part switches between Text (the source editor) and UI

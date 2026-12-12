@@ -1,6 +1,6 @@
 // A player in the page: the stage, a step thumbnail or a neighbouring scene. Each is its own player instance on
 // the talk's model and results; a still is paused on a settled frame of its step.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPlayer, type Player, type SceneResult, type StateEvent } from '@powerprompt/player';
 import type { Document } from '@powerprompt/syntax';
 import { LIBS } from './libs';
@@ -40,7 +40,8 @@ export function usePlayer(
   onState.current = opts.onState;
   // One player for the life of the element; later models and spots go through update and go.
   const first = useRef({ doc, results, start, playing: opts.playing });
-  useEffect(() => {
+  // Dispose pending loads before React detaches the iframe and its contentWindow disappears.
+  useLayoutEffect(() => {
     const f = first.current;
     if (!f.doc.scenes.length) return;
     const el = host.current!;

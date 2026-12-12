@@ -1,6 +1,6 @@
 // The preview column, top to bottom: the stage as wide as the column allows (narrower only when the height cannot
 // hold it and a minimal step strip), the step strip as large as its row allows, then the neighbouring scenes in what
-// is left, their tiles stretched to the full width so no band stays empty. Sizes come from the column's own box,
+// is left, with as many readable tiles as fit. Sizes come from the column's own box,
 // never from its content.
 
 export const GAP = 12;
@@ -20,28 +20,26 @@ export interface PreviewLayout {
 export function previewLayout(width: number, height: number, steps: number, others: number): PreviewLayout {
   const P = Math.max(0, width);
   const H = Math.max(0, height - TOOLBAR);
-  const reserve = steps >= 2 ? 96 + GAP : 0;
-  // One row of other scenes always stays on screen with the steps: the smallest row, tiles of at least 120 px.
-  const cols = Math.max(1, Math.min(12, others, Math.floor((P + 8) / 128)));
-  const rowMin = others ? RAIL_HEAD + Math.round((Math.floor((P - (cols - 1) * 8) / cols) * 9) / 16) + TILE_NAME : 0;
-  const stage = Math.max(0, Math.floor(Math.min(P, ((H - reserve - rowMin - GAP) * 16) / 9)));
-  let left = H - Math.round((stage * 9) / 16) - GAP;
-  let thumb = 0;
-  if (steps >= 2) {
-    const byW = (P - ARROWS - (steps - 1) * 10) / steps;
-    // At least 60 px tall where the height allows, never wider than the column holds (a narrow window drew the strip
-    // past both edges of its pane).
-    const th = Math.max(0, Math.min(Math.max(60, Math.min(left * 0.55, left - GAP - rowMin, 220)), (byW * 9) / 16));
-    thumb = Math.floor((th * 16) / 9);
-    left -= Math.round(th) + GAP;
-  }
-  // Rows times tiles per row that fill the most of the height left, tiles always spanning the full width.
+  // The slide grows continuously with the available height. Adding a row must never shrink it.
+  const fit = Math.floor(Math.min(P, H * 16 / 9));
+  const minSlide = Math.min(fit, Math.max(320, Math.floor(fit * 0.6)));
+  const byW = steps >= 2 ? Math.floor((P - ARROWS - (steps - 1) * 10) / steps) : 0;
+  const strip = steps >= 2 ? GAP + 96 : 0;
+  const row = others >= 2 ? GAP + RAIL_HEAD + Math.round(120 * 9 / 16) + TILE_NAME : 0;
+  const stage = Math.max(minSlide, Math.min(P, Math.floor((H - strip - row) * 16 / 9)));
+  let left = H - Math.round(stage * 9 / 16) - GAP;
+  const room = left >= row + 30 ? left - row : left;
+  const thumb = byW >= 48 && room >= 30 ? Math.min(byW, Math.floor(Math.min(room, 220) * 16 / 9)) : 0;
+  if (thumb) left -= Math.max(30, Math.round(thumb * 9 / 16)) + GAP;
+  // A wide, short pane may fit a single row only if its tiles stop growing with the pane.
   let best = { h: -1, tiles: Math.min(2, others), tile: Math.floor((P - 8) / 2) };
   for (let r = 1; r <= 3; r++)
     for (let c = 2; c <= 12 && r * c <= others; c++) {
-      const tile = Math.floor((P - (c - 1) * 8) / c);
+      const full = Math.floor((P - (c - 1) * 8) / c);
+      const tile = r === 1 ? Math.min(full, Math.floor((left - RAIL_HEAD - TILE_NAME) * 16 / 9)) : full;
+      if (tile < 96) break;
       const h = RAIL_HEAD + r * (Math.round((tile * 9) / 16) + TILE_NAME) + (r - 1) * 8;
-      if (h <= left && h > best.h + 4) best = { h, tiles: r * c, tile };
+      if (h <= left && (h > best.h + 4 || (h === best.h && r * c > best.tiles))) best = { h, tiles: r * c, tile };
     }
   if (best.h < 0) best = { h: 0, tiles: 0, tile: 0 };
   return { stage, thumb, tiles: best.tiles, tile: best.tile };

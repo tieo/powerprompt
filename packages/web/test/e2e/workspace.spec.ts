@@ -41,6 +41,84 @@ test('a held acknowledgement measures the edit it belongs to after a later edit'
   expect(swaps[0]).toBeGreaterThan(swaps[1]);
 });
 
+test('a cursor move while the preview loads reaches the actual slide', async ({ page }) => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/player-frame.html', async (route) => {
+    await gate;
+    await route.continue();
+  });
+  try {
+    await page.goto('./?fixture=&line=1', { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('stage').locator('iframe').waitFor({ state: 'attached' });
+    await expect(page.locator('.pv iframe')).toHaveCount(1);
+    await page.evaluate(() => {
+      const store = (window as any).pp;
+      store.goTo({ scene: 'truetime', step: 1 });
+    });
+    await expect(page.getByTestId('stage')).toHaveAttribute('aria-label', 'Scene truetime, step 2');
+  } finally {
+    release();
+  }
+  await expect(stageFrame(page).locator('#truetime[data-step="1"] [data-pp="truetime/t2"]')).toContainText('Wait out');
+  expect(await spot(page)).toEqual({ scene: 'truetime', step: 1 });
+});
+
+test('resizing keeps the same live slide visible even in a short landscape window', async ({ page }) => {
+  await open(page, { fixture: '', line: String(TRUETIME_TEXT) });
+  const stage = page.getByTestId('stage');
+  const player = await stage.locator('iframe').elementHandle();
+  // A host can resize its pane more than once before React sees the next ResizeObserver delivery.
+  const fitsDuringResize = await stage.evaluate((el) => {
+    const pane = el.parentElement!;
+    pane.style.width = '230px';
+    pane.style.height = '150px';
+    const slide = el.getBoundingClientRect();
+    const box = pane.getBoundingClientRect();
+    pane.style.removeProperty('width');
+    pane.style.removeProperty('height');
+    return slide.width > 0 && slide.left >= box.left && slide.right <= box.right && slide.bottom <= box.bottom;
+  });
+  expect(fitsDuringResize).toBe(true);
+  const cdp = await page.context().newCDPSession(page);
+  for (const pageScaleFactor of [1.5, 2, 1]) {
+    await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor });
+    await expect.poll(() => page.evaluate(() => visualViewport?.scale)).toBeCloseTo(pageScaleFactor);
+    await expect(stageFrame(page).locator('#truetime[data-step="1"]')).toBeVisible();
+  }
+  await cdp.detach();
+  for (const [width, height] of [[640, 360], [390, 844], [800, 430], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => stage.evaluate((el) => {
+      const slide = el.getBoundingClientRect();
+      const pane = el.parentElement!.getBoundingClientRect();
+      return slide.width >= 180 && slide.left >= pane.left && slide.right <= pane.right &&
+        slide.bottom <= pane.bottom && Math.abs(slide.height - slide.width * 9 / 16) < 1;
+    })).toBe(true);
+    expect(await player!.evaluate((el) => el.isConnected)).toBe(true);
+    await expect(stageFrame(page).getByText('Wait out the uncertainty, then commit.')).toBeVisible();
+    expect(await spot(page)).toEqual({ scene: 'truetime', step: 1 });
+  }
+});
+
+test('invalid words keep the current step and cursor through recovery', async ({ page }) => {
+  await open(page, { fixture: '', line: String(TRUETIME_TEXT) });
+  await cursorTo(page, TRUETIME_TEXT, 6);
+  await page.keyboard.press('End');
+  const at = await page.evaluate(() => (window as any).pp.get().cursor);
+  const invalid = '#box[unknown]';
+  await page.keyboard.insertText(invalid);
+  await page.waitForFunction(() => (window as any).pp.get().errors.length > 0);
+  expect(await spot(page)).toEqual({ scene: 'truetime', step: 1 });
+  expect(await page.evaluate(() => (window as any).pp.get().cursor)).toBe(at + invalid.length);
+  await page.keyboard.press('ArrowLeft');
+  expect(await spot(page)).toEqual({ scene: 'truetime', step: 1 });
+  await page.keyboard.press('Control+z');
+  await page.waitForFunction(() => !(window as any).pp.get().errors.length);
+  await expect(stageFrame(page).locator('#truetime[data-step="1"] [data-pp="truetime/t2"]')).toContainText('Wait out');
+  expect(await spot(page)).toEqual({ scene: 'truetime', step: 1 });
+});
+
 test('type in editor: parsed within 50 ms, words on the stage within 100 ms @timing', async ({ page }) => {
   await open(page, { fixture: '', line: String(TRUETIME_TEXT) });
   await cursorTo(page, TRUETIME_TEXT, 4);

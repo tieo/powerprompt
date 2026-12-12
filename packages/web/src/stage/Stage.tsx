@@ -42,11 +42,16 @@ export function useLive(store: Store) {
     // A click gave the frame focus; keys belong to the stage around it, which handles them for the workspace.
     if (document.activeElement?.tagName === 'IFRAME') host.current?.closest<HTMLElement>('[tabindex]')?.focus();
   };
+  const loaded = useRef<{ scene: string; step: number } | null>(null);
   const onState = (e: StateEvent) => {
+    if (e.cause === 'load') {
+      loaded.current = { scene: e.scene, step: e.step };
+      return;
+    }
     // The player's own split of a move: running the old step to its end, and applying the new one.
     const cost = e as StateEvent & { settleMs?: number; workMs?: number };
     if (e.cause === 'api' && cost.settleMs != null) store.metrics.moveCost.push({ settle: cost.settleMs, work: cost.workMs ?? 0 });
-    if (e.cause === 'api' || e.cause === 'load') return;
+    if (e.cause === 'api') return;
     sync.current?.moved({ scene: e.scene, step: e.step });
     // The cursor follows when the main thread is idle: the frame shares it, and the page's render of the new spot
     // (30 ms and more) would otherwise hold back the first frames of the move the player just started.
@@ -58,7 +63,8 @@ export function useLive(store: Store) {
   useEffect(() => {
     if (!player) return;
     const s = (sync.current = new StageSync(player));
-    s.moved(store.get().spot ?? { scene: '', step: 0 });
+    // The cursor can move while the frame boots. Only the frame knows where it actually started.
+    if (loaded.current) s.moved(loaded.current);
     // A move goes to the player the moment the store takes it, before React renders the page around it: the frame
     // shares the page's main thread in browsers that keep sandboxed frames in process, so that render would come
     // first. A new model goes in through the effect below, which moves after it.
@@ -116,14 +122,22 @@ export function useLive(store: Store) {
 }
 
 /** The scene under the cursor with its update and problems. */
-export function Stage({ store, width }: { store: Store; width: number }) {
+export function Stage({ store, width, onPaint }: { store: Store; width: number; onPaint?: (ready: boolean) => void }) {
   const results = useApp(store, (s) => s.results);
   const spot = useApp(store, (s) => s.spot);
   const update = useApp(store, (s) => (s.spot ? s.updates.scenes[s.spot.scene] : undefined));
   const problems = useApp(store, (s) => s.problems);
   const { host, ready } = useLive(store);
+  // Thumbnail frames share the renderer in VS Code. Let the live frame paint before starting them.
+  useEffect(() => {
+    if (!ready || !onPaint) return;
+    let id = requestAnimationFrame(() => { id = requestAnimationFrame(() => onPaint(true)); });
+    return () => {
+      cancelAnimationFrame(id);
+      onPaint(false);
+    };
+  }, [ready, onPaint]);
   const box = useRef<HTMLDivElement>(null);
-  const height = Math.round((width * 9) / 16);
   const here = problems.filter((p) => p.scene === spot?.scene && p.step === spot?.step);
   const stale = update?.phase === 'stale' || update?.phase === 'running';
   const missing = !!spot && !results[spot.scene];
@@ -138,7 +152,7 @@ export function Stage({ store, width }: { store: Store; width: number }) {
   return (
     <div
       className={`stg big${stale ? ' stale' : ''}`}
-      style={{ width, height }}
+      style={{ width, aspectRatio: '16 / 9' }}
       tabIndex={0}
       role="group"
       aria-label={spot ? `Scene ${spot.scene}, step ${spot.step + 1}` : 'Stage'}
@@ -147,7 +161,7 @@ export function Stage({ store, width }: { store: Store; width: number }) {
       data-ready={ready || undefined}
       ref={box}
     >
-      <div className="sc" ref={host} style={{ width, height }} />
+      <div className="sc" ref={host} style={{ inset: 0 }} />
       {update?.phase === 'running' && <Progress update={update} store={store} />}
       {spot && (update || missing) && <UpdateChip store={store} scene={spot.scene} update={update} missing={missing} />}
       {here.length > 0 && <ProblemMarks store={store} problems={here} k={width / W} stage={box} />}
