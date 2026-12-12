@@ -158,8 +158,21 @@ exports.run = async function run() {
           return size;
         };
         try {
+          const rail = f.getByTestId('neighbours');
+          await rail.locator('iframe').first().waitFor({ state: 'attached' });
+          await rail.evaluate((el) => {
+            const frames = [...el.querySelectorAll('iframe')];
+            const observer = new MutationObserver(() => {
+              if (!el.hasAttribute('aria-busy')) return;
+              const current = [...el.querySelectorAll('iframe')];
+              el.dataset.retained = String(current.length === frames.length && current.every((frame, i) => frame === frames[i]));
+              observer.disconnect();
+            });
+            observer.observe(el, { attributes: true, attributeFilter: ['aria-busy'] });
+          });
           await cursorTo(lineOf(textEditor().document, 'Wait out'));
           await until(async () => (await stageText()).includes('Wait out'), 'the selected words');
+          assert.equal(await rail.getAttribute('data-retained'), 'true', 'the outgoing rail keeps its players during the scene change');
           let before = initial;
           for (const action of ['zoomIn', 'zoomIn', 'zoomOut']) {
             await vscode.commands.executeCommand('workbench.action.' + action);

@@ -122,6 +122,9 @@ function Preview({ store }: { store: Store }) {
   const thumbScene = settledScene && thumbsDoc.scenes.some((s) => s.id === settledScene) ? settledScene : scene?.id;
   const behind = thumbScene !== scene?.id;
   const L = paneLayout(box, scene?.states ?? 0, good.scenes.length - 1);
+  // A different step count can add rows to the outgoing rail. Only mount extra players once the move ends.
+  const outgoing = behind && thumbsDoc.scenes.find((s) => s.id === thumbScene);
+  const tiles = outgoing ? Math.min(L.tiles, paneLayout(box, outgoing.states, thumbsDoc.scenes.length - 1).tiles) : L.tiles;
   // The host's models (VS Code) stand where the endpoint form goes: words preview while they are listed or missing.
   const models = access ? access.state === 'ready' : !!endpoint;
   if (!models && !good.scenes.length)
@@ -138,7 +141,7 @@ function Preview({ store }: { store: Store }) {
           <Stage store={store} width={L.stage} onPaint={setPainted} />
           {painted && <Strip store={store} doc={thumbsDoc} results={thumbsResults} scene={thumbScene!} width={L.thumb} behind={behind} />}
           {models ? (
-            painted && <Rail store={store} doc={thumbsDoc} results={thumbsResults} scene={thumbScene!} count={L.tiles} width={L.tile} behind={behind} />
+            painted && <Rail store={store} doc={thumbsDoc} results={thumbsResults} scene={thumbScene!} count={tiles} width={L.tile} behind={behind} />
           ) : access ? (
             <HostModelsState store={store} />
           ) : (
