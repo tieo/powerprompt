@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import { editorHost } from './editor/browser';
 import { App } from './app/App';
 import { Store, type Overlay } from './app/store';
 import { Talks } from './app/talk';
@@ -65,7 +66,7 @@ async function start() {
     const { store, after } = replayStore(snap);
     (window as unknown as { pp: Store }).pp = store;
     report(store);
-    root.render(<App store={store} talks={null} />);
+    root.render(<App host={editorHost(store)} store={store} talks={null} />);
     setTimeout(() => after(store), 300);
     return;
   }
@@ -83,7 +84,7 @@ async function start() {
     if (link) store.setLink(fixtureLink(link));
     (window as unknown as { pp: Store }).pp = store;
     report(store);
-    root.render(<App store={store} talks={null} />);
+    root.render(<App host={editorHost(store)} store={store} talks={null} />);
     // ?screen=overview|present, ?open=menu|palette|settings|scenes and ?problem=<id> open those once the stage is there.
     const screen = q.get('screen');
     if (screen === 'overview' || screen === 'present' || screen === 'versions') store.show(screen);
@@ -113,7 +114,7 @@ async function start() {
   talks.watch();
   (window as unknown as { pp: Store }).pp = store;
   report(store);
-  root.render(<App store={store} talks={talks} />);
+  root.render(<App host={editorHost(store)} store={store} talks={talks} />);
 }
 
 void start();

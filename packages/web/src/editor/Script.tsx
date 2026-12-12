@@ -2,7 +2,7 @@
 // every change of scene; the preview beside it shows the result.
 // Every change is a change of the source text, applied through the text editor (or VS Code's document), so undo,
 // the folder and the preview see an ordinary edit.
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, Menu, MenuItem, MenuTrigger, Popover, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 import { ArrowDown, ArrowUp, Code, Ellipsis, Heading, Layers, List, ListOrdered, MessageSquareText, MousePointerClick, Plus, Spline, Scissors, Pilcrow, Trash2, WandSparkles } from 'lucide-react';
 import { parse, type Document, type Element, type Scene } from '@powerprompt/syntax';
@@ -12,10 +12,9 @@ import { modelName } from '../model/format';
 import { sameSpot } from '../model/locate';
 import { addScene, addStep, bodyOf, dedent, markSpan, moveScene, removeElement, removeScene, setChapterLook, setLookAt, setNotes, setTalkLook, setWords } from '../model/write';
 import { Tip } from '../ui/Tip';
-import { Editor } from './Editor';
 
 /** The left part: Text (the source editor) or UI (the script). The editor stays mounted in UI: it holds the undo history. */
-export function EditPane({ store }: { store: Store }) {
+export function EditPane({ store, children }: { store: Store; children?: ReactNode }) {
   // Where the host keeps the text (VS Code), this pane is always the script.
   const mode = useApp(store, (s) => (store.editAsText ? 'ui' : s.settings.editMode));
   const errors = useApp(store, (s) => s.errors.length);
@@ -38,9 +37,9 @@ export function EditPane({ store }: { store: Store }) {
           </ToggleButton>
         </ToggleButtonGroup>
       </div>
-      {!store.editAsText && (
+      {children && (
         <div className="ep-text" hidden={mode !== 'text'}>
-          <Editor store={store} />
+          {children}
         </div>
       )}
       {mode === 'ui' && <Script store={store} />}

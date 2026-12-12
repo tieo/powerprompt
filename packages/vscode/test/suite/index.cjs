@@ -125,7 +125,14 @@ exports.run = async function run() {
           return el.checkVisibility({ opacityProperty: true }) && r.top < line.bottom && r.bottom > line.top &&
             r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
         }), 'the title has entered the slide');
-        log(`    first visible title character after ${Date.now() - opened} ms including CDP polling`);
+        const titleMs = Date.now() - opened;
+        // The title has its own entrance animation. Read the player's paint timestamp from its frame clock.
+        const paintMs = await title.evaluate((_, start) => {
+          const paint = performance.getEntriesByName('first-contentful-paint', 'paint')[0];
+          return paint && Math.round(performance.timeOrigin + paint.startTime - start);
+        }, opened);
+        assert.ok(paintMs > 0, 'the slide frame reported a first contentful paint');
+        log(`    player first contentful paint after ${paintMs} ms, title visible after ${titleMs} ms including CDP polling`);
         const parser = await (await preview()).evaluate(() => performance.getEntriesByType('resource')
           .filter((e) => e.name.includes('pp_syntax_bg') && e.name.endsWith('.wasm'))
           .map((e) => e.initiatorType));

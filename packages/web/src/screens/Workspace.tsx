@@ -1,6 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { mergeProps, useMove } from 'react-aria';
-import { EditPane } from '../editor/Script';
 import { useApp, type Store } from '../app/store';
 import { GAP, previewLayout } from '../model/layout';
 import { editorWidth } from '../model/settings';
@@ -54,7 +53,7 @@ export const paneLayout = (box: { width: number; height: number }, steps: number
  * The edit pane (Text or the script) beside the preview. VS Code's preview beside its text editor passes `side={null}`,
  * so the preview fills the webview; its script editor keeps the edit pane.
  */
-export const Workspace = memo(function Workspace({ store, side }: { store: Store; side?: ReactNode }) {
+export const Workspace = memo(function Workspace({ store, side }: { store: Store; side: ReactNode }) {
   const [bodyRef, body] = useBox<HTMLDivElement>();
   const chosen = useApp(store, (s) => s.settings.editorWidth);
   const E = body.width ? editorWidth(body.width, chosen) : 0;
@@ -66,7 +65,7 @@ export const Workspace = memo(function Workspace({ store, side }: { store: Store
     );
   return (
     <div className="body" ref={bodyRef} style={{ gridTemplateColumns: `${E}px 0 1fr` }}>
-      {side ?? <EditPane store={store} />}
+      {side}
       <Splitter store={store} width={E} total={body.width} />
       <Preview store={store} />
     </div>

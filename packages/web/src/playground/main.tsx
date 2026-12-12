@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { UNSAFE_PortalProvider } from 'react-aria';
 import { Button, ToggleButton } from 'react-aria-components';
 import { Moon, Sun } from 'lucide-react';
+import { editorHost } from '../editor/browser';
 import { App } from '../app/App';
 import { Store, type Overlay } from '../app/store';
 import { TopBar } from '../chrome/TopBar';
@@ -60,7 +61,7 @@ const at = (line: number) => ({ cursorLine: line });
 const TRUETIME = 155;
 const lookEdit = (src: string) => src.replace('a band of uncertainty that widens', 'a band of uncertainty in the accent colour that widens');
 
-const app = (s: Store) => <App store={s} talks={null} />;
+const app = (s: Store) => <App host={editorHost(s)} store={s} talks={null} />;
 const stageOnly = (w: number) => (s: Store) => <StageBox store={s} width={w} />;
 
 const GROUPS: Record<string, Entry[]> = {

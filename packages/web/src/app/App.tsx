@@ -27,7 +27,7 @@ import type { Talks } from './talk';
 /** What the page that hosts the client changes about it: VS Code passes `side: null` (its own editor holds the
  *  text), keeps the keys of `keys` for itself (save, undo, redo of its document) and names the talk by its file. */
 export interface AppHost {
-  side?: ReactNode;
+  side: ReactNode;
   keys?: ActionId[];
   rename?: boolean;
   /** False where the host sets the theme (VS Code's color theme). */
@@ -121,7 +121,7 @@ export function useActions(store: Store, talks: Talks | null, host?: AppHost): A
   }, [good, spot, updates, problems, settings, spend, screen, versions, access, runs, reporting, store, talks, host]);
 }
 
-export function App({ store, talks, host }: { store: Store; talks: Talks | null; host?: AppHost }) {
+export function App({ store, talks, host }: { store: Store; talks: Talks | null; host: AppHost }) {
   const theme = useApp(store, (s) => s.settings.theme);
   const screen = useApp(store, (s) => s.screen);
   const dirty = useApp(store, (s) => s.dirty);
@@ -208,7 +208,7 @@ export function App({ store, talks, host }: { store: Store; talks: Talks | null;
     >
       {screen !== 'present' && <TopBar store={store} talks={talks} ref={menuRef} present={screen === 'workspace' || screen === 'versions'} />}
       <div className="screen" hidden={screen !== 'workspace'}>
-        <Workspace store={store} side={host?.side} />
+        <Workspace store={store} side={host.side} />
       </div>
       {screen === 'overview' && <Overview store={store} />}
       {screen === 'present' && <Present store={store} />}

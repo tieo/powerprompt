@@ -3,6 +3,7 @@
 // moves VS Code's cursor, keeps results beside the talk, and generates through the models VS Code offers.
 import { createRoot } from 'react-dom/client';
 import { App, type AppHost } from './app/App';
+import { EditPane } from './editor/Script';
 import { Store } from './app/store';
 import { createGenerator } from './generate';
 import { browserCompute, browserHost, checkScene } from './generate/host';
@@ -116,7 +117,7 @@ async function start() {
     }, 500);
   });
   // The script beside the preview where the talk was opened to edit; the preview alone beside VS Code's text editor.
-  const host: AppHost = { side: init.layout === 'script' ? undefined : null, keys: ['save', 'undo', 'redo'], rename: false, theme: false };
+  const host: AppHost = { side: init.layout === 'script' ? <EditPane store={store} /> : null, keys: ['save', 'undo', 'redo'], rename: false, theme: false };
   store.generator = createGenerator({
     source: (() => {
       const s = bridge.source(() => store.get().access ?? access);

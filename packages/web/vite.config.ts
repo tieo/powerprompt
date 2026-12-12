@@ -42,7 +42,20 @@ const syntax = fileURLToPath(new URL('./.syntax/', import.meta.url));
 export default defineConfig(({ mode }) => ({
   // Relative URLs only, so the build runs under any host name and base path.
   base: './',
-  plugins: [wasm(), react(), playerFrame()],
+  plugins: [
+    wasm(),
+    react(),
+    playerFrame(),
+    mode === 'vscode' && {
+      name: 'vscode-native-editor',
+      generateBundle(_, bundle) {
+        for (const chunk of Object.values(bundle)) {
+          if (chunk.type === 'chunk' && chunk.moduleIds.some((id) => id.includes('/@codemirror/view/')))
+            this.error('VS Code owns the text editor. Its webview must not bundle the CodeMirror view.');
+        }
+      },
+    },
+  ],
   define: { __BUILD__: JSON.stringify(buildId()) },
   resolve: {
     // The parser's wasm build (scripts/syntax.mjs); Node reads the wasm from disk, browsers fetch it next to the module.
