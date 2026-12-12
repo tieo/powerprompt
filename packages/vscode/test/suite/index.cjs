@@ -126,6 +126,10 @@ exports.run = async function run() {
             r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
         }), 'the title has entered the slide');
         log(`    first visible title character after ${Date.now() - opened} ms including CDP polling`);
+        const parser = await (await preview()).evaluate(() => performance.getEntriesByType('resource')
+          .filter((e) => e.name.includes('pp_syntax_bg') && e.name.endsWith('.wasm'))
+          .map((e) => e.initiatorType));
+        assert.deepEqual(parser, ['link'], 'the parser starts with the page and the module reuses that request');
         await shot('open');
       },
     ],
