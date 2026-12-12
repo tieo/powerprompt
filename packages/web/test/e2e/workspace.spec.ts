@@ -4,6 +4,43 @@ import { cursorLine, cursorTo, open, spot, stageFrame } from './helpers';
 
 const TRUETIME_TEXT = 156; // "Wait out the uncertainty, then commit." in truetime step 2
 
+test('a held acknowledgement measures the edit it belongs to after a later edit', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (window !== top) return;
+    const w = window as any;
+    const held: MessageEvent[] = [];
+    const hold = (e: MessageEvent) => {
+      const frame = document.querySelector<HTMLIFrameElement>('[data-testid=stage] iframe');
+      if (e.source !== frame?.contentWindow || typeof e.data?.value?.remounted !== 'boolean') return;
+      e.stopImmediatePropagation();
+      held.push(e);
+    };
+    window.addEventListener('message', hold, true);
+    w.held = held;
+    w.release = () => {
+      window.removeEventListener('message', hold, true);
+      for (const e of held) window.dispatchEvent(new MessageEvent('message', { source: e.source, data: e.data }));
+    };
+  });
+  await open(page, { fixture: '', line: String(TRUETIME_TEXT) });
+  await cursorTo(page, TRUETIME_TEXT);
+  await page.keyboard.press('End');
+  await page.keyboard.type('a');
+  await page.waitForFunction(() => (window as any).held.length === 1);
+  const first = await page.evaluate(() => (window as any).pp.editAt);
+  await page.keyboard.type('b');
+  await page.waitForFunction(() => (window as any).held.length === 2);
+  const lowerBound = await page.evaluate((start) => {
+    const elapsed = performance.now() - start;
+    (window as any).release();
+    return elapsed;
+  }, first);
+  const swaps = await page.evaluate(() => (window as any).pp.metrics.swapMs);
+  expect(swaps).toHaveLength(2);
+  expect(swaps[0]).toBeGreaterThanOrEqual(lowerBound);
+  expect(swaps[0]).toBeGreaterThan(swaps[1]);
+});
+
 test('type in editor: parsed within 50 ms, words on the stage within 100 ms @timing', async ({ page }) => {
   await open(page, { fixture: '', line: String(TRUETIME_TEXT) });
   await cursorTo(page, TRUETIME_TEXT, 4);

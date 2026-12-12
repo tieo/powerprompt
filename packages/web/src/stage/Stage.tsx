@@ -86,9 +86,10 @@ export function useLive(store: Store) {
     (async () => {
       if (resultsChanged) await player.update(good, results);
       else if (docChanged) {
+        const editAt = store.editAt;
         await s.setDoc(good);
         // From the keystroke to the words in the frame's document (update resolves once they are there).
-        const ms = performance.now() - store.editAt;
+        const ms = performance.now() - editAt;
         store.metrics.swapMs.push(ms);
         if (ms > 100) console.warn(`words reached the stage after ${Math.round(ms)} ms`);
       }
